@@ -51,15 +51,23 @@ const BARS = Array.from({ length: 5 }, (_, i) => ({
   time: `2026-01-0${i + 1}`, open: 1, high: 2, low: 0, close: 1, volume: 10,
 }));
 
-/** Every endpoint the tab reaches for, with `/history` under the caller's control. */
-function serve({ history = { bars: BARS, interval: '1d', warmup_bars: 0 } } = {}) {
+const QUOTE = { ticker: 'AAPL', name: 'Apple', exchange: 'NasdaqGS',
+  price: 100, previous_close: 99, currency: 'USD' };
+
+/**
+ * Every endpoint the tab reaches for, with `/history` under the caller's control.
+ * `quote` and `events` are functions rather than promises: a rejected promise
+ * made here, before the component attaches a handler, is reported as unhandled.
+ */
+function serve({
+  history = { bars: BARS, interval: '1d', warmup_bars: 0 },
+  quote = () => Promise.resolve(QUOTE),
+  events = () => Promise.resolve({ events: [], filings_supported: true }),
+} = {}) {
   api.get.mockImplementation((url) => {
-    if (url.includes('/quote')) {
-      return Promise.resolve({ ticker: 'AAPL', name: 'Apple', exchange: 'NasdaqGS',
-        price: 100, previous_close: 99, currency: 'USD' });
-    }
+    if (url.includes('/quote')) return quote();
     if (url.includes('/history')) return Promise.resolve(history);
-    if (url.includes('/events')) return Promise.resolve({ events: [], filings_supported: true });
+    if (url.includes('/events')) return events();
     return Promise.resolve({});
   });
 }
@@ -156,6 +164,76 @@ describe('what the chart is given', () => {
     expect(chart.props.period).toBe('5d');
     await flush();
     expect(api.get).toHaveBeenCalledWith('/stock/AAPL/history?period=5d');
+    unmount();
+  });
+});
+
+/**
+ * Markers and headlines are enrichment. Measured 2026-12-11, live: yfinance
+ * 1.5.2's news call raised on every ticker, `/events` answered 502, and since it
+ * shared a Promise.all with the quote and the bars the tab rendered one error
+ * line and nothing else.
+ */
+describe('when the markers cannot be had', () => {
+  const FILING = { title: '10-Q', date: '2026-11-01', category: 'earnings' };
+
+  it('still draws the quote and the chart when the events call fails outright', async () => {
+    serve({ events: () => Promise.reject(new Error('Data provider error: Yahoo said no')) });
+    const { container, unmount } = render(<TrackerTab ticker="AAPL" aiOnline={false} />);
+    await flush();
+
+    expect(container.querySelector('.error-banner')).toBeNull();
+    expect(container.querySelector('.quote-strip')).not.toBeNull();
+    expect(container.querySelector('.chart-panel')).not.toBeNull();
+    expect(chart.props.events).toEqual([]);
+    const notices = container.querySelectorAll('.events-unavailable');
+    expect(notices).toHaveLength(1);
+    expect(notices[0].textContent).toContain('Yahoo said no');
+    unmount();
+  });
+
+  it('keeps the filing markers when only the news failed, and says which', async () => {
+    serve({ events: () => Promise.resolve({ events: [FILING], filings_supported: true,
+      unavailable: { news: 'Data provider error: down' } }) });
+    const { container, unmount } = render(<TrackerTab ticker="AAPL" aiOnline={false} />);
+    await flush();
+
+    expect(chart.props.events).toEqual([FILING]);
+    const notices = container.querySelectorAll('.events-unavailable');
+    expect(notices).toHaveLength(1);
+    expect(notices[0].textContent).toContain('no news markers');
+    unmount();
+  });
+
+  it('does not say a company has no news when the news call failed', async () => {
+    // The two are the same empty list, and only one of them is about the company.
+    serve({ events: () => Promise.resolve({ events: [], filings_supported: true,
+      unavailable: { news: 'Data provider error: down' } }) });
+    const { container, unmount } = render(<TrackerTab ticker="AAPL" aiOnline={false} />);
+    await flush();
+
+    expect(container.textContent).toContain('News could not be loaded.');
+    expect(container.textContent).not.toContain('No news available');
+    unmount();
+  });
+
+  it('says nothing is missing when nothing is', async () => {
+    serve(); // no `unavailable` at all, as from a backend older than the page
+    const { container, unmount } = render(<TrackerTab ticker="AAPL" aiOnline={false} />);
+    await flush();
+
+    expect(container.querySelector('.events-unavailable')).toBeNull();
+    expect(container.textContent).toContain('No news available for this ticker.');
+    unmount();
+  });
+
+  it('still reports a failed quote the way it always has, in place of the tab', async () => {
+    // Unchanged on purpose: this commit is about the enrichment, not the core.
+    serve({ quote: () => Promise.reject(new Error('Data provider error: no such ticker')) });
+    const { container, unmount } = render(<TrackerTab ticker="AAPL" aiOnline={false} />);
+    await flush();
+
+    expect(container.querySelector('.error-banner').textContent).toContain('no such ticker');
     unmount();
   });
 });

@@ -400,6 +400,49 @@ def test_parsed_news_items_carry_published_at():
     assert item["date"] == "2026-08-06"  # unchanged, still the fallback
 
 
+# ── /events: each source fails on its own ────────────────────────────
+#
+# Measured 2026-12-11: yfinance 1.5.2's news call raised on every ticker, live,
+# and because both sources went through `_guard` the filings went down with it.
+
+_HEADLINE = {"title": "Results", "date": "2026-12-10", "category": "company"}
+_FILING = {"title": "10-Q", "date": "2026-11-01", "category": "earnings"}
+
+
+def _raises(ticker):
+    raise RuntimeError("*** YAHOO! FINANCE IS CURRENTLY DOWN! ***")
+
+
+def test_a_news_failure_keeps_the_filings_and_says_why(monkeypatch):
+    monkeypatch.setattr(main.provider, "get_news", _raises)
+    monkeypatch.setattr(main.provider, "get_filings", lambda t: [_FILING])
+
+    out = main.events("AAPL")  # no HTTPException: that was the bug
+    assert out["events"] == [_FILING]
+    assert set(out["unavailable"]) == {"news"}
+    assert "CURRENTLY DOWN" in out["unavailable"]["news"]
+
+
+def test_a_filings_failure_keeps_the_news(monkeypatch):
+    monkeypatch.setattr(main.provider, "get_news", lambda t: [_HEADLINE])
+    monkeypatch.setattr(main.provider, "get_filings", _raises)
+
+    out = main.events("AAPL")
+    assert out["events"] == [_HEADLINE]
+    assert set(out["unavailable"]) == {"filings"}
+
+
+def test_nothing_is_unavailable_when_both_sources_answer(monkeypatch):
+    """Empty rather than absent, so the UI never has to tell the two apart."""
+    monkeypatch.setattr(main.provider, "get_news", lambda t: [_HEADLINE])
+    monkeypatch.setattr(main.provider, "get_filings", lambda t: [_FILING])
+
+    out = main.events("AAPL")
+    assert out["unavailable"] == {}
+    assert out["events"] == [_HEADLINE, _FILING]  # newest first, as before
+    assert out["counts"] == {"company": 1, "earnings": 1}
+
+
 # ── the stale-backend guard ──────────────────────────────────────────
 #
 # A backend running older code than the folder is this project's most repeated

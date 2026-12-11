@@ -17,6 +17,43 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-11 (c) - One failed news call took the quote and the chart down with it
+
+`/api/stock/{ticker}/events` sent both of its sources through `_guard`, so a news failure became
+a 502 for the whole call, and the SEC filings, which had loaded, were discarded with it.
+`TrackerTab` awaited that call in a single `Promise.all` alongside the quote and the bars, so the
+502 rejected all three. The result was that the default tab showed one error line and nothing
+else, on every ticker. This was measured live on 2026-12-11 under yfinance 1.5.2 †. (b) removed
+the cause. This entry removes the coupling, so the next feed change costs the markers it should
+cost and nothing more.
+
+- **Backend.** Each source is tried separately. The payload gains `unavailable`, which maps
+  each failed source to its reason. When nothing failed it is `{}`, empty rather than absent,
+  so the page never has to tell the two cases apart. `/news` keeps `_guard`: it has one
+  source, and a 502 is the right answer there.
+- **Frontend.** The events request is caught separately. If it fails, the tab loses only the
+  markers and headlines, and a notice above the chart says which are missing and why.
+- **The news panel no longer misreports a failure.** It used to say "No news available for this
+  ticker." even when the call had failed. That is a claim about the company, so on a failure it
+  now says "News could not be loaded." instead.
+- **A failed quote or failed bars still takes over the whole tab,** as before.
+
+**Checked in a browser against a real failure, not only a mocked one.** The new code was run on
+the old 1.5.2 environment, where news still fails, and opened on AAPL †:
+- the quote and the chart are drawn;
+- the 15 filing markers are drawn;
+- the notice carries Yahoo's message;
+- the news panel says it could not load.
+
+Three backend tests and five frontend tests. The six that cover the new behaviour fail against
+the old code. The other two pin behaviour that was kept: the case where nothing is missing, and
+the quote failure. The offline count goes from 1061 to 1069 (backend 809 -> 812, frontend
+252 -> 257). The bundle goes from 492.36 to 492.95 kB.
+
+**Not changed:** `/api/ai/predict` still fetches news through `_aguard`, so a news outage
+also fails the AI outlook. It is the same coupling, but the outlook could not be run here
+(there is no Ollama on this machine), and it is left as it is rather than changed untested.
+
 ## 2026-12-11 (b) - yfinance 1.5.2 -> 1.8.0: the news feed had stopped answering
 
 Found by running the app live, not by a test going red. Under the pinned yfinance 1.5.2,

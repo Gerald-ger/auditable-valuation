@@ -8,6 +8,14 @@ import AiOffline from './AiOffline';
 
 const PERIODS = ['1d', '5d', '1mo', '3mo', '6mo', '1y', '2y', '5y', 'max'];
 
+// What each key of `unavailable` costs the chart. `news` and `filings` are the
+// backend's; `events` is this component's, for the request failing outright.
+const MISSING_MARKERS = {
+  news: 'News could not be loaded, so the chart has no news markers',
+  filings: 'SEC filings could not be loaded, so the chart has no filing markers',
+  events: 'News and SEC filings could not be loaded, so the chart has no markers',
+};
+
 export default function TrackerTab({ ticker, aiOnline, saved = [], onTicker }) {
   const [quote, setQuote] = useState(null);
   const [bars, setBars] = useState([]);
@@ -22,6 +30,10 @@ export default function TrackerTab({ ticker, aiOnline, saved = [], onTicker }) {
   // below stays headlines-only, which is what "News behind the chart" means
   const [events, setEvents] = useState([]);
   const [filingsSupported, setFilingsSupported] = useState(true);
+  // The sources those markers arrived without, each mapped to why. Empty when
+  // nothing is missing, which an empty `events` alone cannot say: "this
+  // company has no news" and "the news call failed" are both an empty list.
+  const [unavailable, setUnavailable] = useState({});
   const [period, setPeriod] = useState('1y');
   const [barsPeriod, setBarsPeriod] = useState(null);
   const [error, setError] = useState(null);
@@ -37,7 +49,14 @@ export default function TrackerTab({ ticker, aiOnline, saved = [], onTicker }) {
     Promise.all([
       get(`/stock/${ticker}/quote`),
       get(`/stock/${ticker}/history?period=${period}`),
-      get(`/stock/${ticker}/events`),
+      // Caught on its own. Markers and headlines are enrichment, and the quote
+      // and the bars do not depend on them. Until 2026-12-11 a failure here
+      // rejected the whole Promise.all, so a news outage replaced the tab —
+      // quote, chart and all — with one error line: measured that day, live,
+      // on every ticker. `events` is this component's key, not the backend's.
+      get(`/stock/${ticker}/events`).catch((err) => ({
+        events: [], unavailable: { events: err.message },
+      })),
     ])
       .then(([q, h, e]) => {
         setQuote(q);
@@ -54,8 +73,11 @@ export default function TrackerTab({ ticker, aiOnline, saved = [], onTicker }) {
         // absent on a backend older than the page, which is the same guard the
         // line above needs and means the same thing: no lead-in, fit everything
         setWarmupBars(h.warmup_bars ?? 0);
-        setEvents(e.events);
-        setFilingsSupported(e.filings_supported);
+        setEvents(e.events ?? []);
+        // both absent from a failed request, and the second from a backend
+        // older than the page: say nothing rather than something untrue
+        setFilingsSupported(e.filings_supported ?? true);
+        setUnavailable(e.unavailable ?? {});
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
@@ -83,6 +105,7 @@ export default function TrackerTab({ ticker, aiOnline, saved = [], onTicker }) {
   const changePct = change !== null ? (change / quote.previous_close) * 100 : null;
   // filings are chart markers, not headlines — this panel keeps its meaning
   const headlines = events.filter((n) => n.category === 'company' || n.category === 'macro');
+  const newsFailed = Boolean(unavailable.news || unavailable.events);
 
   return (
     <div className="tracker-grid">
@@ -125,6 +148,13 @@ export default function TrackerTab({ ticker, aiOnline, saved = [], onTicker }) {
               ))}
             </span>
           </div>
+          {/* Its own slot ahead of the chart's, so appearing or clearing moves the
+              chart down or up and never remounts it — see the comment below. */}
+          {Object.entries(unavailable).map(([source, why]) => (
+            <div key={source} className="notice-banner events-unavailable">
+              {MISSING_MARKERS[source] ?? `${source} could not be loaded`}. {why}
+            </div>
+          ))}
           {/* Swapped for the placeholder only when there is nothing to show yet.
               A reload with bars already on screen keeps the chart mounted and
               marks it busy instead — the panel is the fullscreen element, so
@@ -168,7 +198,9 @@ export default function TrackerTab({ ticker, aiOnline, saved = [], onTicker }) {
 
         <div className="panel">
           <div className="panel-title">News behind the chart</div>
-          {headlines.length === 0 ? (
+          {newsFailed ? (
+            <div className="chart-note">News could not be loaded.</div>
+          ) : headlines.length === 0 ? (
             <div className="chart-note">No news available for this ticker.</div>
           ) : (
             <div className="news-list">

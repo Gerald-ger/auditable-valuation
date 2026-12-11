@@ -499,14 +499,32 @@ def events(ticker: str):
 
     `filings_supported` lets the UI say why an HK chart has no filing markers
     instead of leaving the user to wonder.
+
+    Each source fails on its own, and `unavailable` says which did and why.
+    Until 2026-12-11 both went through `_guard`, so a news failure was a 502
+    for the whole call and the filings were discarded with it. Measured that
+    day: yfinance 1.5.2's news call raised on every ticker, live, and because
+    the Tracker tab awaited this beside the quote and the bars, it showed one
+    error line and no chart. An empty list alone would not do either — it reads
+    as "this company has no news", which is a claim about the company.
     """
-    news_items = _guard(provider.get_news, ticker)
-    filings = _guard(provider.get_filings, ticker)
+    unavailable = {}
+
+    def source(name, fn):
+        try:
+            return fn(ticker)
+        except Exception as e:  # the breadth _guard has, for the same reason
+            unavailable[name] = f"Data provider error: {e}"
+            return []
+
+    news_items = source("news", provider.get_news)
+    filings = source("filings", provider.get_filings)
     merged = sorted(news_items + filings, key=lambda n: n["date"] or "", reverse=True)
     return {
         "events": merged,
         "filings_supported": "." not in ticker,
         "counts": Counter(n["category"] for n in merged),
+        "unavailable": unavailable,
     }
 
 
