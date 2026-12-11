@@ -4,6 +4,10 @@ on:
   push:
     branches: ["**"]
   pull_request:
+  # A manual run gets the full matrix, macOS included, on any branch: the way
+  # to check something platform-shaped before merging it. See the macOS note
+  # on the backend job below.
+  workflow_dispatch:
 
 jobs:
   backend:
@@ -26,10 +30,23 @@ jobs:
     # `include` adds combinations rather than merging here, because each entry
     # would have to overwrite `python` on an existing one — the documented way to
     # extend a matrix along one axis only.
+    #
+    # macOS on main only, since 2026-12-12. A branch push or a pull request
+    # gets ubuntu and Windows; a push to main and a manual run get all three.
+    # Measured that day: the macOS legs ran in 20-70 s but had started waiting
+    # about 300 s for a hosted runner, against 2-6 s before, while every other
+    # leg finished inside 70 s. A branch's answer took six minutes instead of
+    # one, and the fast-forward to main paid the wait again for the same
+    # commit. One main run lost its macOS backend leg outright: cancelled after
+    # 15 minutes, never picked up, with GitHub's own notice that macOS arm64
+    # runners were short of capacity. In the 95 runs before that one, 7 had
+    # failed and none on macOS alone. What this gives up is finding a
+    # macOS-only break before the merge rather than just after it.
+    # Four backend legs and two frontend on a branch; five and three on main.
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON((github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
         python: ["3.14"]
         include:
           - os: ubuntu-latest
@@ -78,7 +95,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Same rule as the backend job, and for the same reason: macOS on main
+        # and on a manual run only.
+        os: ${{ fromJSON((github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:

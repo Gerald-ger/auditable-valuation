@@ -64,12 +64,16 @@ than the tests: `ruff check backend/` on the backend, and `npm run lint` (oxlint
 `npm run build` on the frontend. Run those two lint commands before pushing or a green
 local suite will still fail CI.
 
-Both jobs run on **ubuntu, Windows and macOS** with `fail-fast: false`, so one platform
-failing still reports the other two. Since 2026-08-28 the backend job also runs **Python 3.12
-and 3.13** on ubuntu, which is what keeps the lowered `requires-python` floor honest — five
-backend legs and three frontend, eight in all. The interpreters are added on one OS rather
-than on all three because what differs between them is the language, not the platform; nine
-backend legs would buy the same answer three times.
+Both jobs run on **ubuntu and Windows** on every push, and on **macOS** as well on `main` and
+on a manual run (`gh workflow run CI --ref <branch>`), with `fail-fast: false`, so one
+platform failing still reports the others. macOS left branch pushes on 2026-12-12, when hosted
+macOS runners had started queueing about five minutes for legs that run in under one; the
+reasoning and the measurement are in the comment on the backend job. Since 2026-08-28 the
+backend job also runs **Python 3.12 and 3.13** on ubuntu, which is what keeps the lowered
+`requires-python` floor honest — four backend legs and two frontend on a branch, five and three
+on `main`. The interpreters are added on one OS rather than on all three because what differs
+between them is the language, not the platform; nine backend legs would buy the same answer
+three times.
 
 Lint runs once, on ubuntu and on 3.14 — it reads the same files everywhere. So does the
 coverage upload, which additionally *has* to be pinned to one interpreter: three ubuntu legs

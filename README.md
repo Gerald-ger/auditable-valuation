@@ -323,9 +323,9 @@ cd frontend; npm test                                   # 261 tests
 
 **1082 of those run offline**, against eight companies' real financial statements committed to
 this repo — 821 backend, 261 frontend, seconds. 28 more are `network`-marked and deselected by
-default. CI runs both jobs on **ubuntu, Windows and macOS** with `fail-fast: false`, the backend
-one additionally on **Python 3.12 and 3.13** — eight legs — and gates lint and the frontend build
-as well as the tests.
+default. CI runs both jobs on **ubuntu and Windows** on every push and adds **macOS** on `main`,
+with `fail-fast: false`, the backend one additionally on **Python 3.12 and 3.13** — six legs on a
+branch, eight on `main` — and gates lint and the frontend build as well as the tests.
 
 Coverage is measured and deliberately **not** gated — first reading 2026-08-28, **82%** backend
 and **69.8%** frontend. What the suite is for, what it is structurally blind to, and why

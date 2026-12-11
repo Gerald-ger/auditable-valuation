@@ -17,6 +17,47 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-12 (b) - macOS legs on main only: a branch's CI answer had started taking six minutes
+
+**What changed.** In `ci.yml`, both jobs now build their OS list from the event:
+- A branch push or a pull request runs on ubuntu and Windows: four backend legs and two
+  frontend.
+- A push to `main`, or a manual run (`workflow_dispatch`, new), runs on all three: five and
+  three, as before.
+
+**Why.** The macOS legs stopped being picked up promptly. Measured from the jobs API on the
+runs of 2026-12-11/12 (UTC 2026-12-11):
+- **Queue time.** The macOS legs had waited 2-6 s for a hosted runner on every run since
+  August. On the last three runs they waited about 300 s each (302-304 s).
+- **Run time.** Once started, the macOS legs ran in 20-70 s, and every other leg finished
+  inside 70 s. A branch's answer therefore took about six minutes instead of about one and a
+  half.
+- **Paid twice.** The fast-forward to `main` re-ran the same commit, so it waited again.
+- **One leg lost outright.** On `main` at `1c47b19` the macOS backend leg was never picked
+  up. It was cancelled after 15 minutes with "The job was not acquired by Runner of type
+  hosted even after multiple attempts". The run was marked failed with the other seven legs
+  green. GitHub's annotation on it: "Due to capacity constraints, jobs targeting macOS arm64
+  runners may experience longer queue times." The same commit had passed all eight legs on its
+  branch half an hour earlier.
+- **Nothing else was queued.** No other repository on the account had a run queued or in
+  progress, so this was not the account's concurrency limit. githubstatus.com showed no open
+  incident.
+
+**What this gives up.** A macOS-only break is now found just after a merge rather than just
+before it. Before the cancelled run, the record was 95 CI runs, 7 of them failed, and none
+failed on macOS alone. The one failure that touched macOS (2026-08-28) failed on all three
+OSes. A branch that changes something platform-shaped can still get macOS before merging:
+`gh workflow run CI --ref <branch>`.
+
+**Not changed.**
+- **The macOS leg on `main` stays required.** While the capacity shortage lasts, `main` can
+  still go red on a leg that never started. `continue-on-error` was not added: whether it
+  covers a job cancelled before any runner took it was not verified, and a setting that only
+  might work would hide the question rather than answer it.
+- **`runtime-install.yml`** is ubuntu-only and was not touched.
+
+Docs: README and `docs/testing.md` describe the split, with the leg counts per event.
+
 ## 2026-12-12 - Revenue and share counts, read from the rows Yahoo still serves
 
 2026-12-11 (b) recorded that Yahoo no longer serves `Total Revenue`, `Diluted Average Shares`
