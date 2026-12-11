@@ -17,6 +17,88 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-11 - Three idle months: two schedules switched off, and advisories nobody was told about
+
+The first change since 2026-08-31, and none of it touches a valuation: `golden_scores.json`
+and every test are unchanged. It is the upkeep the gap accumulated, and all of it was found by
+measuring rather than by anything raising an alarm — Dependabot alerts are off on this
+repository, and the two jobs that would have noticed something were not running.
+
+### The two scheduled workflows had been switched off by GitHub
+
+`keep-alive` and `Runtime install` were both `disabled_inactivity`: the 60-day rule both files
+warn about, reached two months after the last push. Their last scheduled runs were 2026-10-31
+and 2026-11-02 †. Re-enabled with `gh workflow enable` — a repository setting rather than a
+file, so it is recorded here and appears nowhere in the diff.
+
+### GitHub Actions v4/v5 to v7
+
+The last CI run carried a Node.js 20 deprecation warning on every leg: `checkout@v4`,
+`setup-python@v5`, `setup-node@v4` and `upload-artifact@v4` target Node 20 and were being
+forced onto Node 24. All four move to `@v7`, read against each release note from v5 to v7
+rather than bumped blind. The breaking changes are a Node 24 runtime, credentials persisted to
+a separate file, the `pip-install` input removed and automatic caching limited to npm, and
+none of them is something these workflows use. Every input they do pass — `python-version`,
+`cache`, `cache-dependency-path`, `node-version`, `name`, `path` — is still declared in each
+v7 `action.yml`. This half cannot be measured locally; the first push is its test.
+
+### Frontend: `npm audit` 6 -> 0
+
+3 high and 3 moderate, all build- and test-time: vite 8.2.0 (launch-editor, and dev-server
+file exposure), undici under jsdom, source-map-js under postcss, and vitest / `@vitest/mocker`
+4.1.11. `npm audit fix` cleared the first three inside the existing ranges, lockfile only. The
+vitest pair would not move that way: `@vitest/coverage-v8` peers on its exact vitest version,
+so neither `audit fix` nor `npm update` would lift one without the other. `npm install -D
+vitest@4.1.12 @vitest/coverage-v8@4.1.12` did, and `package.json`'s two lower bounds rise to
+`^4.1.12` as a consequence.
+
+**The three packages that ship are untouched** — react, react-dom and lightweight-charts are
+not among the 46 lockfile entries that changed. The bundle is not byte-identical anyway, and
+the cause is the bundler rather than the app: rolldown 1.2.1 -> 1.4.0, under vite 8.4.2, takes
+the JS from 493.09 to 492.36 kB (gzip 153.37 -> 153.16). The CSS keeps its content hash. 252
+tests pass, the build is green, and lint is unchanged at the one warning listed below.
+
+### Backend: seven runtime pins, six for advisories and one because of them
+
+`pip-audit` over the 107-pin set reported advisories against aiohttp 3.14.3, certifi
+2026.7.22, multidict 6.7.1, PyJWT 2.13.0, soupsieve 2.9.1 and urllib3 2.7.0 †. This codebase
+imports none of them; all six arrive under openbb, yfinance or fastapi. They move to aiohttp
+3.14.5, certifi 2026.11.20, multidict 6.9.1, PyJWT 2.15.1, soupsieve 4.1.4 and urllib3 2.8.0.
+
+**The seventh was found by the install, not by the audit.** Every aiohttp release carrying the
+fixes requires `yarl>=1.25.1`, and the set pinned 1.24.5, so the first attempt stopped at
+`ResolutionImpossible` before installing anything. yarl 1.24.5 -> 1.25.1.
+
+soupsieve is a major-version move, 2 -> 4, taken because three of its four advisories have no
+fix on 2.x. It is less of a leap than it looks: the CI test set is unpinned and already
+resolves 4.1.4 under beautifulsoup4 4.15.0, so the suite had been running against it.
+
+Measured the way `runtime-install.yml` measures it, on 3.12 (the floor) and on 3.14, in fresh
+environments: the README's install order, `pip check` clean, `import backend.main` and `from
+openbb import obb` both succeed, 809 passed and 27 deselected. `pip-audit` afterwards: no known
+vulnerabilities. Still 107 pins.
+
+### Found and not changed
+
+- **`keep-alive` has never once held the window it exists for.** `*/5` asks for 288 runs a
+  day. Over its first 61.0 days it got 377 scheduled runs †: a median gap of 3.89 hours, a
+  shortest gap of 89.7 minutes, and not one gap under the fifteen minutes Render allows before
+  spinning down. The demo's `/api/health` took 29 s to answer on 2026-12-11 † — a cold start.
+  The file's comment expects lateness of "several minutes, occasionally by more than fifteen";
+  the measurement contradicts that. What to do instead is a decision, not upkeep.
+- **One lint warning, from 2026-08-31's period-button fix.** `PriceChart.jsx:622` reads
+  `barsPeriod` inside an effect whose dependency list omits it. Adding it is probably
+  behaviour-neutral — `TrackerTab` sets `bars` and `barsPeriod` in the same callback, so they
+  change in one render — but it is a design call and is left for one. Relatedly,
+  `PriceChart.test.jsx:19` says "the project's linter does not run `exhaustive-deps`", and
+  oxlint now does.
+- **Python 3.15** (3.15.3 current †) is still blocked by the pins rather than by this code:
+  cachebox, httptools, lxml, numpy, pandas, pydantic_core and PyYAML have no cp315 wheel at the
+  versions pinned †. The README's conclusion holds; its "3.15.0b4" is dated.
+- **Damodaran's country table** still reads "Last updated: January 5, 2026" †, the `as_of`
+  already vendored, so `market_risk_premiums.json` is current. The next update is expected in
+  January 2027.
+
 ## 2026-08-31 (m) - The same absent field is read twice; the warning named one of them
 
 `(info.get("totalDebt") or 0)` appears in `_wacc` as the debt weight of the capital structure
