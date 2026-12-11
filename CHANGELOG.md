@@ -17,6 +17,65 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-11 (b) - yfinance 1.5.2 -> 1.8.0: the news feed had stopped answering
+
+Found by running the app live, not by a test going red. Under the pinned yfinance 1.5.2,
+`Ticker.news` raised `YFDataException: *** YAHOO! FINANCE IS CURRENTLY DOWN! ***` on every
+ticker tried, while the same library returned quotes, bars and statements normally in the same
+minute †. Yahoo was not down; 1.8.0 reads the feed. The demo was unaffected, because
+`FixtureProvider` serves no news, and the offline suite cannot reach Yahoo. The one test that
+can, `test_news_parses_into_the_expected_shape`, sits in the `network` suite, and no workflow
+runs that suite.
+
+Three pins move. yfinance 1.5.2 -> 1.8.0. curl_cffi 0.15.0 -> 0.17.1, because 1.8.0 requires
+`curl_cffi>=0.17`. cffi 2.1.0 -> 2.1.1, because curl_cffi 0.17.1 requires `cffi>=2.1.1`. 1.8.0
+also requires lxml, which is already pinned for openbb-sec. openbb-yfinance 1.6.3 accepts
+`yfinance>=1.4.0,<2.0.0`, so OpenBB has no objection.
+
+**Measured, not assumed, that no valuation moves.** `get_fundamentals` was dumped for ten
+tickers under both versions at the same moment: AAPL, MSFT, 0700.HK, JPM, O, XOM, 0005.HK, AIG,
+NVDA and 9988.HK †.
+- Every statement row both versions return is identical.
+- 1.8.0 adds rows that nothing here reads: `Net Loan` on JPM, 0005.HK and AIG, plus `Equity
+  Investments` and `Fixed Maturity Investments` on AIG.
+- The `info` differences are price fields, which were moving during the US session.
+- The HK analyst targets also differ, because Yahoo re-converts them on every call. Two calls
+  under the same version differ by as much as the two versions do †.
+
+`golden_scores.json` is untouched.
+
+The install was checked the way `runtime-install.yml` does it, fresh, on 3.12 and on 3.14:
+- `pip check` is clean.
+- `import backend.main` and `from openbb import obb` both succeed.
+- The offline suite passes.
+- `pip-audit` finds no known vulnerabilities.
+- `pytest -m network` passes 27 of 27, up from 26 of 27 on 1.5.2 †.
+
+Still 107 pins.
+
+### Found and not changed
+
+- **Five pins that nothing now requires.** `multitasking` was required by yfinance 1.5.2 and
+  is not by 1.8.0. `rich` was required by curl_cffi 0.15 and is not by 0.17. `markdown-it-py`,
+  `mdurl` and `Pygments` were there only for `rich`. `pip check` cannot detect an orphan, so
+  this comes from reading each installed package's metadata †. They stay pinned: removing them
+  is harmless to the install but changes the 107 that the README and `runtime-install.yml`
+  quote, and that belongs in its own commit.
+- **The upgrade does not restore six income-statement rows.** Yahoo's income statement no
+  longer carries `Total Revenue`, `EBITDA`, `Basic EPS`, `Diluted EPS`, `Basic Average Shares`
+  or `Diluted Average Shares` †. The rows are missing under 1.5.2 and under 1.8.0, so the
+  change is Yahoo's, not the library's. On all ten tickers it leaves these without inputs:
+  - the DuPont decomposition;
+  - the revenue trend;
+  - Altman Z;
+  - three of Piotroski's nine tests;
+  - the net-share-issuance check;
+  - the scorecard's `revenue_cagr_3y`.
+
+  The fixtures were captured before the change, so neither the offline suite nor the demo
+  shows it. The substitutes on offer (`Operating Revenue`, and period-end `Ordinary Shares
+  Number`) each change what a figure means, so choosing one is a decision rather than upkeep.
+
 ## 2026-12-11 - Three idle months: two schedules switched off, and advisories nobody was told about
 
 The first change since 2026-08-31, and none of it touches a valuation: `golden_scores.json`

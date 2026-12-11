@@ -12,11 +12,11 @@ beautifulsoup4==4.15.0
 cachebox==5.2.3
 cattrs==26.1.0
 certifi==2026.11.20
-cffi==2.1.0
+cffi==2.1.1
 charset-normalizer==3.4.9
 click==8.4.2
 colorama==0.4.6
-curl_cffi==0.15.0
+curl_cffi==0.17.1
 deepdiff==9.1.0
 defusedxml==0.7.1
 et_xmlfile==2.0.0
@@ -103,5 +103,5 @@ websockets==17.0
 xlrd==2.0.2
 xmltodict==0.13.0
 yarl==1.25.1
-yfinance==1.5.2
+yfinance==1.8.0
 zipp==4.1.0
