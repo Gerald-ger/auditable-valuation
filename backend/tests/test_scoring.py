@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import FIXTURES, load_fundamentals, load_market_bars
+from conftest import FIXTURES, as_served_after_2026_12_11, load_fundamentals, load_market_bars
 
 from backend import financial_models as fm
 from backend import statements
@@ -614,6 +614,50 @@ def test_a_reit_is_still_capped():
     """Structurally levered, but a REIT lifting ROE with debt is a real concern
     rather than a regulatory floor — so it is deliberately not exempt."""
     assert "real_estate_reit" not in sector_weights.LEVERAGE_IS_STRUCTURAL
+
+
+# ── rows Yahoo stopped serving on 2026-12-11 ─────────────────────────
+
+def test_revenue_cagr_is_still_scored_once_total_revenue_is_gone():
+    """XOM because its revenue is shrinking: that is the company whose growth
+    pillar the missing metric flattered most, 94 against 73 live."""
+    f = load_fundamentals("XOM")
+    before = scoring.score_company(f)
+    after = scoring.score_company(as_served_after_2026_12_11(f))
+
+    def cagr(card):
+        return card["pillars"]["growth"]["metrics"]["revenue_cagr_3y"]["raw"]
+
+    assert cagr(before) < 0
+    assert cagr(after) == pytest.approx(cagr(before))
+    assert "revenue_cagr_from_operating_revenue" in after["flags"]
+    assert "revenue_cagr_from_operating_revenue" not in before["flags"]
+
+
+def test_a_profile_that_does_not_score_revenue_cagr_is_not_told_about_it():
+    """Live on 2026-12-12 the first draft put this flag on JPM, 0005.HK and
+    AIG, whose profiles never score the metric. A flag on a card is a claim
+    about that card's score, the rule `dividend_yield_assumed_zero` follows."""
+    card = scoring.score_company(as_served_after_2026_12_11(load_fundamentals("JPM")))
+    scored = {m for p in card["pillars"].values() for m in p["metrics"]}
+    assert "revenue_cagr_3y" not in scored | set(card["missing_metrics"])
+    assert "revenue_cagr_from_operating_revenue" not in card["flags"]
+
+
+def test_revenue_cagr_never_runs_from_one_row_to_the_other():
+    """O is the fixture where the two rows differ. With Total Revenue missing
+    from the newest year only, a year-by-year fallback would run the CAGR from
+    FY2022 Total Revenue to FY2025 Operating Revenue, a rate O never had.
+    Total Revenue is still reported, so it is the only row read."""
+    f = load_fundamentals("O")
+    inc = f["income_statement"]
+    del inc[max(inc)]["Total Revenue"]
+    m, _ = scoring.extract_metrics(f)
+    total = [inc[p]["Total Revenue"] for p in sorted(inc)
+             if inc[p].get("Total Revenue") is not None]
+    assert len(total) == 3
+    assert m["revenue_cagr_3y"] == pytest.approx((total[-1] / total[0]) ** 0.5 - 1)
+    assert "revenue_cagr_from_operating_revenue" not in scoring.score_company(f)["flags"]
 
 
 # ── DCF applicability travels with the card ──────────────────────────

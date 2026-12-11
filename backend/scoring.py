@@ -308,7 +308,9 @@ def extract_metrics(f: dict,
     m["equity_assets"] = _clamp(div(equity, assets), -1, 1)
 
     m["revenue_growth"] = _clamp(info.get("revenueGrowth"), -1, 3)
-    rev = statements.series(inc, "Total Revenue")
+    # One row for every year of the series; see statements.REVENUE_ROWS for why
+    # the substitute is never mixed in year by year. `score_company` flags it.
+    rev = statements.series(inc, statements.revenue_row(inc))
     if len(rev) >= 3 and rev[0][1] and rev[0][1] > 0:
         years = len(rev) - 1
         m["revenue_cagr_3y"] = _clamp((rev[-1][1] / rev[0][1]) ** (1 / years) - 1, -1, 3)
@@ -399,6 +401,15 @@ def score_company(f: dict, dcf: dict | None = None,
             else valuation.get("upside_pct"))
     if "ffo_yield" in active and raw.get("ffo_yield") is not None:
         flags.append("ffo_yield_is_proxy")
+    # Flagged because it can move a grade: live on 2026-12-11 the substitute
+    # took XOM's growth pillar from 94 to 73, since XOM's revenue CAGR is -6.7%
+    # and without it the pillar was the mean of the growth metrics left. Only
+    # where the metric counts, by the rule dividend_yield follows below. The
+    # first draft flagged it unconditionally, and live on 2026-12-12 that put it
+    # on JPM, 0005.HK and AIG, whose profiles never score the metric.
+    if "revenue_cagr_3y" in active and raw.get("revenue_cagr_3y") is not None \
+            and statements.revenue_row(f["income_statement"]) != statements.REVENUE_ROWS[0]:
+        flags.append("revenue_cagr_from_operating_revenue")
     # Only where the metric counts: every non-payer would otherwise carry this,
     # including profiles that never score a dividend. Same rule as ffo_yield above.
     if "dividend_yield" in active and info.get("dividendYield") is None:

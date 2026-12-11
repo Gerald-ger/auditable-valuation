@@ -23,6 +23,21 @@ def load_fundamentals(stem: str) -> dict:
     return json.loads(FIXTURES[stem].read_text(encoding="utf-8"))
 
 
+# The income-statement rows Yahoo stopped serving, measured 2026-12-11 on ten
+# tickers in every period. The committed fixtures were captured before that and
+# still carry all three; see statements.REVENUE_ROWS.
+ROWS_GONE_2026_12_11 = ("Total Revenue", "Diluted Average Shares", "Basic Average Shares")
+
+
+def as_served_after_2026_12_11(f: dict) -> dict:
+    """A copy of `f` with the income statement shaped as Yahoo now serves it."""
+    out = json.loads(json.dumps(f))
+    for rows in out["income_statement"].values():
+        for name in ROWS_GONE_2026_12_11:
+            rows.pop(name, None)
+    return out
+
+
 BARS_DIR = FIXTURE_DIR / "bars"
 
 # Which index each fixture's relative strength and beta are measured against.

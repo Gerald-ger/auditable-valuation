@@ -56,6 +56,29 @@ def test_cash_flow_statement_still_has_both_fcf_legs():
                         "Net Income", "Net Income Common Stockholders") is not None
 
 
+def test_revenue_and_share_count_still_resolve_from_the_live_statements():
+    """Every model that reads revenue or a share count still has one to read.
+
+    Yahoo stopped serving `Total Revenue` and both average share counts by
+    2026-12-11, and nothing failed: the fixtures were captured before, and every
+    model reading those rows treats an absent row as unknown, which is correct
+    and silent. This reads the row the models now pick, original or substitute,
+    so it fails only when neither is served, which is the next time the models
+    go quiet.
+    """
+    f = provider.get_fundamentals("AAPL")
+    inc, bal = f["income_statement"], f["balance_sheet"]
+    revenue = statements.series(inc, statements.revenue_row(inc))
+    # the scorecard's CAGR needs three years and declines with fewer
+    assert len(revenue) >= 3, f"no revenue under any of {statements.REVENUE_ROWS}"
+    statement, rows = statements.share_count_rows(inc, bal)
+    counted = [p for p in statement if statements.value_at(statement, p, *rows) is not None]
+    # Piotroski and the issuance check compare the two newest periods
+    assert len(counted) >= 2, (
+        f"no share count under {statements.AVERAGE_SHARES_ROWS} "
+        f"or {statements.PERIOD_END_SHARES_ROWS}")
+
+
 def test_peer_snapshot_carries_beta():
     """resolve_beta falls back to the peer median; without this field it can't."""
     snap = provider.get_peer_snapshot("MSFT")

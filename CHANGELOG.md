@@ -17,6 +17,93 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-12 - Revenue and share counts, read from the rows Yahoo still serves
+
+2026-12-11 (b) recorded that Yahoo no longer serves `Total Revenue`, `Diluted Average Shares`
+or `Basic Average Shares`, and left choosing substitutes as a decision. The decision was to use
+both substitutes, and to label each one wherever a figure built on it is shown.
+
+**The rule, in `statements.py`.** A substitute is read only when the statement reports the
+original row in no period, and then it is read for every period. This has two consequences:
+- Wherever the original row exists, nothing changes. Every fixture still carries all three
+  rows, so `golden_scores.json` and the demo are untouched by construction.
+- A growth rate or a year-on-year pair never mixes two rows. A year-by-year fallback would
+  let a CAGR run from one year's Total Revenue to another year's Operating Revenue.
+
+**What each substitute means.**
+- **Revenue** is read from `Operating Revenue`. That row equals Total Revenue in every period
+  on seven of the eight fixtures. On O it is lower by 1.3% to 5.4%, so O's three-year CAGR
+  reads 18.1% instead of 19.8%.
+- **Share count** is read from the balance sheet's `Ordinary Shares Number`. That count is
+  taken at period end rather than averaged over the year, and it leaves out the options a
+  diluted average includes.
+  - The year-on-year band agrees on seven of the eight fixtures.
+  - XOM is the exception: +0.16% (flat) on the average count against -4.0% (buyback) at period
+    end. The shares issued for Pioneer in May 2024 are in only part of FY2024's average but in
+    all of FY2025's.
+
+**Where each substitute is read, and how it is labelled.**
+- **The scorecard's `revenue_cagr_3y`** gets the flag `revenue_cagr_from_operating_revenue`, but
+  only on profiles that score that metric.
+- **Altman Z, Piotroski F and net share issuance** each return a `substitutes` list. Each entry
+  is shown as its own line under the check's hint.
+- **The DuPont card and the revenue chart** share `ratios.revenue_substitute`, with a note under
+  each.
+
+**Measured live on ten tickers.** The effect of the substitutes was first computed on
+2026-12-11, with every other input held fixed. The running app then reproduced it †.
+- **Composite scores:**
+  - AAPL 70 -> 69;
+  - 0700.HK 71 -> 72;
+  - XOM 75 -> 72;
+  - 9988.HK 59 -> 58;
+  - the other six unchanged.
+- **XOM's growth pillar goes from 94 to 73.** Its revenue CAGR is -6.7%, and while that metric
+  was missing, the pillar averaged only the growth metrics that were left.
+- **Piotroski scores nine tests again:**
+  - AAPL 6/6 -> 9/9;
+  - MSFT 5/6 -> 6/9;
+  - 0700.HK 5/6 -> 7/9;
+  - XOM 4/6 -> 5/9;
+  - NVDA 3/6 -> 4/9;
+  - 9988.HK 2/6 -> 3/9;
+  - O 4/6 -> 6/9.
+- **Altman Z, net share issuance, the DuPont card and the revenue chart** have inputs again on
+  every ticker where they apply.
+- **In a browser,** AAPL's Scorecard and Financial Models tabs were checked at 1440px. The
+  revenue chart had said "No revenue history available."
+
+**Found during the live check.** The first draft raised the flag inside `extract_metrics`, so
+JPM, 0005.HK and AIG carried it, although none of their profiles scores the metric. It moved
+to `score_company`, under the same rule `dividend_yield_assumed_zero` follows, and a test
+pins it.
+
+**A network test now watches these rows.**
+`test_revenue_and_share_count_still_resolve_from_the_live_statements` reads whichever row the
+models now choose. It fails only when neither the original nor the substitute is served.
+`pytest -m network` passes 28 of 28 †.
+
+**Tests.** Nine offline backend tests and four frontend tests.
+- **Backend:** six of the nine fail against the old code. The other three are guards:
+  - a year-by-year revenue fallback fails one of them;
+  - a year-by-year share fallback fails another;
+  - the first draft's unconditional flag fails the third.
+- **Frontend:** two of the four fail against the old components. The other two check that
+  nothing is shown when nothing was substituted.
+
+The offline count goes from 1069 to 1082 (backend 812 -> 821, frontend 257 -> 261), and the
+`network` count from 27 to 28. The bundle goes from 492.95 to 493.39 kB.
+
+**Not changed:**
+- **`base_fcf_quality` and `_base_year_fcf`** keep the year-by-year revenue fallback they
+  have had since 2026-08-13. Everything they take from revenue is a margin within one period,
+  never a change across two.
+- **`EBITDA` and the two EPS rows** are still missing, and nothing here reads them.
+- **The average-shares pair can still mix rows.** It can be diluted in one year and basic in
+  the other, because `forensics._pair` takes the first row present in each period. This
+  predates this change, and no fixture shows it, since all eight carry both rows in every
+  period.
+
 ## 2026-12-11 (c) - One failed news call took the quote and the chart down with it
 
 `/api/stock/{ticker}/events` sent both of its sources through `_guard`, so a news failure became

@@ -323,6 +323,48 @@ describe('ScorecardTab', () => {
   });
 });
 
+describe('a forensic check read from a substitute row', () => {
+  // `forensics.forensic_checks` on the AAPL fixture with the three rows Yahoo
+  // stopped serving on 2026-12-11 removed, which is what live data now looks
+  // like. `terms`, `tests` and `thresholds` are left out: nothing renders them.
+  const REVENUE = 'Operating Revenue in place of Total Revenue, which is not reported';
+  const SHARES = 'period-end share count in place of average shares, which are not reported';
+  const forensics = (substitutes = { z: [REVENUE], f: [REVENUE, SHARES], issuance: [SHARES] }) => ({
+    altman_z: { applicable: true, value: 11.8, band: 'safe', substitutes: substitutes.z },
+    piotroski_f: {
+      applicable: true, value: 8, out_of: 9, band: 'strong', substitutes: substitutes.f,
+    },
+    accrual_ratio: { applicable: true, value: 0.0015, band: 'low' },
+    net_share_issuance: {
+      applicable: true, value: -0.0227, band: 'buyback',
+      shares_now: 14773260000.0, shares_prior: 15116786000.0, substitutes: substitutes.issuance,
+    },
+    note: 'Computed from the same statements as the score, but deliberately not scored into it.',
+  });
+  const lines = (container, label) => {
+    const row = [...container.querySelectorAll('.forensic-table tr')].find((tr) =>
+      tr.querySelector('.forensic-label').textContent.startsWith(label));
+    return [...row.querySelectorAll('.forensic-substitute')].map((s) => s.textContent);
+  };
+
+  it('names each substitute, one line each, under the check that read it', async () => {
+    const { container } = await mount({ scoreBody: card({ forensics: forensics() }) });
+    expect(lines(container, 'Altman Z')).toEqual([`uses ${REVENUE}`]);
+    expect(lines(container, 'Piotroski F')).toEqual([`uses ${REVENUE}`, `uses ${SHARES}`]);
+    expect(lines(container, 'Net share issuance')).toEqual([`uses ${SHARES}`]);
+    // reads neither row, so carries no list and says nothing
+    expect(lines(container, 'Accrual ratio')).toEqual([]);
+  });
+
+  it('says nothing when every row was read as reported', async () => {
+    const { container } = await mount({
+      scoreBody: card({ forensics: forensics({ z: [], f: [], issuance: [] }) }),
+    });
+    expect(container.querySelector('.forensic-table')).not.toBeNull();
+    expect(container.querySelector('.forensic-substitute')).toBeNull();
+  });
+});
+
 describe('why the pillars are weighted the way they are', () => {
   /**
    * The panel already shows each pillar's share as "x20%" and the profile name

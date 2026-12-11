@@ -52,7 +52,7 @@ function priceClock(epochSeconds) {
  * Rows with no key, or whose metric the company's sector profile drops (EV/EBITDA
  * for a bank), simply show no bar.
  */
-function RatioCard({ title, rows, scores }) {
+function RatioCard({ title, rows, scores, note }) {
   return (
     <div className="panel ratio-card">
       <div className="panel-title">{title}</div>
@@ -84,6 +84,7 @@ function RatioCard({ title, rows, scores }) {
           })}
         </tbody>
       </table>
+      {note && <div className="chart-note ratio-card-note">{note}</div>}
     </div>
   );
 }
@@ -1695,12 +1696,24 @@ export default function ModelsTab({ ticker }) {
             ['Revenue growth', pct(ratios.growth.revenue_growth), 'revenue_growth'],
             ['Earnings growth', pct(ratios.growth.earnings_growth), 'earnings_growth'],
           ]}
+          // Set only when Yahoo serves no Total Revenue, as it has not since
+          // 2026-12-11. The backend picks one row for the card and the chart
+          // below by one rule, so one field speaks for both.
+          note={
+            ratios.revenue_substitute &&
+            `Net margin and asset turnover use ${ratios.revenue_substitute}.`
+          }
         />
       </div>
 
       <div className="panel">
         <div className="panel-title">Revenue trend (annual reports)</div>
         <RevenueTrend trend={revenue_trend} />
+        {ratios.revenue_substitute && revenue_trend.length > 0 && (
+          <div className="chart-note revenue-row-note">
+            Plotted from {ratios.revenue_substitute}.
+          </div>
+        )}
       </div>
     </div>
   );

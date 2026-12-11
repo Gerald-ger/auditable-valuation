@@ -627,6 +627,16 @@ function ForensicPanel({ data }) {
                 <td className="forensic-label">
                   {label}
                   <span className="forensic-hint">{hint}</span>
+                  {/* A row Yahoo stopped serving on 2026-12-11, read from its
+                      substitute. Under the hint it qualifies, one line each,
+                      because the net issuance hint still says "diluted" and
+                      this is what tells the reader it is not. */}
+                  {c.applicable &&
+                    c.substitutes?.map((s) => (
+                      <span key={s} className="forensic-hint forensic-substitute">
+                        uses {s}
+                      </span>
+                    ))}
                 </td>
                 <td className="forensic-value">
                   {c.applicable ? render(c) : <span className="forensic-na">n/a</span>}

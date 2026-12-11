@@ -163,6 +163,89 @@ def interest_coverage(income_statement: dict):
     return ebit / abs(interest), period
 
 
+# ── rows Yahoo stopped reporting, and what is read in their place ────────────
+#
+# Measured 2026-12-11, on yfinance 1.5.2 and 1.8.0 at the same moment: the
+# annual income statement Yahoo serves no longer carries `Total Revenue`,
+# `Diluted Average Shares` or `Basic Average Shares` for any of the ten tickers
+# checked (AAPL, MSFT, 0700.HK, JPM, O, XOM, 0005.HK, AIG, NVDA, 9988.HK), in
+# any period. No yfinance version brings them back; they are gone at the source.
+# Every committed fixture still carries all three, which is why no offline test
+# could notice. Live, the three-year revenue CAGR had dropped out of every growth
+# pillar, with its weight handed to the metrics left, and Piotroski was scoring
+# six tests out of nine.
+#
+# The substitute is read only when the statement reports the original row in
+# **no** period, and then it is read for every period. Both halves are
+# deliberate:
+#
+#   - Wherever the original row exists, nothing changes. The fixtures, the
+#     golden scores and every committed number are untouched by construction.
+#   - A growth rate or a year-on-year pair never mixes two rows. A per-period
+#     fallback would let a CAGR run from one year's Total Revenue to another
+#     year's Operating Revenue, and on O those differ by up to 5.4%.
+#
+# `base_fcf_quality` and `_base_year_fcf` in financial_models have read revenue
+# per period as `value_at(inc, p, "Total Revenue", "Operating Revenue")` since
+# 2026-08-13, and are left that way: each figure they take from it is a margin
+# inside one period, never a change across two.
+
+# `Operating Revenue` equals `Total Revenue` in every period of seven of the
+# eight fixtures. O is the exception, where it is lower by 1.3%, 3.0%, 4.3% and
+# 5.4% in FY2022-FY2025, and its three-year CAGR reads 18.1% instead of 19.8%.
+REVENUE_ROWS = ("Total Revenue", "Operating Revenue")
+
+# The substitute is the balance sheet's period-end count, which is a different
+# quantity from the one it replaces in two ways. It is a point in time, not an
+# average over the year, and it is basic, so it leaves out the options and
+# convertibles a diluted average includes. Measured on the eight fixtures, the
+# year-on-year change falls in the same band (buyback, flat or dilution) on
+# seven. XOM is the one that moves: its average count reads +0.16% (flat) and
+# its period-end count -4.0% (buyback), because the shares issued for Pioneer
+# in May 2024 sit in only part of FY2024's average but all of FY2025's. Period
+# end against period end compares two counts that both include them.
+AVERAGE_SHARES_ROWS = ("Diluted Average Shares", "Basic Average Shares")
+PERIOD_END_SHARES_ROWS = ("Ordinary Shares Number",)
+
+# What the reader is told whenever one of the substitutes above was read. Kept
+# here so the forensic checks, the DuPont card and the revenue chart cannot
+# describe the same substitution in three different ways.
+REVENUE_SUBSTITUTE = "Operating Revenue in place of Total Revenue, which is not reported"
+SHARES_SUBSTITUTE = ("period-end share count in place of average shares, "
+                     "which are not reported")
+
+
+def reports_any(statement: dict, rows: tuple) -> bool:
+    """Whether any period of the statement carries any of these rows."""
+    return any(value_at(statement, p, *rows) is not None for p in statement)
+
+
+def revenue_row(income_statement: dict) -> str:
+    """The one revenue row to read from this statement, in every period.
+
+    `Total Revenue` wherever the statement reports it in any period, and also
+    when it reports neither row, so a caller reads None exactly as it did before.
+    """
+    for name in REVENUE_ROWS:
+        if reports_any(income_statement, (name,)):
+            return name
+    return REVENUE_ROWS[0]
+
+
+def share_count_rows(income_statement: dict,
+                     balance_sheet: dict) -> tuple[dict, tuple[str, ...]]:
+    """(statement, rows) to read a year-on-year share count from.
+
+    The income statement's average count wherever it reports one in any period.
+    The balance sheet's period-end count only when the income statement reports
+    no average at all and the balance sheet does carry a count.
+    """
+    if not reports_any(income_statement, AVERAGE_SHARES_ROWS) \
+            and reports_any(balance_sheet, PERIOD_END_SHARES_ROWS):
+        return balance_sheet, PERIOD_END_SHARES_ROWS
+    return income_statement, AVERAGE_SHARES_ROWS
+
+
 def series(statement: dict, *row_names) -> list[tuple[str, float]]:
     """(period, value) oldest-first for the first row name that has data."""
     out = []

@@ -486,7 +486,8 @@ def ratio_analysis(f: dict) -> dict:
     info = f["info"]
     inc, bal = f["income_statement"], f["balance_sheet"]
 
-    revenue = statements.latest(inc, "Total Revenue")
+    revenue_row = statements.revenue_row(inc)
+    revenue = statements.latest(inc, revenue_row)
     net_income = statements.latest(inc, "Net Income", "Net Income Common Stockholders")
     equity = statements.latest(bal, "Stockholders Equity", "Total Equity Gross Minority Interest")
     assets = statements.latest(bal, "Total Assets")
@@ -544,6 +545,12 @@ def ratio_analysis(f: dict) -> dict:
             "revenue_growth": info.get("revenueGrowth"),
             "earnings_growth": info.get("earningsGrowth"),
         },
+        # Outside `dupont`, whose values are all checked for None before ROE is
+        # composed. One rule decides the row here and in `revenue_trend`, so the
+        # Financial Models tab shows this once for both the DuPont card and the
+        # revenue chart. None when Total Revenue was read.
+        "revenue_substitute": (statements.REVENUE_SUBSTITUTE
+                               if revenue_row != statements.REVENUE_ROWS[0] else None),
     }
 
 
@@ -2497,8 +2504,15 @@ def _growth_is_plausible(required: float, consensus: float | None) -> bool:
 
 
 def revenue_trend(f: dict) -> list[dict]:
+    """Annual revenue, oldest first, from one row for every year.
+
+    Chosen by the same rule as the DuPont card's revenue, which is what lets
+    `ratio_analysis`'s `revenue_substitute` speak for both; see
+    statements.REVENUE_ROWS.
+    """
+    inc = f["income_statement"]
     return [{"period": p, "revenue": v}
-            for p, v in statements.series(f["income_statement"], "Total Revenue")]
+            for p, v in statements.series(inc, statements.revenue_row(inc))]
 
 
 def _classify(f: dict) -> str:

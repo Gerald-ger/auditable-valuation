@@ -11,11 +11,12 @@ import copy
 
 import pytest
 
-from conftest import FIXTURES, load_fundamentals
+from conftest import FIXTURES, as_served_after_2026_12_11, load_fundamentals
 
 from backend import forensics
 from backend import scoring
 from backend import sector_weights
+from backend import statements
 
 
 def _classification(stem: str) -> str:
@@ -163,3 +164,60 @@ def test_profiles_referenced_by_the_exclusion_lists_still_exist():
     """Guards against a profile rename silently re-enabling Z where it misleads."""
     for classification in forensics.NOT_FOR_FINANCIALS + forensics.NOT_FOR_ASSET_HEAVY:
         assert classification in sector_weights.SECTOR_PROFILES
+
+
+# ── rows Yahoo stopped serving on 2026-12-11 ─────────────────────────
+
+def test_piotroski_keeps_all_nine_tests_when_the_rows_are_gone():
+    """Live, Piotroski had been scoring AAPL 6 of 6: the two revenue tests and
+    the dilution test had nothing to read. AAPL's two revenue rows are equal and
+    both of its share counts fell, so every test must come out as it did."""
+    f = load_fundamentals("AAPL")
+    before = forensics.piotroski_f(f, "technology")
+    after = forensics.piotroski_f(as_served_after_2026_12_11(f), "technology")
+    assert before["out_of"] == after["out_of"] == 9
+    assert after["tests"] == before["tests"]
+    assert before["substitutes"] == []
+    assert after["substitutes"] == [statements.REVENUE_SUBSTITUTE,
+                                    statements.SHARES_SUBSTITUTE]
+
+
+def test_altman_z_reads_operating_revenue_and_says_so():
+    f = load_fundamentals("AAPL")
+    before = forensics.altman_z(f, "technology")
+    after = forensics.altman_z(as_served_after_2026_12_11(f), "technology")
+    assert after["applicable"] is True
+    assert after["value"] == before["value"]
+    assert after["substitutes"] == [statements.REVENUE_SUBSTITUTE]
+
+
+def test_share_issuance_falls_back_to_the_period_end_count():
+    """XOM is the fixture where the two counts disagree, for the reason recorded
+    beside statements.AVERAGE_SHARES_ROWS. The test pins the disagreement so a
+    reader of that comment can trust its numbers."""
+    f = load_fundamentals("XOM")
+    before = forensics.net_share_issuance(f)
+    after = forensics.net_share_issuance(as_served_after_2026_12_11(f))
+    assert (before["band"], before["substitutes"]) == ("flat", [])
+    assert after["value"] == pytest.approx(-0.040, abs=0.0005)
+    assert after["band"] == "buyback"
+    assert after["substitutes"] == [statements.SHARES_SUBSTITUTE]
+
+
+def test_the_period_end_count_is_not_read_beside_an_average():
+    """One period reporting an average keeps the average as the only basis. A
+    pair made of an average and a period-end count measures nothing."""
+    f = {"income_statement": {"2025-12-31": {"Diluted Average Shares": 100.0},
+                              "2024-12-31": {}},
+         "balance_sheet": {"2025-12-31": {"Ordinary Shares Number": 90.0},
+                           "2024-12-31": {"Ordinary Shares Number": 100.0}}}
+    assert forensics.net_share_issuance(f)["applicable"] is False
+
+
+def test_no_fixture_is_told_a_substitute_was_read():
+    """Every fixture carries the original rows, so nothing may claim otherwise."""
+    for stem in FIXTURES:
+        checks = forensics.forensic_checks(load_fundamentals(stem), _classification(stem))
+        for name in ("altman_z", "piotroski_f", "net_share_issuance"):
+            if checks[name]["applicable"]:
+                assert checks[name]["substitutes"] == [], f"{stem}/{name}"

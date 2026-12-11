@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from conftest import (FIXTURES, HOME_INDEX, TEST_CNY_HKD, load_bars,
-                      load_fundamentals, load_market_bars)
+from conftest import (FIXTURES, HOME_INDEX, TEST_CNY_HKD, as_served_after_2026_12_11,
+                      load_bars, load_fundamentals, load_market_bars)
 
 from backend import data_provider
 from backend import financial_models as fm
@@ -221,6 +221,26 @@ def test_aapl_interest_coverage_reads_one_year(monkeypatch):
 def test_ratio_analysis_reports_the_period_its_coverage_came_from():
     ratios = fm.ratio_analysis(load_fundamentals("AAPL"))
     assert ratios["solvency"]["interest_coverage_period"] == "2023-09-30"
+
+
+def test_dupont_and_the_revenue_chart_read_one_row_and_say_which():
+    """Since 2026-12-11 Yahoo serves no Total Revenue, which left the DuPont
+    card without a net margin or turnover and the revenue chart empty. O is the
+    fixture whose Operating Revenue is lower, so a number that moved proves the
+    substitute was read and not the original."""
+    f = load_fundamentals("O")
+    served = as_served_after_2026_12_11(f)
+    before, after = fm.ratio_analysis(f), fm.ratio_analysis(served)
+    assert before["revenue_substitute"] is None
+    assert after["revenue_substitute"] == statements.REVENUE_SUBSTITUTE
+    assert after["dupont"]["asset_turnover"] < before["dupont"]["asset_turnover"]
+    assert after["dupont"]["roe_composed"] is not None
+
+    inc = f["income_statement"]
+    assert fm.revenue_trend(served) == [
+        {"period": p, "revenue": inc[p]["Operating Revenue"]}
+        for p in sorted(inc) if inc[p].get("Operating Revenue") is not None]
+    assert len(fm.revenue_trend(served)) == len(fm.revenue_trend(f)) == 4
 
 
 # ── a missing bridge leg is named, not silently zeroed ───────────────

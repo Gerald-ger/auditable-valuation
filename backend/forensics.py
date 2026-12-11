@@ -19,6 +19,7 @@ rather than a number that looks computed.
 from __future__ import annotations
 
 from backend import financial_models as fm
+from backend import statements
 
 # Altman (1968), original public-company Z. Zones are Altman's own.
 Z_SAFE, Z_DISTRESS = 2.99, 1.81
@@ -74,6 +75,21 @@ def _div(a, b):
     return a / b if a is not None and b not in (None, 0) else None
 
 
+def _substitutes(revenue_row: str | None = None,
+                 share_rows: tuple | None = None) -> list[str]:
+    """What the reader is told was read in place of the usual row, if anything.
+
+    Every applicable result carries the list, empty when nothing was swapped.
+    The rule that picks each row is in statements, beside REVENUE_ROWS.
+    """
+    out = []
+    if revenue_row is not None and revenue_row != statements.REVENUE_ROWS[0]:
+        out.append(statements.REVENUE_SUBSTITUTE)
+    if share_rows is not None and share_rows != statements.AVERAGE_SHARES_ROWS:
+        out.append(statements.SHARES_SUBSTITUTE)
+    return out
+
+
 def altman_z(f: dict, classification: str) -> dict:
     """Bankruptcy-risk composite. Higher is safer."""
     if classification in NOT_FOR_FINANCIALS:
@@ -97,7 +113,8 @@ def altman_z(f: dict, classification: str) -> dict:
     retained = _at(bal, period, "Retained Earnings")
     liabilities = _at(bal, period, "Total Liabilities Net Minority Interest")
     ebit = _at(inc, _periods(inc)[0] if inc else None, "EBIT", "Operating Income")
-    revenue = _at(inc, _periods(inc)[0] if inc else None, "Total Revenue")
+    revenue_row = statements.revenue_row(inc)
+    revenue = _at(inc, _periods(inc)[0] if inc else None, revenue_row)
 
     # Four of Altman's five terms divide one statement figure by another and are
     # unit-free. `equity_liabilities` is the exception: market cap is quoted in
@@ -134,6 +151,7 @@ def altman_z(f: dict, classification: str) -> dict:
         "band": "safe" if z > Z_SAFE else "distress" if z < Z_DISTRESS else "grey",
         "thresholds": {"safe_above": Z_SAFE, "distress_below": Z_DISTRESS},
         "terms": {k: round(v, 4) for k, (_, v) in terms.items()},
+        "substitutes": _substitutes(revenue_row=revenue_row),
     }
 
 
@@ -155,9 +173,11 @@ def piotroski_f(f: dict, classification: str) -> dict:
     ltd_now, ltd_prior = _pair(bal, "Long Term Debt")
     ca_now, ca_prior = _pair(bal, "Current Assets")
     cl_now, cl_prior = _pair(bal, "Current Liabilities")
-    shares_now, shares_prior = _pair(inc, "Diluted Average Shares", "Basic Average Shares")
+    share_statement, share_rows = statements.share_count_rows(inc, bal)
+    shares_now, shares_prior = _pair(share_statement, *share_rows)
     gp_now, gp_prior = _pair(inc, "Gross Profit")
-    rev_now, rev_prior = _pair(inc, "Total Revenue")
+    revenue_row = statements.revenue_row(inc)
+    rev_now, rev_prior = _pair(inc, revenue_row)
 
     roa_now, roa_prior = _div(ni_now, assets_now), _div(ni_prior, assets_prior)
     cr_now, cr_prior = _div(ca_now, cl_now), _div(ca_prior, cl_prior)
@@ -192,6 +212,7 @@ def piotroski_f(f: dict, classification: str) -> dict:
         "band": "strong" if passed >= F_STRONG else "weak" if passed <= F_WEAK else "middling",
         "thresholds": {"strong_at_or_above": F_STRONG, "weak_at_or_below": F_WEAK},
         "tests": tests,
+        "substitutes": _substitutes(revenue_row=revenue_row, share_rows=share_rows),
     }
 
 
@@ -233,9 +254,15 @@ def net_share_issuance(f: dict) -> dict:
     part of "EPS growth" that is not operating performance — a company can grow
     EPS with a flat business by retiring stock, and dilute a good business into
     a flat EPS. Neither is visible in any other metric on the card.
+
+    Where the income statement carries no average count, the balance sheet's
+    period-end count is compared instead, and `substitutes` says so. Measured on
+    the fixtures, the band agrees on seven of eight; statements.AVERAGE_SHARES_ROWS
+    records the one it does not, and why.
     """
-    now, prior = _pair(f["income_statement"], "Diluted Average Shares",
-                       "Basic Average Shares")
+    statement, rows = statements.share_count_rows(
+        f.get("income_statement") or {}, f.get("balance_sheet") or {})
+    now, prior = _pair(statement, *rows)
     change = _div(now - prior, prior) if now is not None and prior else None
     if change is None:
         return {"applicable": False, "note": "Needs two periods of share count."}
@@ -245,6 +272,7 @@ def net_share_issuance(f: dict) -> dict:
         "band": "buyback" if change < -0.005 else "dilution" if change > 0.005 else "flat",
         "shares_now": now,
         "shares_prior": prior,
+        "substitutes": _substitutes(share_rows=rows),
     }
 
 

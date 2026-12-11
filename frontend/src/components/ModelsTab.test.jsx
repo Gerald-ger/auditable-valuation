@@ -112,6 +112,8 @@ const analysis = (over = {}) => ({
       net_margin: 0.25, asset_turnover: 1.1, equity_multiplier: 5.7, roe_composed: 1.57,
     },
     growth: { revenue_growth: 0.08, earnings_growth: 0.12 },
+    // Not a group: None whenever Total Revenue was read, as on every fixture.
+    revenue_substitute: null,
   },
   dcf: dcf(),
   revenue_trend: [
@@ -701,6 +703,35 @@ describe('ModelsTab', () => {
     const none = await mount({ analysisBody: analysis({ revenue_trend: [] }) });
     expect(none.container.querySelector('.rev-spark')).toBeNull();
     expect(none.container.textContent).toContain('No revenue history available.');
+  });
+});
+
+describe('a revenue row read from its substitute', () => {
+  // `statements.REVENUE_SUBSTITUTE`, as `ratio_analysis` sends it once Yahoo
+  // serves no Total Revenue, which it has not since 2026-12-11.
+  const SUBSTITUTE = 'Operating Revenue in place of Total Revenue, which is not reported';
+  const served = () => {
+    const base = analysis();
+    return analysis({ ratios: { ...base.ratios, revenue_substitute: SUBSTITUTE } });
+  };
+  const dupontCard = (container) =>
+    [...container.querySelectorAll('.ratio-card')].find((c) =>
+      c.textContent.includes('DuPont'));
+  const revenuePanel = (container) => container.querySelector('.rev-trend')?.closest('.panel');
+
+  it('names it under the DuPont card and under the revenue chart', async () => {
+    const { container } = await mount({ analysisBody: served() });
+    expect(dupontCard(container).querySelector('.ratio-card-note')?.textContent).toBe(
+      `Net margin and asset turnover use ${SUBSTITUTE}.`);
+    expect(revenuePanel(container).querySelector('.revenue-row-note')?.textContent).toBe(
+      `Plotted from ${SUBSTITUTE}.`);
+  });
+
+  it('says nothing when Total Revenue was read', async () => {
+    const { container } = await mount();
+    expect(dupontCard(container).querySelector('.ratio-card-note')).toBeNull();
+    expect(revenuePanel(container).querySelector('.revenue-row-note')).toBeNull();
+    expect(container.textContent).not.toContain('in place of');
   });
 });
 
