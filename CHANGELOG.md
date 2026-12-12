@@ -17,6 +17,58 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-12 (f) - Dividend income and yield on cost in the portfolio
+
+For income investors, the Portfolio now shows what the holdings paid. It finishes the dividend
+work of entry (e), which added the history this reads. No score changes.
+
+**Added:**
+- **A "Dividends 12m" column and a "Dividends, last 12 months" total.** Each holding shows its
+  dividends per share over the last 12 months times the shares held now. In brackets is that
+  per-share figure on its cost basis ("on cost"). The total shows its yield on market value and,
+  when every holding has a cost basis, on cost. The window is the dividend panel's own
+  (`dividends.trailing`), so the two tabs cannot disagree about what a year paid.
+  - **A record, not a forecast, and before withholding tax.** The tab says both. A special
+    dividend inside the window or a cut since it shows on the Scorecard's panel and is not
+    guessed at here.
+  - **Converted with the value; the ratios are not.** The income is in the trading currency
+    and is converted to HKD with the market value, cost and P&L. Yield on cost compares two
+    figures in one currency, so the rate cancels. The per-share figure stays in the trading
+    currency beside the price and cost.
+  - **"None" and "—" are different answers.** A company that paid nothing reads "none" and
+    adds zero. A history that could not be read is a dash with the reason on hover, and the
+    total is withheld while any holding's is missing. The tab names those holdings, as it
+    already names a currency it could not convert.
+  - **Yield on cost needs every holding's cost.** Over only the holdings that have one, the
+    income would include holdings whose cost the denominator leaves out. The total's yield on
+    market value still shows; hovering it says why "on cost" is missing.
+- **`main.income_values`**, a pure function beside `position_values`, so the row contract is
+  pinned by tests rather than reachable only through the endpoint.
+- The P&L and dividend cells no longer wrap. The table already scrolls sideways on a phone;
+  wrapping only made the rows with a percentage taller than the rest.
+
+**Measured:**
+- Live, in an isolated copy with its own database, six rows:
+  - KO: 2.12 US dollars a share from 4 payments, 100 shares, 1,659.96 HKD, 4.2% on a cost of 50.
+  - 0005.HK: 5.87 HKD from 4 payments, 9.8% on a cost of 60.
+  - 0700.HK: 5.30 HKD from 1 payment.
+  - TSLA: "none".
+  - An AAPL watchlist row is not asked for a history.
+  - Total: 5,007.05 HKD, a 2.76% yield. No yield on cost, because 0939.HK was entered without
+    a cost.
+- **Each holding costs one more request on a cold load.** With six rows, the cold load went
+  from 2.4 s to 4.1 s, measured twice each way against `main`. A warm load, with the histories
+  in the provider's TTL cache, took 1.1 s. A Scorecard opened on a holding afterwards reads the
+  same cached history.
+- Suites: backend **866** passed (8 new, 30 deselected); frontend **278** (4 new). oxlint:
+  only the existing `PriceChart.jsx:622` warning. Build: 503.4 kB JS.
+
+**Not verified:**
+- The cost basis is assumed to be in the trading currency, which is what the form already
+  implies ("Price and cost per share stay in each holding's own currency"). A cost entered in
+  another currency would give a wrong yield on cost, as it already gives a wrong P&L.
+- The README's Portfolio screenshot predates both new columns and was not retaken.
+
 ## 2026-12-12 (e) - Dividends on the scorecard, and dividend and earnings dates in the portfolio
 
 For investors who buy for income, and for anyone who wants to know what is due before it

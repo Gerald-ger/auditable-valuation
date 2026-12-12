@@ -14,6 +14,8 @@ frontend depends on*: which fields can be null, and when.
 """
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 import pytest
 
 from backend import data_provider as dp
@@ -96,17 +98,31 @@ def priced_portfolio(monkeypatch, temp_db):
     maps (from, to) -> rate. The stub mirrors `fx_rate`'s real contract on the
     two points that matter here: same currency is 1.0 without a lookup, and an
     unavailable pair is None rather than an exception.
+
+    `payouts` maps ticker -> a list of payments, or an exception to raise. A
+    ticker it does not name paid nothing. Every ticker the endpoint asks for a
+    history is recorded on `install.asked`.
     """
-    def install(holdings, rates=None):
-        rates = rates or {}
+    def install(holdings, rates=None, payouts=None):
+        rates, payouts = rates or {}, payouts or {}
         quotes = {}
         for ticker, (price, currency, shares, cost) in holdings.items():
             temp_db.upsert_position(ticker, shares=shares, cost_basis=cost)
             quotes[ticker] = {"price": price, "currency": currency, "name": ticker}
+
+        def history(t):
+            install.asked.append(t)
+            found = payouts.get(t, [])
+            if isinstance(found, Exception):
+                raise found
+            return {"ticker": t, "payments": found}
+
         monkeypatch.setattr(main.provider, "get_quote", lambda t: quotes[t])
+        monkeypatch.setattr(main.provider, "get_dividends", history)
         monkeypatch.setattr(main, "fx_rate",
                             lambda a, b: 1.0 if a and a == b else rates.get((a, b)))
         return main.portfolio()
+    install.asked = []
     return install
 
 
@@ -219,3 +235,119 @@ def test_each_row_carries_the_dates_its_quote_already_fetched(monkeypatch, temp_
     assert rows["KO"]["earnings_date_estimated"] is True
     assert rows["GONE"]["earnings_date"] is None
     assert rows["GONE"]["quote_error"]
+
+
+# ── dividend income (2026-12-12) ─────────────────────────────────────
+# Phase 2.3: what the holdings paid over the last 12 months, at the shares held
+# now, and what that is on the price paid. The window is the dividend panel's.
+
+def _paid(*days_and_amounts):
+    """Payments dated relative to today, so the trailing window holds in any year."""
+    today = date.today()
+    return [{"ex_date": (today - timedelta(days=d)).isoformat(), "amount": a}
+            for d, a in days_and_amounts]
+
+
+QUARTERLY = _paid((30, 0.51), (120, 0.51), (210, 0.51), (300, 0.51),
+                  (365, 0.49), (400, 0.49))
+
+
+def test_income_is_the_last_twelve_months_at_the_shares_held_now():
+    """Four quarterly payments inside the window; the one exactly 365 days back
+    is outside it, as on the dividend panel, so a quarterly payer is not
+    counted five times in one year."""
+    v = main.income_values(QUARTERLY, 100, 50.0, date.today())
+    assert v["dividend_ttm"] == pytest.approx(2.04)
+    assert v["dividend_payments_ttm"] == 4
+    assert v["annual_income"] == pytest.approx(204.0)
+    assert v["yield_on_cost_pct"] == pytest.approx(4.08)
+
+
+def test_an_unreadable_history_is_not_a_company_that_paid_nothing():
+    """None is "could not read"; an empty list is a real zero. Reading the first
+    as the second would show a holding as paying nothing when it may pay
+    plenty, which is the confusion FixtureProvider raises to prevent."""
+    unread = main.income_values(None, 100, 50.0, date.today())
+    assert all(v is None for v in unread.values())
+
+    never = main.income_values([], 100, 50.0, date.today())
+    assert never["annual_income"] == 0
+    assert never["dividend_payments_ttm"] == 0
+    assert never["yield_on_cost_pct"] == 0
+
+
+def test_a_watchlist_row_has_no_income_and_a_zero_cost_has_no_yield_on_cost():
+    assert main.income_values(QUARTERLY, 0, 50.0, date.today())["annual_income"] is None
+    gift = main.income_values(QUARTERLY, 100, 0.0, date.today())
+    assert gift["annual_income"] == pytest.approx(204.0)
+    assert gift["yield_on_cost_pct"] is None
+
+
+AAPL_PAID = _paid((40, 0.26), (130, 0.26), (220, 0.26), (310, 0.26))
+TENCENT_PAID = _paid((200, 4.50))
+COSTED = {"AAPL": (311.0, "USD", 10, 200.0), "0700.HK": (481.4, "HKD", 1000, 400.0)}
+
+
+def test_income_converts_with_the_value_and_yield_on_cost_does_not(priced_portfolio):
+    """AAPL's 1.04 a share on 10 shares is 10.40 US dollars, 81.12 at the peg.
+    Its yield on cost is 1.04 on 200, the same in any currency. The per-share
+    figure stays in dollars beside the dollar price and cost."""
+    result = priced_portfolio(COSTED, PEG, {"AAPL": AAPL_PAID, "0700.HK": TENCENT_PAID})
+    rows = {r["ticker"]: r for r in result["rows"]}
+    assert rows["AAPL"]["annual_income"] == pytest.approx(81.12)
+    assert rows["AAPL"]["yield_on_cost_pct"] == pytest.approx(0.52)
+    assert rows["AAPL"]["dividend_ttm"] == pytest.approx(1.04)
+    assert rows["0700.HK"]["annual_income"] == pytest.approx(4500.0)
+
+    totals = result["totals"]
+    assert totals["annual_income"] == pytest.approx(4581.12)
+    # 4,581.12 on a value of 505,658 and a cost of 415,600.
+    assert totals["income_yield_pct"] == pytest.approx(0.91)
+    assert totals["yield_on_cost_pct"] == pytest.approx(1.10)
+    assert totals["income_unavailable"] == []
+
+
+def test_a_failed_history_withholds_the_income_total_and_names_the_holding(priced_portfolio):
+    """Adding the holdings that could be read would print AAPL's 81 dollars as
+    the income of a portfolio that is 95% Tencent. The value total does not
+    depend on dividends and stays."""
+    result = priced_portfolio(COSTED, PEG, {"AAPL": AAPL_PAID,
+                                            "0700.HK": RuntimeError("Yahoo timed out")})
+    rows = {r["ticker"]: r for r in result["rows"]}
+    assert rows["AAPL"]["annual_income"] == pytest.approx(81.12)
+    assert rows["0700.HK"]["annual_income"] is None
+    assert rows["0700.HK"]["dividend_error"] == "Yahoo timed out"
+
+    totals = result["totals"]
+    assert totals["annual_income"] is None
+    assert totals["income_yield_pct"] is None
+    assert totals["yield_on_cost_pct"] is None
+    assert totals["income_unavailable"] == ["0700.HK"]
+    assert totals["market_value"] == pytest.approx(505_658.0)
+
+
+def test_a_non_payer_counts_as_zero_rather_than_unknown(priced_portfolio):
+    result = priced_portfolio({"TSLA": (400.0, "USD", 10, 300.0),
+                               "0700.HK": (481.4, "HKD", 1000, 400.0)},
+                              PEG, {"0700.HK": TENCENT_PAID})
+    rows = {r["ticker"]: r for r in result["rows"]}
+    assert rows["TSLA"]["annual_income"] == 0
+    assert rows["TSLA"]["dividend_payments_ttm"] == 0
+    assert result["totals"]["annual_income"] == pytest.approx(4500.0)
+
+
+def test_yield_on_cost_needs_every_holdings_cost(priced_portfolio):
+    """Over the holdings that have a cost, the numerator would still carry the
+    income of the ones that do not. The income and its yield on value stay."""
+    result = priced_portfolio(MIXED, PEG, {"AAPL": AAPL_PAID, "0700.HK": TENCENT_PAID})
+    totals = result["totals"]
+    assert totals["annual_income"] == pytest.approx(4581.12)
+    assert totals["income_yield_pct"] == pytest.approx(0.91)
+    assert totals["yield_on_cost_pct"] is None
+
+
+def test_a_watchlist_row_is_never_asked_for_a_history(priced_portfolio):
+    """No shares, no income: the request would be for nothing."""
+    priced_portfolio({"KO": (94.18, "USD", 0, None), "0700.HK": (481.4, "HKD", 1000, 400.0)},
+                     PEG, {"0700.HK": TENCENT_PAID})
+    assert priced_portfolio.asked == ["0700.HK"]

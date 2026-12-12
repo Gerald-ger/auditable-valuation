@@ -45,6 +45,28 @@ function Earnings({ row, today }) {
 }
 
 /**
+ * What a holding paid over the last 12 months at the shares held now, and that
+ * on the price paid. A history that could not be read is a dash with the reason
+ * on hover, never a zero: "none" is kept for a company that paid nothing.
+ */
+function Income({ row }) {
+  if (!row.shares) return '—';
+  if (row.annual_income == null) {
+    return <span title={row.dividend_error ?? undefined}>—</span>;
+  }
+  if (row.dividend_payments_ttm === 0) return 'none';
+  const payments = row.dividend_payments_ttm === 1 ? 'payment' : 'payments';
+  return (
+    <span
+      title={`${num(row.dividend_ttm, 4)} ${row.currency ?? ''} a share from ${row.dividend_payments_ttm} ${payments}`}
+    >
+      {big(row.annual_income)}
+      {row.yield_on_cost_pct != null && ` (${row.yield_on_cost_pct.toFixed(1)}% on cost)`}
+    </span>
+  );
+}
+
+/**
  * Watchlist and holdings.
  *
  * A row with 0 shares is a watchlist entry; give it shares and a cost basis and
@@ -118,6 +140,9 @@ export default function PortfolioTab({ onPick, demo }) {
   // reported, and names what it could not price. The suffix follows that: a
   // column labelled HKD when the numbers are not is worse than no label.
   const unpriced = totals.unconverted_currencies ?? [];
+  // Holdings whose dividend history could not be read; the income total is
+  // withheld while there are any (see main.portfolio).
+  const noIncome = totals.income_unavailable ?? [];
   const unit = totals.currency ? ` (${totals.currency})` : '';
   const today = todayIso();
 
@@ -201,6 +226,23 @@ export default function PortfolioTab({ onPick, demo }) {
               </div>
             </div>
             <div>
+              <div className="dcf-label">Dividends, last 12 months{unit}</div>
+              <div className="dcf-big">
+                {big(totals.annual_income)}
+                {totals.income_yield_pct != null && (
+                  <span
+                    className="score-outof"
+                    title={totals.yield_on_cost_pct == null
+                      ? 'Yield on cost needs a cost basis for every holding'
+                      : undefined}
+                  >
+                    {totals.income_yield_pct}% yield
+                    {totals.yield_on_cost_pct != null && `, ${totals.yield_on_cost_pct}% on cost`}
+                  </span>
+                )}
+              </div>
+            </div>
+            <div>
               <div className="dcf-label">Holdings</div>
               <div className="dcf-big">
                 {totals.holdings}
@@ -233,7 +275,7 @@ export default function PortfolioTab({ onPick, demo }) {
                         converted, so only those two carry the unit. */}
                     <th>Ticker</th><th>Shares</th><th>Price</th><th>Cost</th>
                     <th>Value{unit}</th><th>Weight</th><th>P&L{unit}</th>
-                    <th>Score</th><th>Ex-dividend</th><th>Earnings</th><th>Note</th><th />
+                    <th>Dividends 12m{unit}</th><th>Score</th><th>Ex-dividend</th><th>Earnings</th><th>Note</th><th />
                   </tr>
                 </thead>
                 <tbody>
@@ -255,7 +297,7 @@ export default function PortfolioTab({ onPick, demo }) {
                           because the throw is inside this render the
                           ErrorBoundary took the add/edit form down with the
                           table, leaving no way to correct the position. */}
-                      <td className={r.unrealized_pnl > 0 ? 'up' : r.unrealized_pnl < 0 ? 'down' : ''}>
+                      <td className={`figure-cell ${r.unrealized_pnl > 0 ? 'up' : r.unrealized_pnl < 0 ? 'down' : ''}`}>
                         {r.unrealized_pnl == null
                           ? '—'
                           : `${big(r.unrealized_pnl)}${
@@ -264,8 +306,9 @@ export default function PortfolioTab({ onPick, demo }) {
                                 : ` (${r.unrealized_pnl_pct >= 0 ? '+' : ''}${r.unrealized_pnl_pct.toFixed(1)}%)`
                             }`}
                       </td>
+                      <td className="figure-cell"><Income row={r} /></td>
                       {/* The profile sits beside the number, not in its own
-                          column, because the table already carries twelve. Without
+                          column, because the table already carries thirteen. Without
                           it these composites read as one scale: RIVN's 74 lands
                           next to AAPL's 67 and they are outputs of different
                           formulas — the comparison ScreenerTab refuses to make. */}
@@ -311,11 +354,23 @@ export default function PortfolioTab({ onPick, demo }) {
               beside each one names the formula that produced it, and two profiles score
               different metrics on different weights. Compare within a type; across types,
               open the scorecards and compare pillars.{' '}
+              Dividends are each holding&rsquo;s payments over the last 12 months times
+              the shares you hold now, before withholding tax: a record of what was
+              paid, not a forecast.{' '}
               {demo
-                ? "The demo's captured data carries no ex-dividend or earnings dates."
+                ? "The demo's captured data carries no dividend history, ex-dividend or earnings dates."
                 : <>Dates are the latest Yahoo has: a passed ex-dividend date means the
                   next one is not announced yet, and an earnings date marked est. is
                   Yahoo&rsquo;s estimate rather than the company&rsquo;s announcement.</>}
+              {!demo && noIncome.length > 0 && (
+                <>
+                  {' '}
+                  <span className="down">
+                    No dividend history for {noIncome.join(', ')}: the dividend total is
+                    withheld rather than added without {noIncome.length === 1 ? 'it' : 'them'}.
+                  </span>
+                </>
+              )}
               {/* This used to read "totals add face values without FX conversion,
                   so the aggregate is indicative only". It was accurate until the
                   totals were converted and is false now — and a caveat that
@@ -334,9 +389,9 @@ export default function PortfolioTab({ onPick, demo }) {
                 <>
                   {' '}
                   <span>
-                    Holdings span {currencies.join(', ')}; value, cost and P&L are
-                    converted to {totals.currency} at today&rsquo;s rate. Price and cost
-                    per share stay in each holding&rsquo;s own currency.
+                    Holdings span {currencies.join(', ')}; value, cost, P&L and dividends
+                    are converted to {totals.currency} at today&rsquo;s rate. Price and
+                    cost per share stay in each holding&rsquo;s own currency.
                   </span>
                 </>
               )}

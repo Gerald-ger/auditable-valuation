@@ -135,7 +135,7 @@ describe('the P&L pair', () => {
     ]));
     const cell = pnlCell(container);
     expect(cell.textContent).toBe('—');
-    expect(cell.className).toBe('');
+    expect(cell.classList.contains('up') || cell.classList.contains('down')).toBe(false);
     unmount();
   });
 
@@ -143,11 +143,11 @@ describe('the P&L pair', () => {
     let view = await mount(payload([
       row({ unrealized_pnl: -300.0, unrealized_pnl_pct: -15.0 }),
     ]));
-    expect(pnlCell(view.container).className).toBe('down');
+    expect(pnlCell(view.container).classList.contains('down')).toBe(true);
     view.unmount();
 
     view = await mount(payload([row()]));
-    expect(pnlCell(view.container).className).toBe('up');
+    expect(pnlCell(view.container).classList.contains('up')).toBe(true);
     view.unmount();
   });
 });
@@ -329,7 +329,8 @@ describe('the date columns', () => {
 
   const cells = (container) => {
     const tds = container.querySelector('tbody tr').children;
-    return { exDiv: tds[8], earnings: tds[9] };
+    // After the dividend column, which sits with the other money figures.
+    return { exDiv: tds[9], earnings: tds[10] };
   };
 
   it('greys a passed ex-dividend date and leaves an upcoming one plain', async () => {
@@ -374,7 +375,87 @@ describe('the date columns', () => {
 
     const demo = render(<PortfolioTab demo />);
     await flush();
-    expect(demo.container.textContent).toContain("captured data carries no ex-dividend or earnings dates");
+    expect(demo.container.textContent).toContain(
+      "captured data carries no dividend history, ex-dividend or earnings dates");
+    demo.unmount();
+  });
+});
+
+/**
+ * Phase 2.3. The rows mirror `main.income_values` and the totals mirror
+ * `main.portfolio()`: a history that could not be read is null with a reason,
+ * a company that paid nothing is a real zero, and the income total is withheld
+ * while any holding's history is missing.
+ */
+describe('the dividend column and total', () => {
+  const incomeCell = (container) => container.querySelector('tbody tr').children[7];
+  const paying = (over = {}) => row({
+    dividend_ttm: 1.04, dividend_payments_ttm: 4, annual_income: 81.12,
+    yield_on_cost_pct: 0.52, dividend_error: null, ...over,
+  });
+
+  it('shows the converted income, the yield on cost, and the per-share figure behind it', async () => {
+    const { container, unmount } = await mount(payload([paying()], {
+      totals: { annual_income: 81.12, income_yield_pct: 0.42, yield_on_cost_pct: 0.52,
+                income_unavailable: [] },
+    }));
+    const headers = [...container.querySelectorAll('thead th')].map((h) => h.textContent);
+    expect(headers).toContain('Dividends 12m (HKD)');
+
+    const cell = incomeCell(container);
+    expect(cell.textContent).toBe('81.12 (0.5% on cost)');
+    expect(cell.querySelector('span').title).toBe('1.04 USD a share from 4 payments');
+
+    expect(container.textContent).toContain('Dividends, last 12 months (HKD)');
+    expect(container.textContent).toContain('0.42% yield, 0.52% on cost');
+    expect(container.textContent).toContain('before withholding tax');
+    unmount();
+  });
+
+  it('says none for a company that paid nothing, and a dash for one it could not read', async () => {
+    const never = await mount(payload([paying({
+      dividend_ttm: 0, dividend_payments_ttm: 0, annual_income: 0, yield_on_cost_pct: 0,
+    })]));
+    expect(incomeCell(never.container).textContent).toBe('none');
+    never.unmount();
+
+    const unread = await mount(payload([paying({
+      dividend_ttm: null, dividend_payments_ttm: null, annual_income: null,
+      yield_on_cost_pct: null, dividend_error: 'Yahoo timed out',
+    })], { totals: { annual_income: null, income_yield_pct: null, yield_on_cost_pct: null,
+                     income_unavailable: ['AAPL'] } }));
+    const cell = incomeCell(unread.container);
+    expect(cell.textContent).toBe('—');
+    expect(cell.querySelector('span').title).toBe('Yahoo timed out');
+    expect(unread.container.textContent).toContain(
+      'No dividend history for AAPL: the dividend total is withheld rather than added without it.');
+    unread.unmount();
+  });
+
+  it('says why the total has no yield on cost when a holding has no cost basis', async () => {
+    const { container, unmount } = await mount(payload([paying({ cost_basis: null })], {
+      totals: { annual_income: 81.12, income_yield_pct: 0.42, yield_on_cost_pct: null,
+                income_unavailable: [] },
+    }));
+    const span = [...container.querySelectorAll('.score-outof')]
+      .find((s) => s.textContent.includes('yield'));
+    expect(span.textContent).toBe('0.42% yield');
+    expect(span.title).toBe('Yield on cost needs a cost basis for every holding');
+    unmount();
+  });
+
+  it('leaves a watchlist row blank and keeps the warning out of demo mode', async () => {
+    const watching = await mount(payload([row({ shares: 0, market_value: null })]));
+    expect(incomeCell(watching.container).textContent).toBe('—');
+    watching.unmount();
+
+    // The demo has no history for any holding; its own sentence says why, so
+    // the red list of every ticker would only repeat it.
+    get.mockResolvedValue(payload([paying({ annual_income: null, dividend_error: 'no history' })],
+      { totals: { income_unavailable: ['AAPL'] } }));
+    const demo = render(<PortfolioTab demo />);
+    await flush();
+    expect(demo.container.textContent).not.toContain('No dividend history for');
     demo.unmount();
   });
 });

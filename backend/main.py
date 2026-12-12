@@ -1072,6 +1072,38 @@ def position_values(price: float | None, shares: float, cost: float | None) -> d
     }
 
 
+def income_values(payments: list[dict] | None, shares: float, cost: float | None,
+                  today: date) -> dict:
+    """One holding's dividends over the last 12 months, at the shares held now.
+
+    A record, not a forecast: the trailing window is the one the Scorecard's
+    dividend panel uses (`dividends.trailing`), so a special dividend inside it
+    or a cut since are both visible there and neither is guessed at here.
+
+    `payments` of None means the history could not be read, and every figure is
+    None; an empty list is a company that paid nothing, and the income is a real
+    zero. The two must not be confused, for the reason `FixtureProvider.
+    get_dividends` raises rather than returning an empty list.
+
+    The amounts are per share in the currency the shares trade in (measured on
+    HSBC and CCB, see `get_dividends`), which is the currency of the price and,
+    by the form's own convention, of the cost basis — so yield on cost is a
+    same-currency ratio and is never converted.
+    """
+    if payments is None or not shares:
+        return {"dividend_ttm": None, "dividend_payments_ttm": None,
+                "annual_income": None, "yield_on_cost_pct": None}
+    ttm = dividends.trailing(payments, today)
+    per_share = ttm["amount"]
+    return {
+        "dividend_ttm": per_share,
+        "dividend_payments_ttm": ttm["payments"],
+        "annual_income": per_share * shares,
+        # Same zero-cost rule as `unrealized_pnl_pct`: no denominator, no ratio.
+        "yield_on_cost_pct": per_share / cost * 100 if cost else None,
+    }
+
+
 @app.get("/api/portfolio")
 def portfolio():
     """Watchlist and holdings, priced live, with the latest stored score joined in.
@@ -1084,9 +1116,19 @@ def portfolio():
         return {"rows": [], "totals": {}, "concentration": {}}
 
     tickers = [p["ticker"] for p in positions]
+    # Dividend histories for held rows only: a watchlist row has no shares, so
+    # no income, and its history would be a request for nothing. Submitted to
+    # the same pool as the quotes so the two sets overlap rather than queue.
+    # `get_dividends` is TTL-cached, so a Scorecard opened on a holding
+    # afterwards reads the same history without a second fetch.
+    held_tickers = [p["ticker"] for p in positions if p["shares"]]
     with ThreadPoolExecutor(max_workers=BATCH_WORKERS) as pool:
-        quotes = dict(zip(tickers, pool.map(_safe_quote, tickers)))
+        quote_jobs = {t: pool.submit(_safe_quote, t) for t in tickers}
+        dividend_jobs = {t: pool.submit(_safe_dividends, t) for t in held_tickers}
+        quotes = {t: job.result() for t, job in quote_jobs.items()}
+        histories = {t: job.result() for t, job in dividend_jobs.items()}
     scores = store.latest_scores(tickers)
+    today = date.today()
 
     rows = []
     for p in positions:
@@ -1094,12 +1136,15 @@ def portfolio():
         price = q.get("price")
         shares, cost = p["shares"] or 0.0, p["cost_basis"]
         card = scores.get(p["ticker"])
+        history = histories.get(p["ticker"]) or {}
         rows.append({
             **p,
             "name": q.get("name"),
             "currency": q.get("currency"),
             "price": price,
             **position_values(price, shares, cost),
+            **income_values(history.get("payments"), shares, cost, today),
+            "dividend_error": history.get("error"),
             "score": card["composite"] if card else None,
             "tier": card["tier"] if card else None,
             # A composite only means something against its own profile — a bank's
@@ -1142,12 +1187,14 @@ def portfolio():
             rate = rates.get(r["currency"])
             if rate is None:
                 continue
-            for key in ("market_value", "cost_value", "unrealized_pnl"):
+            for key in ("market_value", "cost_value", "unrealized_pnl", "annual_income"):
                 if r[key] is not None:
                     r[key] = r[key] * rate
-            # `unrealized_pnl_pct` is deliberately absent from that list. It is
-            # a ratio of two figures in the same currency, so the rate cancels;
-            # multiplying it would be a category error.
+            # `unrealized_pnl_pct` and `yield_on_cost_pct` are deliberately
+            # absent from that list. Each is a ratio of two figures in the same
+            # currency, so the rate cancels; multiplying it would be a category
+            # error. `dividend_ttm` stays per share in the trading currency,
+            # like the price and cost beside it.
 
     held = [r for r in rows if r["market_value"]]
     total_value = None if unconverted else sum(r["market_value"] for r in held)
@@ -1156,6 +1203,16 @@ def portfolio():
     for r in rows:
         r["weight_pct"] = (r["market_value"] / total_value * 100) \
             if r["market_value"] and total_value else None
+
+    # All or nothing again, for the same reason as the conversion: a total that
+    # silently drops the holding whose history failed reads as the portfolio's
+    # income and is not. The holdings it could not read are named instead.
+    income_unavailable = sorted(r["ticker"] for r in held if r["annual_income"] is None)
+    total_income = None if unconverted or income_unavailable else sum(
+        r["annual_income"] for r in held)
+    # Yield on cost needs every holding's cost. Over the subset that has one,
+    # the numerator would carry income the denominator has no cost for.
+    every_cost = all(r["cost_value"] is not None for r in held)
 
     weights = sorted((r["weight_pct"] for r in held if r["weight_pct"]), reverse=True)
     return {
@@ -1172,6 +1229,15 @@ def portfolio():
                                   if total_cost else None,
             "holdings": len(held),
             "watchlist_only": len(rows) - len(held),
+            # Before withholding tax, which depends on who holds the shares and
+            # is offered per company on the Scorecard's dividend panel.
+            "annual_income": round(total_income, 2) if total_income is not None else None,
+            "income_yield_pct": round(total_income / total_value * 100, 2)
+                                if total_income is not None and total_value else None,
+            "yield_on_cost_pct": round(total_income / total_cost * 100, 2)
+                                 if total_income is not None and every_cost and total_cost
+                                 else None,
+            "income_unavailable": income_unavailable,
         },
         # Weights are shares of the converted total, so these are comparable
         # across currencies — which the face-value versions were not.
@@ -1187,6 +1253,18 @@ def portfolio():
 def _safe_quote(ticker: str) -> dict:
     try:
         return provider.get_quote(ticker)
+    except Exception as e:
+        return {"error": str(e)}
+
+
+def _safe_dividends(ticker: str) -> dict:
+    """One holding's dividend history, or why there is none, without raising.
+
+    A failed history costs that row's income and the income total, not the
+    portfolio: the same isolation as `_safe_quote`.
+    """
+    try:
+        return provider.get_dividends(ticker)
     except Exception as e:
         return {"error": str(e)}
 

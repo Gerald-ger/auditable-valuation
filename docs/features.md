@@ -168,6 +168,10 @@ What each of the six tabs does and why it does it that way. Split out of the REA
   concentration and a Herfindahl index. The latest stored score is joined onto each row,
   with the latest ex-dividend date (marked when it has passed) and the next earnings date
   (marked when Yahoo calls it an estimate), both read from the quote the row already fetches.
+  Each holding also shows its dividends over the last 12 months at the shares held now,
+  converted with its value, and that per share on its cost basis. This is a record of what was paid,
+  before withholding tax, not a forecast. The total is withheld while any holding's dividend
+  history cannot be read, and its yield on cost needs a cost basis for every holding.
 - **Tab 6 — API Key**: the one credential this platform reads. Saving makes one real call to
   FMP **first**, and writes `~/.openbb_platform/user_settings.json` only if the key comes back
   working — so trying a key out cannot cost you the one you already have. Read-modify-write:

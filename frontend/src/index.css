@@ -2341,7 +2341,10 @@ textarea:focus {
 
 /* The two date columns, 2026-12-12. Greyed once passed, in the watchlist's own
    muted colour, because a passed ex-dividend date is the one a buyer has missed. */
-.date-cell {
+/* A figure with its percentage beside it. The table scrolls sideways on a
+   phone, so a wrap only made these rows taller than the rest. */
+.date-cell,
+.figure-cell {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
