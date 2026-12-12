@@ -17,6 +17,50 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-12 (i) - How to read the Scorecard and Financial Models, and a glossary
+
+For readers new to valuation, who met DCF, WACC, Altman Z and twenty other terms with no
+explanation anywhere on the page. Nothing in the engine changed.
+
+**Added:**
+- **"How to read this page"** at the top of the Scorecard and Financial Models tabs.
+  - Six points each, in the order the tab draws things.
+  - The Scorecard's covers:
+    - what the score is;
+    - that the letter is untested;
+    - why profiles cannot be compared;
+    - what confidence measures;
+    - how to read the football field;
+    - what a dashed line means.
+  - The Models tab's covers:
+    - the range and the central estimate;
+    - which model a company gets;
+    - the audit rows;
+    - the risk in editing assumptions until the answer suits;
+    - the base-year panel and the bridge;
+    - the ratio bars.
+- **A glossary of 24 terms** at the bottom of both tabs, in alphabetical order, each defined
+  as this app computes it rather than as a textbook would. For example, beta is against the
+  home index from five years of weekly returns, and the fair-value range is the middle half
+  of the sensitivity table.
+- **Both are closed `<details>` elements.** A reader who never opens them pays one line each,
+  and they open by click, tap or keyboard with no script.
+- **The text lives in `frontend/src/guide.js`.** Every statement restates something the code
+  or docs already say, and a comment beside each names where. The tier bands are deliberately
+  not quoted, and a test fails if they are, because `scoring.TIERS` would leave a copy here
+  stale. Further tests keep the glossary sorted, without duplicates, and every definition a
+  full sentence. The sort test caught one misplaced pair before this was committed.
+
+**Measured:**
+- Opened, at 1440px the Scorecard's guide is 231px tall and the glossary 874px, in two columns.
+  At 390px the glossary is one column, and neither tab overflows (Chrome).
+- Suites: backend **875** passed; frontend **290** (6 new). oxlint: only the existing
+  `PriceChart.jsx:622` warning. Build: 510.4 kB JS, up 6.1 kB, nearly all of it the text.
+
+**Not verified:**
+- Whether a new reader understands the definitions. They were checked against the code, not
+  against readers.
+
 ## 2026-12-12 (h) - The fair value leads with its range, the tier says it is untested, and no tab is wider than a phone
 
 Two changes for readers who would otherwise take a figure as more certain than it is, and one

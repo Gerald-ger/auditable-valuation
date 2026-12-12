@@ -863,3 +863,14 @@ describe('the fair value leads with its range', () => {
     expect(upside(panel)).toBe('Upside');
   });
 });
+
+describe('how to read the models', () => {
+  it('opens with a closed reading guide and ends with a closed glossary', async () => {
+    const { container } = await mount({});
+    const guides = [...container.querySelectorAll('details.guide')];
+    expect(guides.map((d) => d.querySelector('summary').textContent))
+      .toEqual(['How to read this page', 'Glossary']);
+    expect(guides.every((d) => !d.open)).toBe(true);
+    expect(guides[0].textContent).toContain('central estimate');
+  });
+});

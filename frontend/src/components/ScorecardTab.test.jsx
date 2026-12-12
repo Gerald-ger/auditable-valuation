@@ -447,3 +447,15 @@ describe('the tier says it is untested', () => {
     expect(container.querySelector('.untested-tag')).toBeNull();
   });
 });
+
+describe('how to read the scorecard', () => {
+  it('opens with a closed reading guide and ends with a closed glossary', async () => {
+    const { container } = await mount({});
+    const guides = [...container.querySelectorAll('details.guide')];
+    expect(guides.map((d) => d.querySelector('summary').textContent))
+      .toEqual(['How to read this page', 'Glossary']);
+    expect(guides.every((d) => !d.open)).toBe(true);
+    // Above the score, so it is the first thing a new reader can reach for.
+    expect(container.firstElementChild.firstElementChild).toBe(guides[0]);
+  });
+});

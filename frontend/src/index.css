@@ -2410,6 +2410,55 @@ textarea:focus {
   50% { opacity: 0.55; }
 }
 
+/* ── How to read this page, and the glossary ──── */
+/* 2026-12-12. Closed by default, so each costs a reader who does not open it
+   one line. The summary reads as a panel title, because that is the line it
+   replaces; the text inside is muted prose, like the chart notes. */
+.guide summary {
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.guide[open] summary {
+  margin-bottom: 12px;
+}
+
+.guide ul {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.guide li + li {
+  margin-top: 4px;
+}
+
+.glossary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 32px;
+  margin: 0;
+}
+
+.glossary dt {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.glossary dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+@media (max-width: 640px) {
+  .glossary { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* ── Phones ───────────────────────────────────── */
 /* 2026-12-12, measured with Chrome at 390 and 360px on AAPL, JPM and 0700.HK:
    after these, no tab is wider than the screen. Before, every tab was 563px,

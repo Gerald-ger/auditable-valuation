@@ -86,6 +86,10 @@ What each of the six tabs does and why it does it that way. Split out of the REA
     reference document is truncated to the first 16,000 characters to fit a 7–8B model's
     context ([backend/ai_client.py](../backend/ai_client.py)), so roughly its opening 21.2%
     reaches the model and the later sections never do.
+- **How to read this page, and a glossary** (Scorecard and Financial Models): each tab opens
+  with a closed "How to read this page" of six points and ends with a closed glossary of 24
+  terms, each defined as this app computes it. Both are `<details>` elements, so a reader who
+  never opens them pays one line; the text lives in `frontend/src/guide.js`.
 - **Tab 2 — Financial Models**: pulls the company's financial reports automatically and runs
   a two-stage FCFF DCF — **1 explicit year at the forecast rate, then a 9-year fade** to
   terminal growth, the explicit stage matching the one-year horizon of the consensus that

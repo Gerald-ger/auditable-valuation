@@ -4,6 +4,8 @@ import { num, big, pct, scoreColor, TIER_COLORS } from '../format';
 import ScoreHistory from './ScoreHistory';
 import Debate from './Debate';
 import DividendPanel from './DividendPanel';
+import { ReadingGuide, Glossary } from './Guide';
+import { SCORECARD_GUIDE } from '../guide';
 
 /**
  * A plain-language read of the card, composed from the pillars themselves.
@@ -737,6 +739,7 @@ export default function ScorecardTab({ ticker, aiOnline }) {
 
   return (
     <div>
+      <ReadingGuide items={SCORECARD_GUIDE} />
       <div className="panel score-banner">
         {/* `color`, not `background`, since 2026-12-12: the badge tints its
             surface and edge from the letter's colour (see .tier-badge). */}
@@ -915,6 +918,8 @@ export default function ScorecardTab({ ticker, aiOnline }) {
       <Debate ticker={ticker} aiOnline={aiOnline} />
 
       <div className="caveat">{card.caveat}</div>
+
+      <Glossary />
     </div>
   );
 }

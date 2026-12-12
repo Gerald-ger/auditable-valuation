@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { get, post } from '../api';
 import { num, big, pct, scoreColor } from '../format';
 import { DISPLAY_TZ_LABEL, DISPLAY_TZ_OFFSET_S } from '../charttime';
+import { ReadingGuide, Glossary } from './Guide';
+import { MODELS_GUIDE } from '../guide';
 
 /**
  * The fair value as the range the model's own sensitivity grid supports, with
@@ -1413,6 +1415,7 @@ export default function ModelsTab({ ticker }) {
 
   return (
     <div className="models-grid">
+      <ReadingGuide items={MODELS_GUIDE} />
       <div className="panel company-header">
         <div className="panel-title">{company.longName}</div>
         <div className="company-meta">
@@ -1749,6 +1752,8 @@ export default function ModelsTab({ ticker }) {
           </div>
         )}
       </div>
+
+      <Glossary />
     </div>
   );
 }
