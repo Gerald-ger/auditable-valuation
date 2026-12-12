@@ -4,6 +4,44 @@ import { num, big, pct, scoreColor } from '../format';
 import { DISPLAY_TZ_LABEL, DISPLAY_TZ_OFFSET_S } from '../charttime';
 
 /**
+ * The fair value as the range the model's own sensitivity grid supports, with
+ * its central figure second (phase 3.2, 2026-12-12).
+ *
+ * One figure to two decimals read as more precise than the model is: on XOM the
+ * beta interval alone moves the answer between 123 and 228 (docs/limitations.md).
+ * The range is the Scorecard's football-field bar for the same model, attached
+ * by `main.with_band`, so the two tabs cannot disagree about it. A model whose
+ * grid had no usable cell has no range, and the figure then stands alone under
+ * its old label rather than pretending to be one.
+ */
+function FairValue({ value, band, ccy }) {
+  if (!band) {
+    return (
+      <div>
+        <span className="dcf-label">Fair value / share {ccy}</span>
+        <span className="dcf-big">{num(value)}</span>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <span className="dcf-label">Fair value range / share {ccy}</span>
+      <span className="dcf-big">
+        {num(band.low)}–{num(band.high)}
+      </span>
+      <span className="dcf-sub" title={`Range: ${band.basis}, as on the Scorecard`}>
+        central estimate {num(value)}
+      </span>
+    </div>
+  );
+}
+
+/** The upside is measured to the central estimate, and says so once a range leads. */
+function upsideLabel(band) {
+  return band ? 'Upside to central estimate' : 'Upside';
+}
+
+/**
  * Epoch seconds as a wall clock in the app's display timezone.
  *
  * Reuses the chart's GMT+8 offset rather than the browser's locale, for the
@@ -621,7 +659,7 @@ function EquityBridgePanel({ dcf }) {
           ))}
           <tr>
             <td style={{ textAlign: 'left' }}>
-              = <b>Fair value / share</b> — the headline above
+              = <b>Fair value / share</b> — the central estimate above
             </td>
             <td />
             <td><b>{num(dcf.fair_value_per_share)}</b> {ccy}</td>
@@ -652,7 +690,7 @@ function EquityBridgePanel({ dcf }) {
             </tbody>
           </table>
           <div className="chart-note">
-            This last line is <b>not</b> in the headline. The stakes are carried at
+            This last line is <b>not</b> in the fair value above. The stakes are carried at
             what they cost, and cost is neither a market value nor a floor — a
             long-held stake is usually worth more than it cost, an impaired one
             less, and the filing does not say which. Marking them would be a
@@ -753,7 +791,7 @@ function BaseYearPanel({ dcf }) {
             stock-compensation charge</b> — {pct(b.mean_fcf_margin, 2)} −{' '}
             {pct(b.mean_sbc_margin, 2)} ={' '}
             <b>{pct(b.mean_fcf_margin - b.mean_sbc_margin, 2)}</b> of revenue — because a
-            normal year carries a normal charge. The headline instead nets the base
+            normal year carries a normal charge. The central estimate instead nets the base
             year&rsquo;s own charge, which is the one it actually reported.
             {/* Two decimals, where the table above uses one: these three numbers are
                 a subtraction the reader can check, and at one decimal MSFT printed
@@ -770,7 +808,7 @@ function BaseYearPanel({ dcf }) {
             <tbody>
               <tr>
                 <td style={{ textAlign: 'left' }}>
-                  On the reported year: <b>the headline above</b>, ticks to a filing
+                  On the reported year: <b>the central estimate above</b>, ticks to a filing
                 </td>
                 <td><b>{num(dcf.fair_value_per_share)}</b> {ccy}</td>
                 <td>{dcf.upside_pct > 0 ? '+' : ''}{num(dcf.upside_pct, 1)}%</td>
@@ -998,16 +1036,13 @@ function IntrinsicPanel({ analysis, ticker }) {
       {controls}
 
       <div className="dcf-result">
-        <div>
-          <span className="dcf-label">Fair value / share {ccy}</span>
-          <span className="dcf-big">{num(v.fair_value_per_share)}</span>
-        </div>
+        <FairValue value={v.fair_value_per_share} band={v.fair_value_band} ccy={ccy} />
         <div>
           <span className="dcf-label">Current price {ccy}</span>
           <span className="dcf-big">{num(v.current_price)}</span>
         </div>
         <div>
-          <span className="dcf-label">Upside</span>
+          <span className="dcf-label">{upsideLabel(v.fair_value_band)}</span>
           {/* null >= 0 is true in JS — an unavailable upside stays neutral
               rather than rendering green. Same guard as the DCF panel's. */}
           <span
@@ -1462,12 +1497,11 @@ export default function ModelsTab({ ticker }) {
                   4.33T HKD" was in a different unit from the price beside it
                   until the conversion below existed. */}
               <div className="dcf-result">
-                <div>
-                  <span className="dcf-label">
-                    Fair value / share {dcf.assumptions?.currency}
-                  </span>
-                  <span className="dcf-big">{num(dcf.fair_value_per_share)}</span>
-                </div>
+                <FairValue
+                  value={dcf.fair_value_per_share}
+                  band={dcf.fair_value_band}
+                  ccy={dcf.assumptions?.currency}
+                />
                 <div>
                   <span className="dcf-label">
                     Current price {dcf.assumptions?.currency}
@@ -1475,7 +1509,7 @@ export default function ModelsTab({ ticker }) {
                   <span className="dcf-big">{num(dcf.current_price)}</span>
                 </div>
                 <div>
-                  <span className="dcf-label">Upside</span>
+                  <span className="dcf-label">{upsideLabel(dcf.fair_value_band)}</span>
                   {/* null >= 0 is true in JS — an unavailable upside must stay
                       neutral, not render green */}
                   <span

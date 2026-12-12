@@ -17,6 +17,75 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-12 (h) - The fair value leads with its range, the tier says it is untested, and no tab is wider than a phone
+
+Two changes for readers who would otherwise take a figure as more certain than it is, and one
+for readers on a phone. No score changes.
+
+**Added:**
+- **"Not yet tested against returns" beside the tier** on the Scorecard. A letter grade reads
+  as a rating, and this one has never been checked against what followed. Until now that was
+  stated in the README's limitations and nowhere near the grade. Hovering explains that the bands are
+  fixed and that checking them needs about two quarters of score history. The bands themselves
+  are not repeated in the text, so they cannot drift from `scoring.TIERS`. It is not the
+  dashed "not included in the score" tag: on this tab that tag means a figure outside the
+  score, and the tier is the score.
+- **Financial Models leads with a fair-value range** on the DCF, excess return and dividend
+  discount panels, and gives the central estimate beneath it. One figure to two decimals read
+  as more precise than the model is: on XOM the beta interval alone moves it from 123 to 228
+  (`docs/limitations.md`).
+  - **The range is the Scorecard's bar for the same model.** `main.with_band` attaches it
+    with the football field's own functions (`comps._dcf_band` and the other two), on
+    `/analysis`, `/dcf` and `/intrinsic`, so the two tabs cannot disagree. A test checks
+    each model against the football field row computed from the same result.
+  - **"Upside" is now "Upside to central estimate"**, and four sentences further down the DCF
+    panel that called the point "the headline" now call it the central estimate, or the
+    fair value where they also cover the range.
+  - **A refused model is unchanged**, and a model with no usable grid cell shows the single
+    figure under its old label.
+  - On the fixtures:
+
+    | Ticker | Model | Range | Central estimate |
+    |---|---|---|---|
+    | AAPL | DCF | 95.84–130.41 | 111.88 |
+    | XOM | DCF | 106.10–182.58 | 129.42 |
+    | 0700.HK | DCF | 624.62–844.47 | 726.27 |
+    | JPM | Excess return | 254.58–342.18 | 294.70 |
+
+    Live, AAPL read 131.93–181.14 around 154.73, the same as its Scorecard bar.
+
+**Fixed:**
+- **No tab is wider than a phone.** Measured with Chrome at 390px before the fix, every tab
+  was 563px, because the six-tab row did not wrap. Under that, more elements passed the edge
+  on their own:
+  - the Tracker grid, 459px;
+  - the Scorecard's banner buttons and peer field;
+  - the period buttons;
+  - the three tables in Financial Models.
+
+  The football field had a worse problem. Its fixed label and range columns left a few pixels
+  for the bars, which collapsed to a line under overprinted axis labels. What changed:
+  - The tab row and the period buttons wrap.
+  - The two grids use `minmax(0, 1fr)`.
+  - Under 640px:
+    - the tables scroll inside their own box;
+    - the football field gives each method three lines: name, a full-width bar, range.
+
+  After the fix, every tab is exactly the screen width:
+  - at 390px on AAPL, JPM and 0700.HK;
+  - at 360px on AAPL and JPM.
+
+  768px and 1440px were measured too and do not overflow. The TODOLIST entry from 2026-08-26
+  moves to Done.
+
+**Measured:**
+- Suites: backend **875** passed (6 new, 30 deselected); frontend **284** (5 new). oxlint:
+  only the existing `PriceChart.jsx:622` warning. Build: 504.3 kB JS, 29.1 kB CSS.
+
+**Not verified:**
+- On a real phone. The widths above are Chrome's device emulation; Safari on iOS was not
+  tested.
+
 ## 2026-12-12 (g) - The portfolio's total P&L no longer counts an uncosted holding as gain
 
 Found while checking entry (f) on live data. It had been wrong since the total P&L existed.

@@ -1572,26 +1572,6 @@ and the charge is material. None exists in the fixtures. Closing it needs a peri
 the case exists before code is written for it.
 
 
-### 🟡 The chart panel overflows horizontally on a phone *(found 2026-08-26)*
-
-Measured at 390×844: `document.documentElement.scrollWidth` is **489px** against a 390px
-client width. Nothing in the caveat layer causes it — all 22 visible note elements were
-checked for self-overflow and none contributes. Two things do: the tab `<nav>` (469px, an
-unwrapped button row) and the two `.sens-table` grids (373px and 385px, whose 61-66px
-columns do not compress).
-
-**Worse since 2026-08-28, by an amount not measured.** The 469px `<nav>` was five buttons; the
-🔑 API Key tab makes it six. No browser was available to re-measure, so no new number is
-recorded here rather than an estimated one — but the direction is certain, and the nav was
-already the largest of the two contributors.
-
-Separately the page runs **2125px at 1440px wide against 4127px at 390px**, 1.94×, because
-every prose caveat rewraps from one line into six to nine.
-
-**Fix:** let the nav wrap or scroll, and give the sensitivity tables their own
-`overflow-x: auto` container. Neither touches the caveat layer, which is why the
-2026-08-26 typography pass deliberately left this alone rather than bundling it.
-
 ### 🟡 "Inputs used" is a 327-character run-on *(found 2026-08-26)*
 
 The `INPUTS USED` row of the DCF panel is a single sentence of **327 characters carrying
@@ -2147,6 +2127,39 @@ by construction (`if "." in ticker: return []`).
 ---
 
 ## Done
+
+### ✅ 2026-12-12 — no tab is wider than a phone
+
+**Was** (found 2026-08-26): at 390×844 the page was 489px wide, from the tab `<nav>`, a 469px row
+that did not wrap, and the two `.sens-table` grids. Measured again on 2026-12-12 before the fix,
+every tab was **563px**: the nav, six tabs by then, was 543px. Below it, more elements passed the edge:
+
+- the Tracker grid's `1fr` track, 459px;
+- the Scorecard's banner buttons and peer field;
+- the period buttons, 369px;
+- the three tables in Financial Models, 363–384px.
+
+The football field had a worse problem that no width measurement shows. Its 150px label and
+158px range columns are fixed, so on a phone they left a few pixels for the bars. The bars
+collapsed to a line and the three axis labels overprinted.
+
+**Now:**
+
+- The nav and the period buttons wrap.
+- The Tracker and Scorecard grids use `minmax(0, 1fr)`.
+- Under 640px:
+  - the Scorecard banner and panel titles wrap;
+  - the peer field shrinks;
+  - the tables scroll inside their own box;
+  - the football field gives each method three lines: name, a full-width bar, then range.
+    Its column variables go to zero, so the price rule and the agreement zone, positioned
+    from them, still line up.
+
+Measured with Chrome: every tab is exactly the screen width at 390px on AAPL, JPM and 0700.HK,
+and at 360px on AAPL and JPM. 768px and 1440px were measured too and do not overflow.
+
+**Not done:** the original entry's other observation, that the page is 1.94× longer at 390px
+because the prose rewraps, is a length rather than an overflow, and is unchanged.
 
 ### ✅ 2026-08-19 — peer discovery gets a tier that needs no key
 

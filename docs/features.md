@@ -91,7 +91,10 @@ What each of the six tabs does and why it does it that way. Split out of the REA
   terminal growth, the explicit stage matching the one-year horizon of the consensus that
   feeds it — with editable growth / terminal growth / WACC and a sensitivity grid, anchored
   to analyst consensus growth when available; plus ratio analysis, DuPont ROE
-  decomposition, valuation multiples, and revenue trend. Every DCF shows an **audit row**
+  decomposition, valuation multiples, and revenue trend. Each model **leads with a fair-value
+  range** and gives its central estimate second: the range is the one the Scorecard's
+  football field draws for the same model, from the sensitivity grid, so the two tabs cannot
+  disagree about it. Every DCF shows an **audit row**
   (the beta actually used and where it came from, credit spread and interest coverage, tax
   rate, the exact FCF statement period, forecast shape), the **derivation of the terminal
   rate** against both ceilings it is held under, and **trust checks**: what share of
@@ -100,11 +103,11 @@ What each of the six tabs does and why it does it that way. Split out of the REA
   perpetual growth *today's own traded multiple* already assumes, read against long-run
   nominal GDP. A **base-year panel** shows the company's own margin history, decomposes the
   newest year exactly into an operating and a capital leg, and gives the fair value on a
-  normalised base beside the reported-year headline without choosing between them. An
+  normalised base beside the reported-year central estimate without choosing between them. An
   **equity-bridge panel** prints the path from enterprise value to a share price term by
   term — net debt, minority interest, preferred, and investment securities the cash-flow
   forecast never counted — with associates shown at their carrying cost and deliberately
-  left out of the headline. On 0700.HK those terms are 28% of enterprise value.
+  left out of the fair value. On 0700.HK those terms are 28% of enterprise value.
   Every ratio carries a **0–100 quality bar** — the same score the Scorecard computes from
   its calibrated ranges for that company type, so "is 1.0 a good current ratio?" is
   answered in place rather than left to the reader. Metrics the sector profile drops show
@@ -127,7 +130,9 @@ What each of the six tabs does and why it does it that way. Split out of the REA
 - **Tab 3 — Scorecard**: deterministic 0–100 score and S/A/B/C/D tier per company, built
   from five pillars (Valuation, Quality, Health, Growth, Momentum) weighted by a sector
   library ([backend/sector_weights.py](../backend/sector_weights.py) — banks, REITs,
-  pre-profit companies get substituted metrics). Opens with a **computed verdict line**
+  pre-profit companies get substituted metrics). The tier carries a **"Not yet tested against
+  returns"** tag: its bands are fixed, and whether higher tiers went on to return more has
+  not been checked. Opens with a **computed verdict line**
   naming the strongest and weakest pillar (composed from the scores, not written by the
   AI, so it works offline and never invents a figure). Includes a valuation-range
   "football field" — one price rule across all methods, a labelled axis, and a

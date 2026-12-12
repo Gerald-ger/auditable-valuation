@@ -804,3 +804,62 @@ describe('the intrinsic panel\'s audit rows', () => {
     expect(dcfBlock.classList.contains('dcf-audit-intrinsic')).toBe(false);
   });
 });
+
+/**
+ * Phase 3.2, 2026-12-12. Each model leads with the range its own grid supports
+ * and gives the central figure second. The range arrives on the payload as
+ * `fair_value_band` (`main.with_band`), the same numbers the Scorecard's bar
+ * draws, so these only check that the tab leads with it and falls back cleanly.
+ */
+describe('the fair value leads with its range', () => {
+  const figure = (panel) => {
+    const first = panel.querySelector('.dcf-result > div');
+    return {
+      label: first.querySelector('.dcf-label').textContent,
+      big: first.querySelector('.dcf-big').textContent,
+      sub: first.querySelector('.dcf-sub'),
+    };
+  };
+  const upside = (panel) => [...panel.querySelectorAll('.dcf-result .dcf-label')]
+    .map((el) => el.textContent).find((t) => t.startsWith('Upside'));
+
+  it('shows the DCF range first and the central estimate beneath it', async () => {
+    const band = { low: 196.6, high: 206.85, basis: 'sensitivity 25th–75th + growth' };
+    const { container } = await mount({
+      analysisBody: analysis({ dcf: { ...DCF_BASE, fair_value_band: band } }),
+    });
+    const panel = container.querySelector('.dcf-result').parentElement;
+    const f = figure(panel);
+    expect(f.label).toBe('Fair value range / share USD');
+    expect(f.big).toBe('196.6–206.85');
+    expect(f.sub.textContent).toBe('central estimate 210.5');
+    expect(f.sub.title).toBe('Range: sensitivity 25th–75th + growth, as on the Scorecard');
+    expect(upside(panel)).toBe('Upside to central estimate');
+  });
+
+  it('does the same for a bank, in the currency its model reports', async () => {
+    const band = { low: 309.45, high: 405.59, basis: 'ROE x cost of equity, 25th-75th' };
+    const { container } = await mount({
+      analysisBody: analysis({
+        company: { longName: 'X', sector: 'S', industry: 'I', currency: 'HKD', marketCap: 1e9 },
+        excess_return: { ...EXCESS_RETURN, fair_value_band: band },
+      }),
+    });
+    const f = figure(container.querySelector('.intrinsic-panel'));
+    expect(f.label).toBe('Fair value range / share USD');
+    expect(f.big).toBe('309.45–405.59');
+    expect(f.sub.textContent).toBe('central estimate 330.52');
+  });
+
+  it('falls back to the single figure, under its old label, when there is no range', async () => {
+    const { container } = await mount({
+      analysisBody: analysis({ dcf: { ...DCF_BASE, fair_value_band: null } }),
+    });
+    const panel = container.querySelector('.dcf-result').parentElement;
+    const f = figure(panel);
+    expect(f.label).toBe('Fair value / share USD');
+    expect(f.big).toBe('210.5');
+    expect(f.sub).toBeNull();
+    expect(upside(panel)).toBe('Upside');
+  });
+});

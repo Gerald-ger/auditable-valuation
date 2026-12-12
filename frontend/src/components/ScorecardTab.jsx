@@ -750,6 +750,25 @@ export default function ScorecardTab({ ticker, aiOnline }) {
           <div className="score-big">
             {card.composite_score ?? '—'}
             <span className="score-outof">/100 · {card.tier_label}</span>
+            {/* Beside the tier because a letter grade reads as a rating, and
+                this one has never been checked against what followed: README
+                "Limitations" and docs/scoring-system-design.md §5. Not the
+                dashed .not-scored tag, which on this tab means "shown but not
+                in the score"; the tier is the score. The bands are not restated
+                here, so they cannot drift from scoring.TIERS. */}
+            {card.tier && (
+              <span
+                className="untested-tag"
+                title={
+                  'The tiers are fixed bands of a score built from hand-set curves. ' +
+                  'Whether higher tiers went on to return more has not been checked: ' +
+                  'that needs about two quarters of the score history this app records ' +
+                  'each time a stock is scored.'
+                }
+              >
+                Not yet tested against returns
+              </span>
+            )}
           </div>
           <div className="score-meta">
             {card.ticker} · profile: {card.classification.replaceAll('_', ' ')} · confidence{' '}

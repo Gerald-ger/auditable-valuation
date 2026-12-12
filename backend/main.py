@@ -529,11 +529,43 @@ def events(ticker: str):
     }
 
 
+# Which range goes with which model: the functions that draw each model's bar on
+# the Scorecard's football field.
+VALUATION_BANDS = {
+    "dcf": comps._dcf_band,
+    "excess_return": comps._excess_return_band,
+    "dividend_discount": comps._dividend_discount_band,
+}
+
+
+def with_band(valuation: dict | None, model: str) -> dict | None:
+    """A model's result with the fair-value range the Scorecard draws for it.
+
+    The Financial Models tab led with one figure to two decimals, while the
+    same model's own sensitivity grid supports a range. XOM's beta interval
+    alone moves its fair value between 123 and 228 (docs/limitations.md).
+    Leading with the range and giving the point second is the honest order.
+    Taking the range from the football field's own functions means the two
+    tabs cannot show the same model with different ranges. A refused result
+    is returned as it is.
+    """
+    if not valuation or valuation.get("error"):
+        return valuation
+    band = VALUATION_BANDS[model](valuation)
+    # Not rounded, though the excess return band arrives as 254.57999999999998
+    # on JPM: the football field draws it unrounded, and rounding here could put
+    # a cent between the two tabs' figures for the same model.
+    return {**valuation, "fair_value_band": (
+        {"low": band[0], "high": band[1], "basis": band[2]} if band else None)}
+
+
 @app.get("/api/stock/{ticker}/analysis")
 def analysis(ticker: str):
     f = _guard(_fundamentals, ticker)
-    return _guard(financial_models.full_analysis, f, peers=_peer_beta_inputs(f),
-                  market_bars=_market_bars(ticker))
+    result = _guard(financial_models.full_analysis, f, peers=_peer_beta_inputs(f),
+                    market_bars=_market_bars(ticker))
+    return {**result, **{model: with_band(result.get(model), model)
+                         for model in VALUATION_BANDS if model in result}}
 
 
 class DcfAssumptions(BaseModel):
@@ -551,7 +583,7 @@ class DcfAssumptions(BaseModel):
 @app.post("/api/stock/{ticker}/dcf")
 def custom_dcf(ticker: str, assumptions: DcfAssumptions):
     f = _guard(_fundamentals, ticker)
-    return financial_models.dcf_valuation(
+    return with_band(financial_models.dcf_valuation(
         f,
         growth_rate=assumptions.growth_rate,
         terminal_growth=assumptions.terminal_growth,
@@ -559,7 +591,7 @@ def custom_dcf(ticker: str, assumptions: DcfAssumptions):
         tax_rate=assumptions.tax_rate,
         peers=_peer_beta_inputs(f),
         market_bars=_market_bars(ticker),
-    )
+    ), "dcf")
 
 
 # Which override each model calls its first-order driver. They are not
@@ -669,7 +701,7 @@ def custom_intrinsic(ticker: str, assumptions: IntrinsicAssumptions):
                    f"{model.replace('_', ' ')} model this company uses; it takes "
                    f"{driver}.")
 
-    return financial_models.intrinsic_valuation(
+    return with_band(financial_models.intrinsic_valuation(
         f, classification,
         terminal_growth=assumptions.terminal_growth,
         cost_of_equity_override=assumptions.cost_of_equity,
@@ -677,7 +709,7 @@ def custom_intrinsic(ticker: str, assumptions: IntrinsicAssumptions):
         peers=_peer_beta_inputs(f),
         market_bars=_market_bars(ticker),
         **supplied,
-    )
+    ), model)
 
 
 @app.get("/api/stock/{ticker}/peers")

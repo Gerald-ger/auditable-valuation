@@ -421,3 +421,29 @@ describe('the dividend panel on the scorecard', () => {
     unmount();
   });
 });
+
+/**
+ * Phase 3.2, 2026-12-12. A letter grade reads as a rating, and this one has
+ * never been checked against what followed (README "Limitations"). The tag
+ * says so where the grade is, not only in the docs.
+ */
+describe('the tier says it is untested', () => {
+  it('sits beside the tier and explains itself on hover', async () => {
+    const { container } = await mount({});
+    const tag = container.querySelector('.score-big .untested-tag');
+    expect(tag?.textContent).toBe('Not yet tested against returns');
+    expect(tag.title).toContain('two quarters of the score history');
+  });
+
+  it('is absent when there is no tier to qualify', async () => {
+    const thin = Object.fromEntries(
+      ['valuation', 'quality', 'health', 'growth', 'momentum'].map((k) =>
+        [k, pillar({ score: null, insufficient: true, available_fraction: 0 })]),
+    );
+    const { container } = await mount({
+      scoreBody: card({ pillars: thin, composite_score: null, tier: null, tier_label: null,
+                        confidence: 'LOW', coverage_pct: 0 }),
+    });
+    expect(container.querySelector('.untested-tag')).toBeNull();
+  });
+});

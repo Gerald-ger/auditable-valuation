@@ -296,9 +296,12 @@ button.primary:hover:not(:disabled) {
   border-color: var(--accent-fill-hover);
 }
 
+/* Wraps since 2026-12-12. Six tabs are 543px in one row, and on a 390px phone
+   that row set the width of every page, so each tab scrolled sideways. */
 nav {
   margin-left: auto;
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -349,9 +352,11 @@ nav button.active {
   align-items: start;
 }
 
+/* `minmax(0, 1fr)` rather than `1fr`, 2026-12-12: a bare 1fr track is never
+   narrower than its content, and the Tracker's measured 459px on a 390px phone. */
 @media (max-width: 980px) {
   .tracker-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -400,8 +405,10 @@ nav button.active {
   font-size: 13px;
 }
 
+/* Wraps since 2026-12-12: nine buttons are 369px, past a phone's edge. */
 .period-picker {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
@@ -985,6 +992,14 @@ nav button.active {
   color: var(--muted);
 }
 
+/* The central estimate under a fair-value range, 2026-12-12: second in the
+   order, so smaller and quieter than the range above it. */
+.dcf-sub {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .dcf-big {
   font-size: 21px;
   font-weight: 700;
@@ -1416,6 +1431,20 @@ nav button.active {
   margin-left: 6px;
 }
 
+/* Beside the tier, 2026-12-12. Quiet text with a dotted underline, the usual
+   sign that hovering says more; no border, because a dashed one is this tab's
+   mark for "not in the score" (.not-scored) and the tier is the score. */
+.untested-tag {
+  margin-left: 12px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: help;
+  vertical-align: middle;
+}
+
 .score-meta {
   color: var(--muted);
   font-size: 13px;
@@ -1443,9 +1472,11 @@ nav button.active {
   align-items: start;
 }
 
+/* `minmax(0, 1fr)` for the reason the Tracker's grid gives: 362px on a 360px
+   phone otherwise. */
 @media (max-width: 980px) {
   .score-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -2377,6 +2408,44 @@ textarea:focus {
 @keyframes pulse-soft {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.55; }
+}
+
+/* ── Phones ───────────────────────────────────── */
+/* 2026-12-12, measured with Chrome at 390 and 360px on AAPL, JPM and 0700.HK:
+   after these, no tab is wider than the screen. Before, every tab was 563px,
+   set by the tab row (see nav), and under it the Scorecard's banner and peer
+   field, the Tracker's period buttons and the three tables in Financial
+   Models each passed the edge on their own. */
+@media (max-width: 640px) {
+  .score-banner { flex-wrap: wrap; }
+  .panel-title { flex-wrap: wrap; }
+  .peer-edit { flex: 1 1 100%; min-width: 0; }
+  .peer-edit input { min-width: 0; flex: 1; }
+
+  /* A table cannot shrink its columns past their content, so it scrolls in
+     its own box rather than taking the page with it. */
+  .sens-table { display: block; overflow-x: auto; }
+
+  /* The football field's label and range columns are 150px and 158px. On a
+     390px phone that left a few pixels for the bars, so they collapsed to a
+     line and the axis labels overprinted. Each method now takes three lines,
+     name, bar, range, and the bar the full width. The column variables go to
+     zero, so the price rule and the agreement zone, positioned from them,
+     still line up with the bars. The text lines are opaque and above the
+     rule, so it does not run through words. */
+  .ff-plot { --ff-label: 0px; --ff-range: 0px; --ff-gap: 0px; }
+  .ff-row { flex-wrap: wrap; row-gap: 4px; }
+  .ff-label,
+  .ff-range {
+    position: relative;
+    z-index: 3;
+    width: 100%;
+    background: var(--panel);
+  }
+  .ff-range { text-align: left; }
+  .ff-track { flex: 1 1 100%; }
+  .ff-axis .ff-label,
+  .ff-axis .ff-range { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
