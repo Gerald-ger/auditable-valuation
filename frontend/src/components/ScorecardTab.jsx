@@ -3,6 +3,7 @@ import { get, post, stream } from '../api';
 import { num, big, pct, scoreColor, TIER_COLORS } from '../format';
 import ScoreHistory from './ScoreHistory';
 import Debate from './Debate';
+import DividendPanel from './DividendPanel';
 
 /**
  * A plain-language read of the card, composed from the pillars themselves.
@@ -822,6 +823,11 @@ export default function ScorecardTab({ ticker, aiOnline }) {
       </div>
 
       {card.forensics && <ForensicPanel data={card.forensics} />}
+
+      {/* After the forensic checks because it is the same kind of panel —
+          shown beside the score, not in it — and fetched on its own so a
+          dividend feed that fails cannot take the card down. */}
+      <DividendPanel ticker={ticker} />
 
       <div className="panel">
         <div className="panel-title">

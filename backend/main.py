@@ -12,7 +12,7 @@ import json
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from statistics import median
 from typing import AsyncIterator
@@ -25,6 +25,7 @@ from pydantic import BaseModel
 
 from backend import ai_client
 from backend import comps
+from backend import dividends
 from backend import drawings as drawings_model
 from backend import financial_models
 from backend import forensics
@@ -756,6 +757,34 @@ def comps_endpoint(ticker: str, peer_list: str = ""):
     return result
 
 
+@app.get("/api/stock/{ticker}/dividends")
+def dividends_endpoint(ticker: str):
+    """The Scorecard's dividend panel: history, payout, cover and withholding.
+
+    Its own request rather than a field on `/score`, so a dividend feed that
+    fails costs this panel and nothing else — the lesson of 2026-12-12, when one
+    failed news call took the Tracker's quote and chart down with it.
+
+    The statements are required and the history is not. Payout and cover need
+    only the fundamentals, which the scorecard has just fetched and the provider
+    still holds, so they survive a history outage and demo mode alike; the
+    payload then says why the history is missing rather than showing a company
+    that never paid.
+    """
+    f = _guard(_fundamentals, ticker)
+    note = None
+    try:
+        raw = provider.get_dividends(ticker)
+    except Exception as e:
+        raw = None
+        note = ("The demo's captured data has no dividend history; the app "
+                "installed on your own computer reads it live."
+                if DEMO_MODE else f"Dividend history unavailable: {e}")
+    result = dividends.summarise(f, raw, date.today(), note)
+    result["data_as_of"] = demo_data_as_of(ticker)
+    return result
+
+
 # ── scoring ──────────────────────────────────────────────────────────
 
 def _score_and_record(ticker: str, fresh_price: bool = True) -> dict:
@@ -1080,6 +1109,13 @@ def portfolio():
             # carries the label instead of splitting the table.
             "classification": card["classification"] if card else None,
             "score_as_of": card["as_of_date"] if card else None,
+            # From the quote this row already fetched, so the two date columns
+            # cost no request: see `quote_fields`.
+            "ex_dividend_date": q.get("ex_dividend_date"),
+            "dividend_payment_date": q.get("dividend_payment_date"),
+            "earnings_date": q.get("earnings_date"),
+            "earnings_date_end": q.get("earnings_date_end"),
+            "earnings_date_estimated": q.get("earnings_date_estimated"),
             "quote_error": q.get("error"),
         })
 

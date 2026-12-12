@@ -122,9 +122,10 @@ by raw HTTP against both vendors):
 Historical news needs a paid plan — and paying may still not solve it: Tiingo's news API
 backfills only ~7 months, and FMP Starter is US-only. **Neither covers HK news at all.**
 
-To swap the whole data layer later: implement `OpenBBProvider` with the same six methods as
+To swap the whole data layer later: implement `OpenBBProvider` with the same seven methods as
 `YFinanceProvider` in [backend/data_provider.py](../backend/data_provider.py) — `get_quote`,
-`get_history`, `get_news`, `get_peer_snapshot`, `get_filings`, `get_fundamentals` — and swap
+`get_history`, `get_news`, `get_peer_snapshot`, `get_filings`, `get_fundamentals`,
+`get_dividends` — and swap
 the last line (`provider = ...`). Nothing else in the app changes. Miss `get_filings` and
 the app still runs, but every SEC marker disappears from the chart. The endpoint mapping for
 every model input is documented in

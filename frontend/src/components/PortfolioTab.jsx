@@ -2,6 +2,48 @@ import { useCallback, useEffect, useState } from 'react';
 import { del, get, post } from '../api';
 import { big, num, TIER_COLORS } from '../format';
 
+/** Today as `YYYY-MM-DD` in the reader's own zone, to set against the ISO dates on each row. */
+function todayIso() {
+  const d = new Date();
+  const two = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
+/**
+ * The latest ex-dividend date Yahoo has. It is as often behind today as ahead
+ * of it — Yahoo keeps the last one until the next is announced — and the two
+ * mean opposite things to a buyer, so a passed date is greyed and says so.
+ */
+function ExDividend({ row, today }) {
+  const d = row.ex_dividend_date;
+  if (!d) return '—';
+  const passed = d < today;
+  return (
+    <span
+      className={passed ? 'date-passed' : ''}
+      title={row.dividend_payment_date ? `paid ${row.dividend_payment_date}` : undefined}
+    >
+      {d}
+      {passed && ' passed'}
+    </span>
+  );
+}
+
+/** The next earnings date, or window, with Yahoo's own word on whether it is an estimate. */
+function Earnings({ row, today }) {
+  const start = row.earnings_date;
+  if (!start) return '—';
+  const end = row.earnings_date_end && row.earnings_date_end !== start ? row.earnings_date_end : null;
+  const passed = (end ?? start) < today;
+  return (
+    <span className={passed ? 'date-passed' : ''}>
+      {end ? `${start} to ${end}` : start}
+      {row.earnings_date_estimated && ' est.'}
+      {passed && ' passed'}
+    </span>
+  );
+}
+
 /**
  * Watchlist and holdings.
  *
@@ -9,7 +51,7 @@ import { big, num, TIER_COLORS } from '../format';
  * it becomes a position. Weights and concentration are computed over held
  * positions only — a watchlist name has no weight by definition.
  */
-export default function PortfolioTab({ onPick }) {
+export default function PortfolioTab({ onPick, demo }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -77,6 +119,7 @@ export default function PortfolioTab({ onPick }) {
   // column labelled HKD when the numbers are not is worse than no label.
   const unpriced = totals.unconverted_currencies ?? [];
   const unit = totals.currency ? ` (${totals.currency})` : '';
+  const today = todayIso();
 
   return (
     <div>
@@ -190,7 +233,7 @@ export default function PortfolioTab({ onPick }) {
                         converted, so only those two carry the unit. */}
                     <th>Ticker</th><th>Shares</th><th>Price</th><th>Cost</th>
                     <th>Value{unit}</th><th>Weight</th><th>P&L{unit}</th>
-                    <th>Score</th><th>Note</th><th />
+                    <th>Score</th><th>Ex-dividend</th><th>Earnings</th><th>Note</th><th />
                   </tr>
                 </thead>
                 <tbody>
@@ -222,7 +265,7 @@ export default function PortfolioTab({ onPick }) {
                             }`}
                       </td>
                       {/* The profile sits beside the number, not in its own
-                          column, because the table already carries ten. Without
+                          column, because the table already carries twelve. Without
                           it these composites read as one scale: RIVN's 74 lands
                           next to AAPL's 67 and they are outputs of different
                           formulas — the comparison ScreenerTab refuses to make. */}
@@ -246,6 +289,8 @@ export default function PortfolioTab({ onPick }) {
                           '—'
                         )}
                       </td>
+                      <td className="date-cell"><ExDividend row={r} today={today} /></td>
+                      <td className="date-cell"><Earnings row={r} today={today} /></td>
                       <td className="screener-profile">{r.note}</td>
                       <td>
                         <button className="row-remove" onClick={() => remove(r.ticker)}>
@@ -265,7 +310,12 @@ export default function PortfolioTab({ onPick }) {
               <strong>Scores are not comparable across company types</strong>. The profile
               beside each one names the formula that produced it, and two profiles score
               different metrics on different weights. Compare within a type; across types,
-              open the scorecards and compare pillars.
+              open the scorecards and compare pillars.{' '}
+              {demo
+                ? "The demo's captured data carries no ex-dividend or earnings dates."
+                : <>Dates are the latest Yahoo has: a passed ex-dividend date means the
+                  next one is not announced yet, and an earnings date marked est. is
+                  Yahoo&rsquo;s estimate rather than the company&rsquo;s announcement.</>}
               {/* This used to read "totals add face values without FX conversion,
                   so the aggregate is indicative only". It was accurate until the
                   totals were converted and is false now — and a caveat that

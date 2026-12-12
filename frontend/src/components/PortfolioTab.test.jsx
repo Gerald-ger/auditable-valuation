@@ -18,7 +18,7 @@
  * backend test uses for the crash case.
  */
 import { act } from 'react';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import PortfolioTab from './PortfolioTab';
 import { render, flush } from '../test-utils';
 
@@ -309,5 +309,72 @@ describe('the write flows', () => {
 
     expect(container.textContent).toContain('ticker not found');
     unmount();
+  });
+});
+
+/**
+ * The ex-dividend and earnings columns, added 2026-12-12. Dates in the shape
+ * `quote_fields` returns them: ISO days, the earnings end equal to the start
+ * when Yahoo has one day rather than a window.
+ */
+describe('the date columns', () => {
+  // Only `Date` is faked, so promises and the render flush run as normal.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 12, 12, 0));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const cells = (container) => {
+    const tds = container.querySelector('tbody tr').children;
+    return { exDiv: tds[8], earnings: tds[9] };
+  };
+
+  it('greys a passed ex-dividend date and leaves an upcoming one plain', async () => {
+    const upcoming = await mount(payload([row({
+      ex_dividend_date: '2026-12-31', dividend_payment_date: '2027-01-15',
+    })]));
+    const ahead = cells(upcoming.container).exDiv;
+    expect(ahead.textContent).toBe('2026-12-31');
+    expect(ahead.querySelector('span').className).toBe('');
+    expect(ahead.querySelector('span').title).toBe('paid 2027-01-15');
+    upcoming.unmount();
+
+    const passed = await mount(payload([row({ ex_dividend_date: '2026-11-05' })]));
+    const behind = cells(passed.container).exDiv;
+    expect(behind.textContent).toBe('2026-11-05 passed');
+    expect(behind.querySelector('span').className).toBe('date-passed');
+    passed.unmount();
+  });
+
+  it("shows an earnings window and Yahoo's estimate flag", async () => {
+    const { container, unmount } = await mount(payload([row({
+      earnings_date: '2027-01-28', earnings_date_end: '2027-02-02', earnings_date_estimated: true,
+    })]));
+    expect(cells(container).earnings.textContent).toBe('2027-01-28 to 2027-02-02 est.');
+    unmount();
+
+    const single = await mount(payload([row({
+      earnings_date: '2027-02-23', earnings_date_end: '2027-02-23', earnings_date_estimated: false,
+    })]));
+    expect(cells(single.container).earnings.textContent).toBe('2027-02-23');
+    single.unmount();
+  });
+
+  it('shows a dash when Yahoo has no date, and says why in demo mode', async () => {
+    get.mockResolvedValue(payload([row()]));
+    const live = render(<PortfolioTab />);
+    await flush();
+    expect(cells(live.container).exDiv.textContent).toBe('—');
+    expect(cells(live.container).earnings.textContent).toBe('—');
+    expect(live.container.textContent).toContain('Dates are the latest Yahoo has');
+    live.unmount();
+
+    const demo = render(<PortfolioTab demo />);
+    await flush();
+    expect(demo.container.textContent).toContain("captured data carries no ex-dividend or earnings dates");
+    demo.unmount();
   });
 });

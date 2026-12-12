@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import pytest
 
+from backend import data_provider as dp
 from backend import main
 
 
@@ -193,3 +194,28 @@ def test_a_portfolio_already_in_the_base_currency_needs_no_rate(priced_portfolio
     assert result["totals"]["cost_value"] == pytest.approx(400_000.0)
     assert result["totals"]["unconverted_currencies"] == []
     assert result["rows"][0]["weight_pct"] == pytest.approx(100.0)
+
+
+def test_each_row_carries_the_dates_its_quote_already_fetched(monkeypatch, temp_db):
+    """The Portfolio's ex-dividend and earnings columns, added 2026-12-12.
+
+    Read off the quote the row already makes rather than a second request per
+    ticker; a quote that failed carries none and the row still renders.
+    """
+    temp_db.upsert_position("KO", shares=0, cost_basis=None)
+    temp_db.upsert_position("GONE", shares=0, cost_basis=None)
+    dated = dp.quote_fields("KO", {
+        "currentPrice": 94.18, "currency": "USD",
+        "exDividendDate": 1796083200, "dividendDate": 1797292800,
+        "earningsTimestampStart": 1802179800, "earningsTimestampEnd": 1802179800,
+        "isEarningsDateEstimate": True, "exchangeTimezoneName": "America/New_York",
+    })
+    monkeypatch.setattr(main.provider, "get_quote",
+                        lambda t: dated if t == "KO" else (_ for _ in ()).throw(KeyError(t)))
+    rows = {r["ticker"]: r for r in main.portfolio()["rows"]}
+    assert rows["KO"]["ex_dividend_date"] == "2026-12-01"
+    assert rows["KO"]["dividend_payment_date"] == "2026-12-15"
+    assert rows["KO"]["earnings_date"] == "2027-02-09"
+    assert rows["KO"]["earnings_date_estimated"] is True
+    assert rows["GONE"]["earnings_date"] is None
+    assert rows["GONE"]["quote_error"]

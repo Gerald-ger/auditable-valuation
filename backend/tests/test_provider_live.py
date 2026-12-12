@@ -416,3 +416,20 @@ def test_the_hkd_rate_is_materially_different_from_the_us_one():
     us = data_provider._us_treasury_10y()
     assert hk is not None and us is not None, "one of the two feeds did not answer"
     assert abs(hk[1] - us) > 0.002, (hk[1], us)
+
+
+@pytest.mark.parametrize("ticker", ["0005.HK", "0939.HK"])
+def test_hong_kong_dividends_still_arrive_in_the_trading_currency(ticker):
+    """The panel divides Yahoo's per-share dividends by the share price, which
+    is only a yield while both are in Hong Kong dollars.
+
+    Measured 2026-12-12: HSBC declares in US dollars and CCB in renminbi, and
+    both series arrived converted. A series that stopped converting HSBC would
+    be 7.8x too small, which `yields_disagree` exists to catch; renminbi read
+    as Hong Kong dollars is about 1.1x and this cannot see it.
+    """
+    out = main.dividends_endpoint(ticker)
+    assert out["currency"] == "HKD"
+    assert out["history"] is not None, out["history_note"]
+    assert out["history"]["trailing"]["amount"] > 0
+    assert out["history"]["yields_disagree"] is False

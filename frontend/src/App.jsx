@@ -222,7 +222,7 @@ export default function App() {
           {tab === 'scorecard' && <ScorecardTab key={ticker} ticker={ticker} aiOnline={aiOnline} />}
           {tab === 'screener' &&
             (demo ? <DemoTabNotice /> : <ScreenerTab onPick={openScorecard} />)}
-          {tab === 'portfolio' && <PortfolioTab onPick={openScorecard} />}
+          {tab === 'portfolio' && <PortfolioTab onPick={openScorecard} demo={demo} />}
           {/* Its own notice, not DemoTabNotice: that one explains missing OHLCV
               and news, which has nothing to do with why a key is pointless here.
               The backend refuses the write regardless — hiding a tab is not a

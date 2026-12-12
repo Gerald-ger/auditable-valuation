@@ -62,10 +62,11 @@ the number is published.
 It is the same licence class as yfinance — see §3, whose conclusion covers both: acceptable
 while the platform is personal, resolve before it is hosted.
 
-The swap point is deliberate and documented: `YFinanceProvider` exposes six methods
+The swap point is deliberate and documented: `YFinanceProvider` exposes seven methods
 (`get_quote`, `get_history`, `get_news`, `get_peer_snapshot`, `get_filings`,
-`get_fundamentals`) and `provider = ...` on the last line of `data_provider.py`. Any
-replacement implements those six and nothing else in the app changes.
+`get_fundamentals`, and since 2026-12-12 `get_dividends`) and `provider = ...` on the last
+line of `data_provider.py`. Any replacement implements those seven and nothing else in the
+app changes.
 
 **Everything that decides a valuation comes from yfinance.** The statements the DCF
 discounts, the shares it divides by, the debt in its bridge, the peers behind its comps and

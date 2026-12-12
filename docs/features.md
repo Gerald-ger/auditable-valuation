@@ -140,7 +140,16 @@ What each of the six tabs does and why it does it that way. Split out of the REA
   margins are not comparable, treats analyst targets as context rather than a vote, and
   leads with a **bridge** decomposing the distance from the model's value to the price
   into named steps ending in an explicitly unexplained residual. Below it sit an editable
-  peer-comparison table and an optional AI-written explanation of the score. The tab also
+  peer-comparison table and an optional AI-written explanation of the score. A **dividend
+  panel**, shown beside the score and not in it, carries ten calendar years of dividends per
+  share by ex-date (a year with an unusual number of payments is marked), the trailing
+  12-month dividend and yield, 5- and 10-year growth measured between trailing years so a
+  shifted payment date does not read as a raise, payout and free-cash-flow cover from the
+  annual statements (no FCF cover for banks and insurers, whose profiles drop FCF too), and
+  the yield after tax withheld for a Hong Kong resident: 30% for a US company, 10% for an H
+  share, 0% for a Hong Kong company, proposed only where the listing and Yahoo's address for
+  the company settle it. It has its own request, so a dividend feed that fails empties the
+  panel and nothing else; in demo mode only the statement rows appear. The tab also
   shows **score history** —
   every scoring writes a dated row, charted against the price recorded at the time — and
   a **bull vs bear debate** run as three separate AI passes (bull → bear → verdict), so
@@ -156,7 +165,9 @@ What each of the six tabs does and why it does it that way. Split out of the REA
   scorecard.
 - **Tab 5 — Portfolio**: watchlist and holdings. A row with 0 shares is watch-only; add
   shares and a cost basis and it becomes a position with live P&L, weight, top-1/top-3
-  concentration and a Herfindahl index. The latest stored score is joined onto each row.
+  concentration and a Herfindahl index. The latest stored score is joined onto each row,
+  with the latest ex-dividend date (marked when it has passed) and the next earnings date
+  (marked when Yahoo calls it an estimate), both read from the quote the row already fetches.
 - **Tab 6 — API Key**: the one credential this platform reads. Saving makes one real call to
   FMP **first**, and writes `~/.openbb_platform/user_settings.json` only if the key comes back
   working — so trying a key out cannot cost you the one you already have. Read-modify-write:

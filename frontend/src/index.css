@@ -2203,6 +2203,96 @@ textarea:focus {
   font-weight: 400;
 }
 
+/* ── Dividends (Scorecard), 2026-12-12 ───────── */
+/* Built from the forensic panel's parts — its hint, value and n/a styles, the
+   dashed "not included in the score" tag — so the two panels read as one kind
+   of thing. Labels in sentence case like the rest of this tab since its
+   2026-12-12 pass, rather than .dcf-label's tracked capitals. */
+.dividend-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 24px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 980px) {
+  .dividend-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.dividend-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dividend-figure {
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+
+.dividend-tax {
+  margin-bottom: 16px;
+  max-width: 78ch;
+}
+
+.dividend-tax label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font-size: 13px;
+}
+
+/* The app had no <select> until this one; it takes the input's surface,
+   border, radius and focus ring so it is not a second control style. */
+.dividend-tax select {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--r-control);
+  color: var(--text);
+  padding: 6px 8px;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dividend-tax select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+}
+
+/* Tighter than the comps table's rows: eleven years at full height made this
+   the tallest table on the tab, for a column of numbers read at a glance. */
+.dividend-years td {
+  font-variant-numeric: tabular-nums;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+.dividend-odd {
+  color: var(--gold);
+}
+
+/* One neutral series, so no year is singled out by colour; the bar is there
+   to show shape — a cut, a pause, a steady climb — before the numbers. */
+.dividend-bar-cell {
+  width: 40%;
+}
+
+.dividend-bar {
+  display: block;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: rgba(139, 152, 165, 0.45);
+}
+
+.dividend-subtitle {
+  font-size: 13px;
+  font-weight: 500;
+  margin: 16px 0 4px;
+}
+
 /* ── Portfolio tab ───────────────────────────── */
 .position-form {
   display: flex;
@@ -2246,6 +2336,17 @@ textarea:focus {
 }
 
 .row-watchlist td {
+  color: var(--muted);
+}
+
+/* The two date columns, 2026-12-12. Greyed once passed, in the watchlist's own
+   muted colour, because a passed ex-dividend date is the one a buyer has missed. */
+.date-cell {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.date-passed {
   color: var(--muted);
 }
 

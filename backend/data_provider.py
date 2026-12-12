@@ -1,9 +1,9 @@
 """Market data adapter layer.
 
 The rest of the app only talks to `provider`. To switch to OpenBB later,
-implement OpenBBProvider with the same six methods — get_quote, get_history,
-get_news, get_peer_snapshot, get_fundamentals, get_filings — and swap the last
-line.
+implement OpenBBProvider with the same seven methods — get_quote, get_history,
+get_news, get_peer_snapshot, get_fundamentals, get_filings, get_dividends — and
+swap the last line.
 """
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from functools import wraps
 from pathlib import Path
 from threading import Lock
 from urllib.request import urlopen
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yfinance as yf
 
@@ -860,6 +861,35 @@ INFO_KEYS = (
 )
 
 
+def _utc_day(epoch) -> str | None:
+    """A date-only vendor field, as `YYYY-MM-DD`.
+
+    Yahoo stores `exDividendDate` and `dividendDate` as midnight UTC on the day
+    itself — every reading taken 2026-12-12 divided exactly by 86,400 — so the
+    day is read in UTC. Read in New York it would be the evening before: KO's
+    1796083200 is 1 December in UTC and 30 November in its own exchange's zone.
+    """
+    if isinstance(epoch, bool) or not isinstance(epoch, (int, float)):
+        return None
+    return datetime.fromtimestamp(epoch, tz=timezone.utc).strftime("%Y-%m-%d")
+
+
+def _exchange_day(epoch, tz_name: str | None) -> str | None:
+    """A timestamped event, as the day it falls on where the shares trade.
+
+    The opposite of `_utc_day`, and deliberately: an earnings release carries a
+    real time, and a Hong Kong company reporting before the open at 07:00 HKT
+    is reporting at 23:00 UTC the previous day.
+    """
+    if isinstance(epoch, bool) or not isinstance(epoch, (int, float)):
+        return None
+    try:
+        zone = ZoneInfo(tz_name) if tz_name else timezone.utc
+    except (ZoneInfoNotFoundError, ValueError):
+        zone = timezone.utc
+    return datetime.fromtimestamp(epoch, tz=zone).strftime("%Y-%m-%d")
+
+
 def quote_fields(ticker: str, info: dict) -> dict:
     """The quote payload, given a vendor `info` dict.
 
@@ -868,6 +898,7 @@ def quote_fields(ticker: str, info: dict) -> dict:
     second hand-written copy for the fixture provider would drift in meaning
     long before a key-set test noticed the shape had changed.
     """
+    estimated = info.get("isEarningsDateEstimate")
     return {
         "ticker": ticker.upper(),
         "name": info.get("longName") or info.get("shortName"),
@@ -882,6 +913,17 @@ def quote_fields(ticker: str, info: dict) -> dict:
         "pe_forward": _clean(info.get("forwardPE")),
         "fifty_two_week_high": _clean(info.get("fiftyTwoWeekHigh")),
         "fifty_two_week_low": _clean(info.get("fiftyTwoWeekLow")),
+        # The two dates the portfolio lists, from the same `info` call, so a
+        # row costs no extra request. `ex_dividend_date` is the latest one Yahoo
+        # has, which can be behind today as well as ahead of it; the table says
+        # which. An earnings date with a different end is a window, not a day.
+        "ex_dividend_date": _utc_day(info.get("exDividendDate")),
+        "dividend_payment_date": _utc_day(info.get("dividendDate")),
+        "earnings_date": _exchange_day(info.get("earningsTimestampStart"),
+                                       info.get("exchangeTimezoneName")),
+        "earnings_date_end": _exchange_day(info.get("earningsTimestampEnd"),
+                                           info.get("exchangeTimezoneName")),
+        "earnings_date_estimated": estimated if isinstance(estimated, bool) else None,
     }
 
 
@@ -1133,6 +1175,42 @@ class YFinanceProvider:
             "cash_flow": frame_to_dict(t.cash_flow),
         }
 
+    @_ttl_cached
+    def get_dividends(self, ticker: str) -> dict:
+        """Every dividend Yahoo records, by ex-date, with the fields beside it.
+
+        **The amounts are in the currency the shares trade in**, including for a
+        dividend declared in another. Measured 2026-12-12: HSBC's 0.778 is its
+        US$0.10 quarterly in Hong Kong dollars, and CCB's 0.2355 is a renminbi
+        dividend converted, where `info`'s own `lastDividendValue` for the same
+        payment reads 0.201, unconverted. `info`'s trailing fields mix the two —
+        `trailingAnnualDividendRate` gave HSBC 0.75 against a share price of
+        123.4 — so the panel reads the payments and nothing derived from them.
+
+        The series index is midnight at the exchange on the ex-date, so the day
+        is read in the exchange's own zone.
+        """
+        t = yf.Ticker(ticker)
+        info = t.info or {}
+        payments = []
+        for ts, amount in t.dividends.items():
+            value = _clean(float(amount))
+            if value and value > 0:
+                payments.append({"ex_date": ts.strftime("%Y-%m-%d"), "amount": value})
+        vendor = _clean(info.get("dividendYield"))
+        return {
+            "ticker": ticker.upper(),
+            "currency": info.get("currency"),
+            # An address, not a place of incorporation; see
+            # `dividends.default_withholding` for why that matters.
+            "country": info.get("country"),
+            "payments": payments,
+            "ex_dividend_date": _utc_day(info.get("exDividendDate")),
+            "payment_date": _utc_day(info.get("dividendDate")),
+            # Percent, like every other yfinance yield (see INFO_KEYS' users).
+            "vendor_yield": vendor / 100 if isinstance(vendor, (int, float)) else None,
+        }
+
 
 # ─────────────────────────── demo mode ───────────────────────────
 # One contiguous section, so what it costs to read — and to remove — is one
@@ -1194,7 +1272,7 @@ def _demo_stem(ticker: str) -> str:
 
 
 class FixtureProvider:
-    """The same six methods, served from the committed fixtures.
+    """The same seven methods, served from the committed fixtures.
 
     What it deliberately does **not** serve matters as much as what it does. The
     bars carry `{time, close}` and no OHLCV; there are no news items and no
@@ -1278,6 +1356,18 @@ class FixtureProvider:
         no peer suggestions — see the guard in `comps.py`.
         """
         return peer_snapshot_fields(ticker, self._read(ticker)["info"])
+
+    def get_dividends(self, ticker: str) -> dict:
+        """Refused: the capture carries no dividend history.
+
+        Raised rather than returned empty, because an empty list is what a
+        company that never paid looks like, and AAPL and JPM have paid every
+        quarter of the capture. The dividend panel still shows its payout and
+        cover rows in demo mode — those come from the statements, which are
+        captured — and says why the rest is missing.
+        """
+        self._read(ticker)  # an unknown ticker is still a KeyError, as elsewhere
+        raise LookupError("the demo's captured data has no dividend history")
 
 
 # The five module-level functions demo mode replaces, and the readings they

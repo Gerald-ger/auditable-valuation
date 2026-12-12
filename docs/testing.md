@@ -13,12 +13,12 @@ the README on 2026-08-28; the three commands to run it are still
 ```powershell
 backend\.venv\Scripts\python.exe -m pip install -r backend\requirements-test.txt
 
-backend\.venv\Scripts\python.exe -m pytest          # 821 tests, offline, seconds
+backend\.venv\Scripts\python.exe -m pytest          # 858 tests, offline, seconds
 backend\.venv\Scripts\python.exe -m pytest -m network   # live yfinance contract checks
-cd frontend; npm test                                   # 261 tests
+cd frontend; npm test                                   # 274 tests
 ```
 
-28 further tests are `network`-marked and deselected by default. One more skips unless
+30 further tests are `network`-marked and deselected by default. One more skips unless
 OpenBB is installed — it checks that the settings path `comps.py` computes still matches
 OpenBB’s own constant, which is unanswerable without it, so CI reports one fewer than the
 figure above, and a skip.

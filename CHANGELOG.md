@@ -17,6 +17,80 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-12 (e) - Dividends on the scorecard, and dividend and earnings dates in the portfolio
+
+For investors who buy for income, and for anyone who wants to know what is due before it
+arrives. The score does not change: the new panel sits below it with the same "not included
+in the score" tag as the forensic checks, and no golden score moves.
+
+**Added:**
+- **A dividend panel on the Scorecard** (`frontend/src/components/DividendPanel.jsx`, data from
+  the new `backend/dividends.py` through `GET /api/stock/{ticker}/dividends`). It shows:
+  - the last 12 months' dividends per share and the trailing yield;
+  - 5- and 10-year growth;
+  - the latest ex-dividend date and, for US listings, the payment date;
+  - ten calendar years of dividends with the payment count. A year whose count differs from
+    the usual one is marked;
+  - payout ratio and free-cash-flow cover for the last four fiscal years, from the statements.
+
+  Four choices in it, each measured on live data on this date:
+  - **The 12-month window is strict.** KO's ex-dates fell on 1 December in both years, and an
+    inclusive window summed five quarterly payments, 2.63 and a 2.8% yield, against 2.12 and 2.25%.
+  - **Growth compares trailing years, not calendar years.** CCB and ICBC went from one payment
+    a year to two in 2025. CCB's calendar totals give 12.8% a year from 2020 to 2025; the
+    trailing years give 3.7%. A suspension year is named in the panel, because HSBC's
+    five-year rate, 28.0% a year, is measured from the 2021 restart.
+  - **"Paid in every calendar year since"** counts back from the last gap rather than quoting
+    the first record. Apple's first dividend is 1987, and it paid nothing from 1996 to 2011.
+  - **No free-cash-flow cover for banks and insurers.** Their profiles already drop every FCF
+    metric. CCB's operating cash flow came to 14.9 times its 2025 dividend, a number about
+    deposits rather than the dividend. REITs get a note saying a payout above 100% of net
+    income is normal for them (Realty Income: 276% in 2025).
+- **After-tax yield for a Hong Kong resident**, with a "Before tax" choice:
+  - **30% for a US company:** IRS Publication 515; the IRS list of income tax treaties has no
+    Hong Kong.
+  - **10% for an H share:** Guo Shui Han [2011] No. 348, with the Mainland–Hong Kong
+    arrangement capping dividends at 10%.
+  - **0% otherwise:** Hong Kong levies no withholding tax on dividends (FSTB).
+
+  A rate is proposed only for a US listing of a company Yahoo places in the United States, or a
+  Hong Kong listing of one it places in Hong Kong. Yahoo gives an address, not a place of
+  incorporation, and reads "China" for both CCB (an H share, 10%) and Tencent (Cayman, 0%), so
+  everything else opens on "Before tax" and says why.
+- **Ex-dividend and Earnings columns in the Portfolio.** Both are read from the quote each row
+  already fetches, so they cost no request. A passed ex-dividend date is greyed and says so,
+  because Yahoo keeps the last one until the next is announced. An earnings date says when it
+  is Yahoo's estimate. Ex-dividend dates are read in UTC: Yahoo stores them at midnight UTC, so
+  in New York KO's date would be the evening before. Earnings dates are read in the exchange's
+  zone, since a Hong Kong release before the open is the previous day in UTC.
+- **`get_dividends` on both providers.** In demo mode it raises, because the capture has no
+  dividend history. The panel then shows its statement rows and says why the rest is missing,
+  rather than drawing a company that never paid.
+
+**Measured:**
+- **The per-share series is in the trading currency** for HSBC (declared in US dollars:
+  0.778 HKD is US$0.10) and CCB (declared in renminbi, converted). Yahoo's own trailing
+  fields mix the two: `trailingAnnualDividendRate` gave HSBC 0.75 against a price of 123.4. The
+  panel reads only the payments. A new `network` test pins the conversion on both, and the panel
+  flags a trailing yield more than three times off Yahoo's indicated yield. A currency mix-up
+  between US and Hong Kong dollars is 7.8x and trips that flag; renminbi read as Hong Kong
+  dollars is about 1.1x and does not.
+- Live through the endpoint:
+  - KO: 2.25% trailing, 1.57% after 30%, growth 4.8% (5 years) and 4.2% (10 years).
+  - CCB: 4.78%, opens on "Before tax".
+  - Realty Income: monthly, next ex-date 2026-12-31 shown as upcoming.
+- Suites: backend **858** passed (37 new, 30 deselected); frontend **274** (13 new). oxlint:
+  only the existing `PriceChart.jsx:622` warning.
+- **Build: 501.9 kB JS, up from 493.8 kB, which now trips Vite's 500 kB advisory.** It is a
+  warning, not a failure. Left as it is rather than raising the limit or splitting the bundle
+  to get under it.
+
+**Not verified:**
+- Withholding for HK-listed companies incorporated outside Hong Kong and mainland China (for
+  example Luxembourg or Italy). These are left to the reader rather than given a rate.
+- Earnings dates for HK names are mostly Yahoo's estimates. They are labelled as estimates
+  and were not checked against company announcements.
+
 ## 2026-12-12 (d) - Install and run in two steps, and a guide in Traditional Chinese
 
 The project is shared as an app people install for themselves, with the hosted demo as its front

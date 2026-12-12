@@ -409,3 +409,15 @@ describe('why the pillars are weighted the way they are', () => {
     expect(tip).toContain('Growth 10%');
   });
 });
+
+describe('the dividend panel on the scorecard', () => {
+  it('fails on its own: a dividend feed that errors leaves the card standing', async () => {
+    // The panel has its own request for this reason; see main.dividends_endpoint.
+    const { container, unmount } = await mount({ reject: '/dividends' });
+    await flush();
+    expect(get).toHaveBeenCalledWith('/stock/AAPL/dividends');
+    expect(container.querySelector('.score-banner')).not.toBeNull();
+    expect(container.textContent).toContain('Dividend data unavailable: boom');
+    unmount();
+  });
+});
