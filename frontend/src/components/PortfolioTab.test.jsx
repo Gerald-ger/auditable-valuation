@@ -168,6 +168,21 @@ describe('the totals strip', () => {
     expect(totalPnl.className).not.toContain('down');
     unmount();
   });
+
+  it('names the holding whose missing cost withholds the total', async () => {
+    // main.portfolio() withholds the total P&L while any holding has no cost,
+    // because summing the rest counted that holding's whole value as gain.
+    const { container, unmount } = await mount(payload(
+      [row(), row({ ticker: '0939.HK', cost_basis: null, cost_value: null,
+                    unrealized_pnl: null, unrealized_pnl_pct: null })],
+      { totals: { unrealized_pnl: null, unrealized_pnl_pct: null, cost_value: null,
+                  cost_missing: ['0939.HK'] } },
+    ));
+    const totalPnl = container.querySelectorAll('.portfolio-totals .dcf-big')[1];
+    expect(totalPnl.textContent).toBe('—needs a cost for 0939.HK');
+    expect(totalPnl.className).not.toContain('up');
+    unmount();
+  });
 });
 
 describe('what unit the totals are in', () => {

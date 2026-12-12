@@ -17,6 +17,28 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-12 (g) - The portfolio's total P&L no longer counts an uncosted holding as gain
+
+Found while checking entry (f) on live data. It had been wrong since the total P&L existed.
+
+**Fixed:**
+- **A holding entered without a cost basis added its whole market value to the total P&L.**
+  The total cost summed only the holdings that had a cost, while the total value summed all of
+  them, and the P&L was the difference. Measured on six live rows, one of them 0939.HK with no
+  cost: the total read +80,332.95, while the rows add to +70,512.95. The gap, 9,820, is 0939.HK's
+  market value. The percentage beside it was inflated the same way.
+- **Now the total P&L, its percentage and the total cost are withheld while any holding has no
+  cost basis**, and the box names those holdings ("needs a cost for 0939.HK"). This is the rule
+  entry (f) set for the total's yield on cost, which now rests on the same total cost. Rows,
+  value, weights and dividends do not depend on the cost and are unchanged. A watchlist row
+  has no shares and no value, so a missing cost there withholds nothing.
+
+**Measured:**
+- Of the three new backend tests, the one that reproduces the bug fails on the previous code:
+  total P&L 35,180 where the costed holding gained 25,360. The other two fail there only because
+  the field naming the holdings did not exist.
+- Suites: backend **869** passed (3 new, 30 deselected); frontend **279** (1 new).
+
 ## 2026-12-12 (f) - Dividend income and yield on cost in the portfolio
 
 For income investors, the Portfolio now shows what the holdings paid. It finishes the dividend

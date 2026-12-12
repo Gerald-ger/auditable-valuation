@@ -1198,8 +1198,14 @@ def portfolio():
 
     held = [r for r in rows if r["market_value"]]
     total_value = None if unconverted else sum(r["market_value"] for r in held)
-    total_cost = None if unconverted else sum(
-        r["cost_value"] for r in held if r["cost_value"] is not None)
+    # Every holding's cost, or no total cost. This summed the holdings that had
+    # one while the value summed all of them, so a holding entered without a
+    # cost added its whole market value to the P&L as gain: measured 2026-12-12,
+    # +80,332.95 against rows that add to +70,512.95, the gap being the 9,820
+    # of the one holding with no cost. The holdings without one are named.
+    cost_missing = sorted(r["ticker"] for r in held if r["cost_value"] is None)
+    total_cost = None if unconverted or cost_missing else sum(
+        r["cost_value"] for r in held)
     for r in rows:
         r["weight_pct"] = (r["market_value"] / total_value * 100) \
             if r["market_value"] and total_value else None
@@ -1210,9 +1216,9 @@ def portfolio():
     income_unavailable = sorted(r["ticker"] for r in held if r["annual_income"] is None)
     total_income = None if unconverted or income_unavailable else sum(
         r["annual_income"] for r in held)
-    # Yield on cost needs every holding's cost. Over the subset that has one,
-    # the numerator would carry income the denominator has no cost for.
-    every_cost = all(r["cost_value"] is not None for r in held)
+    # Yield on cost rests on the same total cost, and for the same reason: over
+    # the subset that has one, the numerator would carry income the
+    # denominator has no cost for.
 
     weights = sorted((r["weight_pct"] for r in held if r["weight_pct"]), reverse=True)
     return {
@@ -1227,6 +1233,7 @@ def portfolio():
             "unrealized_pnl": round(total_value - total_cost, 2) if total_cost else None,
             "unrealized_pnl_pct": round((total_value / total_cost - 1) * 100, 2)
                                   if total_cost else None,
+            "cost_missing": cost_missing,
             "holdings": len(held),
             "watchlist_only": len(rows) - len(held),
             # Before withholding tax, which depends on who holds the shares and
@@ -1235,8 +1242,7 @@ def portfolio():
             "income_yield_pct": round(total_income / total_value * 100, 2)
                                 if total_income is not None and total_value else None,
             "yield_on_cost_pct": round(total_income / total_cost * 100, 2)
-                                 if total_income is not None and every_cost and total_cost
-                                 else None,
+                                 if total_income is not None and total_cost else None,
             "income_unavailable": income_unavailable,
         },
         # Weights are shares of the converted total, so these are comparable

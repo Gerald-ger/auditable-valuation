@@ -351,3 +351,43 @@ def test_a_watchlist_row_is_never_asked_for_a_history(priced_portfolio):
     priced_portfolio({"KO": (94.18, "USD", 0, None), "0700.HK": (481.4, "HKD", 1000, 400.0)},
                      PEG, {"0700.HK": TENCENT_PAID})
     assert priced_portfolio.asked == ["0700.HK"]
+
+
+# ── the total P&L with a holding that has no cost (2026-12-12) ───────
+# The total cost summed the holdings that had one while the value summed all
+# of them, so an uncosted holding's whole value was reported as gain. Measured
+# live on 0939.HK before the fix: +80,332.95 against rows adding to +70,512.95.
+
+def test_a_holding_without_a_cost_withholds_the_total_pnl_and_is_named(priced_portfolio):
+    """0005.HK gained 25,360. The old total added 0939.HK's 9,820 of value on
+    top, as if it had cost nothing, and printed 35,180."""
+    result = priced_portfolio({"0005.HK": (123.4, "HKD", 400, 60.0),
+                               "0939.HK": (9.82, "HKD", 1000, None)})
+    totals = result["totals"]
+    assert totals["unrealized_pnl"] is None
+    assert totals["unrealized_pnl_pct"] is None
+    assert totals["cost_value"] is None
+    assert totals["cost_missing"] == ["0939.HK"]
+    # Nothing else depends on the cost and nothing else moves.
+    assert totals["market_value"] == pytest.approx(59_180.0)
+    rows = {r["ticker"]: r for r in result["rows"]}
+    assert rows["0005.HK"]["unrealized_pnl"] == pytest.approx(25_360.0)
+
+
+def test_with_every_cost_the_total_pnl_is_the_sum_of_the_rows(priced_portfolio):
+    """AAPL's 8,658 at the peg and Tencent's 81,400: 90,058 on 415,600."""
+    result = priced_portfolio(COSTED, PEG)
+    totals = result["totals"]
+    assert totals["unrealized_pnl"] == pytest.approx(
+        sum(r["unrealized_pnl"] for r in result["rows"]))
+    assert totals["unrealized_pnl"] == pytest.approx(90_058.0)
+    assert totals["unrealized_pnl_pct"] == pytest.approx(21.67)
+    assert totals["cost_missing"] == []
+
+
+def test_a_watchlist_row_without_a_cost_does_not_withhold_the_total(priced_portfolio):
+    """Watching is not holding: no shares, no value, nothing for a cost to offset."""
+    totals = priced_portfolio({"0005.HK": (123.4, "HKD", 400, 60.0),
+                               "AAPL": (311.0, "USD", 0, None)}, PEG)["totals"]
+    assert totals["unrealized_pnl"] == pytest.approx(25_360.0)
+    assert totals["cost_missing"] == []

@@ -223,6 +223,13 @@ export default function PortfolioTab({ onPick, demo }) {
                       {totals.unrealized_pnl_pct}%
                     </span>
                   )}
+                {/* Withheld rather than summed: a holding with no cost used to
+                    add its whole value to this total as gain. */}
+                {totals.unrealized_pnl == null && totals.cost_missing?.length > 0 && (
+                  <span className="score-outof">
+                    needs a cost for {totals.cost_missing.join(', ')}
+                  </span>
+                )}
               </div>
             </div>
             <div>
