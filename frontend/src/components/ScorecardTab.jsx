@@ -354,7 +354,7 @@ function FootballField({ ranges, currentPrice, triangulation }) {
               >
                 {r.method}
                 {r.independent === false && <span className="ff-tag" title="This method's growth rate comes from analyst consensus, so it is not independent of the analyst-target row.">shared input</span>}
-                {r.context_only && <span className="ff-tag">context</span>}
+                {r.context_only && <span className="ff-tag not-scored">context</span>}
                 {/* The range does not vote, but its width measures how much
                     informed forecasters disagree — which nothing else here
                     captures, and which was previously discarded outright. */}
@@ -616,7 +616,7 @@ function ForensicPanel({ data }) {
     <div className="panel">
       <div className="panel-title">
         Forensic checks
-        <span className="chart-note">not included in the score</span>
+        <span className="not-scored">not included in the score</span>
       </div>
       <table className="comps-table forensic-table">
         <tbody>
@@ -710,11 +710,11 @@ export default function ScorecardTab({ ticker, aiOnline }) {
     setNarrative('');
     try {
       await stream(`/score/${ticker}/narrative`, {}, (e) => {
-        if (e.error) setNarrative(`⚠ ${e.message}`);
+        if (e.error) setNarrative(`Error: ${e.message}`);
         else setNarrative((prev) => (prev ?? '') + e.delta);
       });
     } catch (e) {
-      setNarrative(`⚠ ${e.message}`);
+      setNarrative(`Error: ${e.message}`);
     } finally {
       setNarrativeBusy(false);
     }
@@ -737,9 +737,11 @@ export default function ScorecardTab({ ticker, aiOnline }) {
   return (
     <div>
       <div className="panel score-banner">
+        {/* `color`, not `background`, since 2026-12-12: the badge tints its
+            surface and edge from the letter's colour (see .tier-badge). */}
         <div
           className="tier-badge"
-          style={{ background: TIER_COLORS[card.tier] ?? 'var(--border)' }}
+          style={{ color: TIER_COLORS[card.tier] ?? 'var(--muted)' }}
         >
           {card.tier ?? '—'}
         </div>

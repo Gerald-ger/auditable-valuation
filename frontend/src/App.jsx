@@ -10,13 +10,16 @@ import ErrorBoundary from './components/ErrorBoundary';
 import SettingsTab from './components/SettingsTab';
 import { pushRecent } from './recents';
 
+// Words only since 2026-12-12. The emoji in front of each label said nothing
+// the label did not, and each drew in its own colours, so the nav was the most
+// colourful thing on every page.
 const TABS = [
-  ['tracker', '📈 Tracker'],
-  ['models', '🧮 Financial Models'],
-  ['scorecard', '🎯 Scorecard'],
-  ['screener', '📊 Screener'],
-  ['portfolio', '💼 Portfolio'],
-  ['settings', '🔑 API Key'],
+  ['tracker', 'Tracker'],
+  ['models', 'Financial Models'],
+  ['scorecard', 'Scorecard'],
+  ['screener', 'Screener'],
+  ['portfolio', 'Portfolio'],
+  ['settings', 'API Key'],
 ];
 
 // Screener and Portfolio work across many tickers, so the single-ticker box in
@@ -143,7 +146,7 @@ export default function App() {
             discovery has fallen back to the keyless tier, so comps for anything
             outside the curated list are thinner than they should be. Usually the
             key is wrong or the free tier&rsquo;s daily quota is spent — the{' '}
-            <b>🔑 API Key</b> tab will tell you which, and replacing the key
+            <b>API Key</b> tab will tell you which, and replacing the key
             there checks it against FMP before storing it. Everything else is unaffected.
           </div>
         )}

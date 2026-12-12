@@ -17,6 +17,59 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-12 (c) - Scorecard polish: quieter chrome, one meaning per colour
+
+The Scorecard was audited against the `unslop` design checklist (heydamir/unslop, CC BY 4.0,
+commit `896748a`), and the audit came back as light: no gradients, glows or hype copy. What it
+found was uppercase tracked titles, heavy weights, emoji tab icons and one colour doing several
+jobs. This entry fixes those in styles only. No wording, figure or explanation changed.
+
+**Changed, app-wide (shared styles):**
+- **Tab labels lost their emoji.** The labels already said what the emoji did. Without them the
+  header fits on one row at 1440px, where the nav used to wrap to a second.
+- **The active tab** is a raised surface with a 2px accent edge instead of a solid blue fill.
+  Solid blue now means only the primary action. This adds the `--raised` token.
+- **Panel titles** are sentence case at 14px in the primary text colour, instead of 11.5px
+  uppercase muted text with 0.8px tracking.
+- **Spacing** is on a 4px grid: panel padding and gaps go 14 to 16px, buttons 7/14 to 8/12px.
+
+**Changed, Scorecard:**
+- **The tier badge** is tinted from its tier colour instead of filled with it. On an A it had been
+  a 64px square of the accent blue.
+- **Gold means caution.** It stays on a 50-64 score, a B, medium conviction, a divergence and a
+  bar held open. The peer-median row moved to secondary text and the bar midpoint tick to the text
+  colour.
+- **Small tags** (`shared input`, `price above`, `medium conviction`) are 11px lowercase at
+  regular weight instead of 9.5-10.5px bold uppercase.
+- **Weights are capped at 600.** That includes the badge, which was 800.
+- **No italics** on the bridge's adjustment row or on the excluded-pillar note.
+- **The two columns no longer stretch.** The pillar panel had about 400px of empty panel under
+  the analyst target.
+- **The price-gap bridge is ruled like a ledger.** One rule above the subtotal; one rule above and
+  a double rule below the unexplained gap.
+- **A dashed hairline now means "shown but not scored".** `.analyst-context` already drew one.
+  The football field's `context` tag and the forensic panel's "not included in the score" now use
+  the same `.not-scored` style. The metric-detail rows, which are scored, went from dashed to
+  solid.
+- **The narrative error prefix** reads `Error:` instead of `⚠`.
+
+**Not changed:**
+- **Radii.** The audit flagged three, but each has a comment explaining why it is what it is: the
+  tier badge's 14px squircle, and the concentric 5px/4px of `.ff-track` and `.ff-bar`. They stay.
+- **Number formats.** `num()` still prints `181.4` beside `132.12` and `4` beside `1.51`.
+  Unifying it touches every tab and was left as a separate decision.
+- **The raw `flags:` identifiers** in the score banner. Translating them needs a label map, which
+  is new content rather than styling.
+- **Other tabs' own emoji and uppercase labels.** That covers the `⚠` prefixes in the Tracker
+  and Chat, the quote-error marker in Portfolio, and their own section labels. This pass covered
+  the Scorecard and the styles every tab shares.
+
+**Measured:**
+- Frontend: 261 tests pass. Lint shows only the pre-existing `PriceChart.jsx:622` warning.
+- Bundle: 493.37 kB JS and 27.10 kB CSS.
+- Rendered in demo mode at 1440px, before and after. One regression was caught that way and fixed:
+  at 13px the bridge's adjustment label wrapped, so the bridge table is 12px.
+
 ## 2026-12-12 (b) - macOS legs on main only: a branch's CI answer had started taking six minutes
 
 **What changed.** In `ci.yml`, both jobs now build their OS list from the event:

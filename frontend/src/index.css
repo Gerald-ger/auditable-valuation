@@ -18,6 +18,11 @@
   --up: #2ebd85;
   --down: #f6465d;
   --gold: #f0b90b;
+  /* One surface step above --panel, for a selected control that should read as
+     chosen without spending the accent on a fill. Added 2026-12-12 with the
+     active nav tab, which had been a second solid blue beside the primary
+     button. */
+  --raised: #21262d;
 
   /* Corner radius. Audited 2026-08-14: forty-two declarations carrying twelve
      distinct values, drifting *within* tiers rather than across them — chips at
@@ -30,7 +35,7 @@
      says so where the number hid it. The conversion is pixel-identical for the
      exact halves and imperceptibly rounder for .quality-* and the 3px swatches,
      which were already over-rounded past their own half-height. */
-  --r-tag: 4px;       /* micro labels, 9.5-10.5px text */
+  --r-tag: 4px;       /* micro labels, 11px text */
   --r-control: 6px;   /* inputs, buttons, chips, segmented groups */
   --r-surface: 10px;  /* panels, popovers, banners */
   --r-pill: 999px;    /* bars whose radius is a function of their height */
@@ -93,15 +98,14 @@ header {
   align-items: center;
   gap: 20px;
   flex-wrap: wrap;
-  padding-bottom: 14px;
+  padding-bottom: 16px;
   border-bottom: 1px solid var(--border);
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 h1 {
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 600;
-  letter-spacing: 0.3px;
 }
 
 .ticker-box {
@@ -259,7 +263,7 @@ button {
   border: 1px solid var(--border);
   border-radius: var(--r-control);
   color: var(--text);
-  padding: 7px 14px;
+  padding: 8px 12px;
   cursor: pointer;
   font-size: 13px;
   transition: border-color 0.15s ease, background 0.15s ease,
@@ -284,7 +288,7 @@ button.primary {
   background: var(--accent-fill);
   border-color: var(--accent-fill);
   color: #fff;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 button.primary:hover:not(:disabled) {
@@ -295,7 +299,7 @@ button.primary:hover:not(:disabled) {
 nav {
   margin-left: auto;
   display: flex;
-  gap: 6px;
+  gap: 8px;
 }
 
 nav button {
@@ -303,9 +307,15 @@ nav button {
   padding: 8px 16px;
 }
 
+/* A surface step and a 2px accent edge rather than a solid blue fill, since
+   2026-12-12: the fill made the active tab the loudest thing in the header and
+   a twin of the primary button, which is the one place a filled accent means
+   "do this". The edge is the accent used for selection, at a size that marks
+   it without competing. */
 nav button.active {
-  background: var(--accent-fill);
-  border-color: var(--accent-fill);
+  background: var(--raised);
+  border-color: var(--border);
+  box-shadow: inset 0 -2px 0 var(--accent);
   color: #fff;
 }
 
@@ -313,20 +323,21 @@ nav button.active {
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--r-surface);
-  padding: 14px 16px;
-  margin-bottom: 14px;
+  padding: 16px;
+  margin-bottom: 16px;
 }
 
+/* Sentence case at body size since 2026-12-12. Uppercase with wide tracking
+   made every panel title shout at the same volume, so the eye had no title to
+   start from; size and the primary text colour do the job instead. */
 .panel-title {
-  font-size: 11.5px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
-  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
   margin-bottom: 12px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   justify-content: space-between;
 }
 
@@ -825,7 +836,7 @@ nav button.active {
 .outlook-text {
   white-space: pre-wrap;
   line-height: 1.55;
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
 /* ── Chat ────────────────────────────────────── */
@@ -1252,7 +1263,7 @@ nav button.active {
 
 /* ── Scorecard verdict ───────────────────────── */
 .verdict {
-  font-size: 14.5px;
+  font-size: 14px;
   line-height: 1.6;
   /* Neutral here on purpose: the colour is set inline in ScorecardTab from
      TIER_COLORS, so this value is what shows when there is no tier to report.
@@ -1360,13 +1371,18 @@ nav button.active {
 .score-banner {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
 }
 
 /* The only element on the page at this size, and radius does not scale with a
    box: --r-surface on a 64px square reads as a rounded rectangle, where 14px
    reads as the squircle the grade letter is supposed to sit in. Kept as a
    special rather than dragged into the tier it visually is not part of. */
+/* Tinted rather than filled since 2026-12-12. ScorecardTab sets `color` from
+   TIER_COLORS and the surface is derived from it. Filled, it was the loudest
+   block on the page, and on an A it was a square of the accent blue that marks
+   the primary action. The grade still carries its colour, in the letter and
+   the edge. */
 .tier-badge {
   width: 64px;
   height: 64px;
@@ -1374,19 +1390,20 @@ nav button.active {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 34px;
-  font-weight: 800;
-  color: #0d1117;
+  font-size: 30px;
+  font-weight: 600;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
   flex-shrink: 0;
 }
 
 .score-big {
   font-size: 30px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .score-outof {
-  font-size: 15px;
+  font-size: 14px;
   color: var(--muted);
   font-weight: 500;
   margin-left: 6px;
@@ -1409,10 +1426,14 @@ nav button.active {
   text-decoration: line-through;
 }
 
+/* `align-items: start` since 2026-12-12: stretched, the pillar panel took the
+   football field's height and left about 400px of empty panel under the
+   analyst target. */
 .score-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 14px;
+  gap: 16px;
+  align-items: start;
 }
 
 @media (max-width: 980px) {
@@ -1430,12 +1451,12 @@ nav button.active {
 .pillar-head {
   display: flex;
   justify-content: space-between;
-  margin-bottom: 5px;
+  margin-bottom: 4px;
 }
 
 .pillar-name {
   text-transform: capitalize;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .pillar-weight {
@@ -1445,13 +1466,12 @@ nav button.active {
 }
 
 .pillar-score {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .pillar-missing {
   color: var(--muted);
-  font-size: 12.5px;
-  font-style: italic;
+  font-size: 12px;
 }
 
 .pillar-track {
@@ -1477,67 +1497,70 @@ nav button.active {
   width: 100%;
   margin-top: 8px;
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
+/* Solid since 2026-12-12: a dashed rule now means "shown but not scored" on
+   this tab (see .not-scored), and these rows are the metrics that are scored. */
 .metric-detail td {
-  padding: 3px 6px;
+  padding: 4px 8px;
   color: var(--muted);
-  border-top: 1px dashed var(--border);
+  border-top: 1px solid var(--border);
 }
 
 .metric-detail td:nth-child(2),
 .metric-detail td:nth-child(3) {
   text-align: right;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* Price-gap bridge — leads the football field's notes, so it is set as a block
    rather than as another chart-note paragraph. */
 .gap-bridge {
-  margin-top: 14px;
+  margin-top: 16px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
 }
 
 .gap-bridge-title {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
-  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  margin-bottom: 8px;
 }
 
+/* 12px, not 13: the adjustment label ("If the base year ran at this company's
+   own 4-year average margin (0.897x today)") wraps at 13px in the half-width
+   panel, measured 2026-12-12, and a wrapped row breaks the ledger's columns. */
 .gap-bridge-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .gap-bridge-table td {
-  padding: 3px 0;
+  padding: 4px 0;
   color: var(--muted);
 }
 
 .gap-bridge-table td:last-child {
   text-align: right;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text);
   white-space: nowrap;
 }
 
-.gap-bridge-table .gap-adj td {
-  font-style: italic;
-}
-
+/* Ruled like a ledger since 2026-12-12: one rule above the subtotal, and a
+   single rule above and a double rule below the figure the bridge exists to
+   produce. */
 .gap-bridge-table .gap-subtotal td {
   border-top: 1px solid var(--border);
 }
 
 .gap-bridge-table .gap-residual td {
-  border-top: 2px solid var(--border);
-  font-weight: 700;
+  border-top: 1px solid var(--border);
+  border-bottom: 3px double var(--border);
+  font-weight: 600;
   color: var(--text);
 }
 
@@ -1555,7 +1578,7 @@ nav button.active {
 /* Analyst target — sits with the pillars but is deliberately not one of them,
    so it is set apart by a dashed rule rather than styled as another bar. */
 .analyst-context {
-  margin-top: 14px;
+  margin-top: 16px;
   padding-top: 12px;
   border-top: 1px dashed var(--border);
 }
@@ -1570,7 +1593,7 @@ nav button.active {
 }
 
 .analyst-context-value {
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text);
 }
 
@@ -1618,9 +1641,9 @@ nav button.active {
   transform: translateX(-50%);
   background: var(--text);
   color: var(--bg);
-  font-size: 10.5px;
-  font-weight: 700;
-  padding: 1px 5px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 4px;
   border-radius: var(--r-tag);
   white-space: nowrap;
 }
@@ -1633,7 +1656,7 @@ nav button.active {
 
 .ff-label {
   width: var(--ff-label);
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
   flex-shrink: 0;
 }
@@ -1748,39 +1771,56 @@ nav button.active {
 .ff-row-context .ff-bar.clip-left::before { display: none; }
 .ff-row-context .ff-bar.clip-right::after { display: none; }
 
+/* Lowercase at 11px and regular weight since 2026-12-12. At 9.5px bold
+   uppercase these were the smallest and the loudest text in the panel at once;
+   the border is what marks them as tags. */
 .ff-tag {
   display: inline-block;
-  margin-left: 6px;
-  padding: 0 5px;
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  margin-left: 4px;
+  padding: 0 4px;
+  font-size: 11px;
+  font-weight: 400;
   border: 1px solid var(--border);
   border-radius: var(--r-tag);
   color: var(--muted);
   cursor: help;
 }
 
+/* The signature of this tab, 2026-12-12: a dashed hairline marks a figure that
+   is shown but not scored. .analyst-context already drew that rule above the
+   analyst target; this gives the same look to the football field's context tag
+   and to the forensic panel's "not included in the score". Declared after
+   .ff-tag so its border wins when both classes are on one element. */
+.not-scored {
+  display: inline-block;
+  padding: 0 4px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+  border: 1px dashed rgba(139, 152, 165, 0.5);
+  border-radius: var(--r-tag);
+}
+
+/* The grade arrives in capitals from the payload ("MEDIUM"), so it is lowered
+   here rather than in the data, to sit with the lowercase tags around it. */
 .ff-conviction {
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-weight: 600;
+  text-transform: lowercase;
 }
 
 /* `.ff-tag`'s shape, for the same job one panel up: a small bordered label that
    says an explanation is behind it. Its own class rather than a reuse, because
    `ff-` is the football field's prefix and this is not in the football field —
    a shared rule would tie two panels' styling together for no reason beyond
-   their looking alike today. Not uppercase, unlike `.ff-tag`: this one is a
-   question in words rather than a one-word marker, and uppercase reads as
-   shouting at that length. */
+   their looking alike today. Never uppercase: it is a question in words, and
+   uppercase reads as shouting at that length. `.ff-tag` dropped its uppercase
+   too on 2026-12-12, so the two now share size and weight as well as shape. */
 /* No float and no margin: `.panel-title` is a flex row with
    `justify-content: space-between`, so being its second child is what puts this
    on the right — the same way `.peer-edit` sits in the panel below. */
 .pillar-why {
-  padding: 0 6px;
-  font-size: 10.5px;
+  padding: 0 4px;
+  font-size: 11px;
   font-weight: 400;
   letter-spacing: 0;
   text-transform: none;
@@ -1816,12 +1856,15 @@ nav button.active {
   opacity: 0.85;
 }
 
+/* Neutral since 2026-12-12. Gold on this tab means "caution or middling": a
+   50-64 score, a B, medium conviction, a divergence, a bar held open wider
+   than its data. A midpoint is none of those. */
 .ff-mid {
   position: absolute;
   top: 2px;
   bottom: 2px;
   width: 2px;
-  background: var(--gold);
+  background: var(--text);
   z-index: 1;
 }
 
@@ -1834,11 +1877,9 @@ nav button.active {
 
 .ff-verdict {
   display: inline-block;
-  margin-left: 7px;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  margin-left: 8px;
+  font-size: 11px;
+  font-weight: 500;
   color: var(--muted);
 }
 
@@ -1863,7 +1904,7 @@ nav button.active {
 
 .peer-edit {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   text-transform: none;
   letter-spacing: normal;
 }
@@ -1882,7 +1923,7 @@ nav button.active {
 
 .comps-table th,
 .comps-table td {
-  padding: 6px 10px;
+  padding: 8px 12px;
   text-align: right;
   border-top: 1px solid var(--border);
 }
@@ -1902,17 +1943,20 @@ nav button.active {
 
 .comps-table th {
   color: var(--muted);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .comps-target td {
-  font-weight: 700;
+  font-weight: 600;
   background: rgba(59, 130, 246, 0.08);
 }
 
+/* Secondary text rather than gold since 2026-12-12: a median is a reference
+   line, not a caution, and gold means caution everywhere else on this tab. The
+   heavier rule above still separates it from the companies. */
 .comps-median td {
-  color: var(--gold);
-  font-weight: 600;
+  color: var(--muted);
+  font-weight: 500;
   border-top: 2px solid var(--border);
 }
 
@@ -1920,7 +1964,7 @@ nav button.active {
   color: var(--muted);
   font-size: 12px;
   line-height: 1.5;
-  padding: 10px 4px;
+  padding: 12px 4px;
   max-width: 78ch;  /* measured 105.8 characters per line at 1240px */
 }
 
@@ -1984,11 +2028,9 @@ nav button.active {
 }
 
 .debate-label {
-  font-size: 11.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
-  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 8px;
 }
 
 .debate-label.gold { color: var(--gold); }
@@ -2120,7 +2162,7 @@ textarea:focus {
 
 .forensic-label {
   text-align: left !important;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .forensic-hint {
@@ -2136,7 +2178,7 @@ textarea:focus {
 
 .forensic-value {
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -2145,8 +2187,8 @@ textarea:focus {
   font-size: 12px;
 }
 
-.forensic-band.good { color: #2ebd85; }
-.forensic-band.bad { color: #f6465d; }
+.forensic-band.good { color: var(--up); }
+.forensic-band.bad { color: var(--down); }
 .forensic-band.neutral { color: var(--muted); }
 
 .forensic-na {
@@ -2244,7 +2286,7 @@ textarea:focus {
 }
 
 footer {
-  margin-top: 26px;
+  margin-top: 24px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
   color: var(--muted);
