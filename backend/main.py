@@ -1249,6 +1249,22 @@ def position_values(price: float | None, shares: float, cost: float | None) -> d
     }
 
 
+def from_high_pct(price: float | None, high: float | None) -> float | None:
+    """How far the price sits from its 52-week high, in percent; negative below it.
+
+    The high is Yahoo's `fiftyTwoWeekHigh`: traded prices, not adjusted for
+    dividends. That is the figure quoted everywhere else and the one in the
+    Tracker's header, and it differs from the chart's adjusted bars on a payer.
+    Measured 2026-12-13: on 0939.HK the quote's high put the price 8.48% below
+    it, and the adjusted bars' high only 6.67%; on AAPL, which paid little in
+    that year, both read 6.15%. Yahoo's figure matched the highest unadjusted
+    daily high exactly on all six names checked.
+    """
+    if not price or not high or high <= 0:
+        return None
+    return (price / high - 1) * 100
+
+
 def income_values(payments: list[dict] | None, shares: float, cost: float | None,
                   today: date) -> dict:
     """One holding's dividends over the last 12 months, at the shares held now.
@@ -1338,6 +1354,10 @@ def portfolio():
             "earnings_date": q.get("earnings_date"),
             "earnings_date_end": q.get("earnings_date_end"),
             "earnings_date_estimated": q.get("earnings_date_estimated"),
+            # For the technical screen, from the same quote: see `from_high_pct`.
+            # In the trading currency, like the price beside it.
+            "fifty_two_week_high": q.get("fifty_two_week_high"),
+            "from_52w_high_pct": from_high_pct(price, q.get("fifty_two_week_high")),
             "quote_error": q.get("error"),
         })
 

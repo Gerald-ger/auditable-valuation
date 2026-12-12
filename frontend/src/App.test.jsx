@@ -28,7 +28,13 @@ vi.mock('./components/TrackerTab', () => ({ default: () => <div id="t" /> }));
 vi.mock('./components/ModelsTab', () => ({ default: () => <div id="m" /> }));
 vi.mock('./components/ScorecardTab', () => ({ default: () => <div id="s" /> }));
 vi.mock('./components/ScreenerTab', () => ({ default: () => <div id="scr" /> }));
-vi.mock('./components/PortfolioTab', () => ({ default: () => <div id="p" /> }));
+// A button standing in for a technical-screen row, so the jump it asks for
+// can be driven from here.
+vi.mock('./components/PortfolioTab', () => ({
+  default: ({ onChart }) => (
+    <div id="p"><button id="chart-msft" onClick={() => onChart?.('MSFT')} /></div>
+  ),
+}));
 vi.mock('./components/SearchBar', () => ({ default: () => <div id="search" /> }));
 vi.mock('./components/SettingsTab', () => ({ default: () => <div id="set" /> }));
 
@@ -82,6 +88,18 @@ describe('normal mode', () => {
 
     expect(container.querySelector('#scr')).not.toBeNull();
     expect(container.textContent).not.toContain('Not available in demo mode');
+  });
+
+  it('opens the chart for a ticker picked on the technical screen', async () => {
+    serve({ demo: false });
+    const { container } = await mount();
+    click(tabButton(container, 'Portfolio'));
+    await flush();
+
+    click(container.querySelector('#chart-msft'));
+    await flush();
+    expect(container.querySelector('#t')).not.toBeNull();
+    expect(tabButton(container, 'Tracker').className).toContain('active');
   });
 
   it('treats a missing `demo` key as normal mode', async () => {

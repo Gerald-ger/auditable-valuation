@@ -237,6 +237,38 @@ def test_each_row_carries_the_dates_its_quote_already_fetched(monkeypatch, temp_
     assert rows["GONE"]["quote_error"]
 
 
+# ── the 52-week high, for the technical screen (2026-12-13) ──────────
+
+@pytest.mark.parametrize("price, high, expected", [
+    (90.0, 100.0, -10.0),
+    (100.0, 100.0, 0.0),
+    (101.0, 100.0, 1.0),     # a new high the quote's figure has not caught up with
+    (None, 100.0, None),
+    (90.0, None, None),
+    (90.0, 0.0, None),
+])
+def test_distance_from_the_high_is_signed_and_absent_without_both_figures(price, high, expected):
+    got = main.from_high_pct(price, high)
+    assert got == (pytest.approx(expected) if expected is not None else None)
+
+
+def test_each_row_carries_its_quotes_52_week_high_unconverted(monkeypatch, temp_db):
+    """In the trading currency, like the price: the distance is a ratio of the
+    two, and converting one of them into the portfolio's currency would put a
+    US holding 87% below its high at USD/HKD 7.8."""
+    temp_db.upsert_position("AAPL", shares=10, cost_basis=300.0)
+    quote = dp.quote_fields("AAPL", {"currentPrice": 338.65, "currency": "USD",
+                                     "fiftyTwoWeekHigh": 360.83})
+    monkeypatch.setattr(main.provider, "get_quote", lambda t: quote)
+    monkeypatch.setattr(main.provider, "get_dividends", lambda t: {"ticker": t, "payments": []})
+    monkeypatch.setattr(main, "fx_rate", lambda a, b: 1.0 if a == b else 7.8)
+
+    (row,) = main.portfolio()["rows"]
+    assert row["fifty_two_week_high"] == 360.83
+    assert row["from_52w_high_pct"] == pytest.approx(-6.147, abs=1e-3)
+    assert row["market_value"] == pytest.approx(338.65 * 10 * 7.8), "the value is converted"
+
+
 # ── dividend income (2026-12-12) ─────────────────────────────────────
 # Phase 2.3: what the holdings paid over the last 12 months, at the shares held
 # now, and what that is on the price paid. The window is the dividend panel's.

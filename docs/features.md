@@ -198,6 +198,15 @@ What each of the six tabs does and why it does it that way. Split out of the REA
   history cannot be read, and its yield on cost needs a cost basis for every holding.
   So does the total P&L: while any holding has no cost basis it is withheld, and the holdings
   without one are named.
+  Below the table, a **technical screen** (2026-12-13) reads every watchlist and held ticker
+  for RSI(14), where MA20 stands against MA50 and when they last crossed, the distance from
+  the 52-week high, and the latest session's volume against the 20 before it. Five chips
+  filter the table, together: RSI ≤ 30, RSI ≥ 70, a cross in the last 5 sessions, within 5%
+  of the 52-week high, and volume at 2× its average. RSI and the averages are computed from
+  the same daily bars, with the same functions, as the Tracker's 1y chart, so each matches the
+  right-hand end of that chart, and a click on a ticker opens it there. The 52-week high is
+  the quote's traded figure rather than the chart's dividend-adjusted bars. The thresholds are
+  conventions and none is tested; withheld in demo mode, whose capture has weekly closes only.
 - **Tab 6 — API Key**: the one credential this platform reads. Saving makes one real call to
   FMP **first**, and writes `~/.openbb_platform/user_settings.json` only if the key comes back
   working — so trying a key out cannot cost you the one you already have. Read-modify-write:

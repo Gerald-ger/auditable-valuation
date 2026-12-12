@@ -2423,6 +2423,32 @@ textarea:focus {
   margin-bottom: 8px;
 }
 
+/* ── Technical screen, 2026-12-13 ─────────────── */
+.screen-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+/* One line per ticker. On a 390px phone the table scrolls in its own box, and
+   letting the cross column wrap there made each row nine lines tall. */
+.technical-table th,
+.technical-table td {
+  white-space: nowrap;
+}
+
+/* A figure that meets its condition. A surface step and weight rather than a
+   colour: an RSI of 75 or a cross down is no more good or bad news than its
+   opposite, and green and red here already mean up and down. */
+.screen-hit {
+  background: var(--raised);
+  border-radius: var(--r-tag);
+  padding: 1px 5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
 /* ── Price alerts, 2026-12-13 ─────────────────── */
 .alert-form {
   display: flex;

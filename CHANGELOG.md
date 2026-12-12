@@ -17,6 +17,70 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-13 (c) - A technical screen for the watchlist
+
+For readers trading over days or weeks, who had to open each chart in turn to see which names
+were stretched, crossing or trading heavily. Nothing in the scoring changed.
+
+**Added:**
+- **A Technical screen panel on the Portfolio tab**, under the positions table, covering every
+  watchlist and held ticker. Each row shows:
+  - the distance from the 52-week high;
+  - the last close and its date;
+  - RSI(14);
+  - where MA20 stands against MA50, and when they last crossed;
+  - the latest session's volume over the average of the 20 before it.
+- **Five chips filter the table, together**, each counting the names that meet it:
+  RSI ≤ 30, RSI ≥ 70, an MA20/50 cross in the last 5 sessions, within 5% of the 52-week high,
+  and volume at 2× its 20-day average. A figure that meets its condition is marked with a
+  surface step and weight, not a colour: green and red already mean up and down, and an RSI
+  of 75 is no more good news than one of 25.
+- **The figures are the chart's own.** Each ticker is read through the request the Tracker's
+  1y chart makes and computed with its functions (`frontend/src/technicals.js`), so each is
+  the one at the right-hand end of that chart. RSI is shown to two decimals, as the chart
+  prints it. A click on a ticker opens its chart.
+- **The 52-week high is the quote's** (`main.from_high_pct`), sent with each portfolio row in
+  the trading currency. The chart's bars are adjusted for dividends and the high everyone
+  quotes is the traded one. Measured 2026-12-13 on six names: Yahoo's figure equalled the
+  highest unadjusted daily high on all six. On 0939.HK the price was 8.48% below the quote's
+  high and 6.67% below the adjusted bars' high; on AAPL both were 6.15%.
+- **Read on opening the tab**, four charts at a time, through the backend's 15-minute cache.
+  The same list reloaded after editing a position is not read again. The 52-week column comes
+  first because it arrives with the row, so it shows while the chart columns are still loading.
+- **Withheld in demo mode**, whose capture has weekly closes only.
+
+**Decided with the reader:** MA20/50 rather than 50/200, because both are drawn on the chart
+and 200 is not; reading on open rather than on a button; and fixed conventional thresholds
+rather than adjustable ones.
+
+**Tests:**
+- 7 backend: the distance from the high, signed and absent without both figures, and the row
+  carrying it unconverted.
+- 23 frontend:
+  - the cross worked by hand on 2- and 3-bar averages;
+  - the volume ratio leaving the latest bar out of its own average;
+  - each threshold including its boundary;
+  - the panel reading four at a time, filtering, counting, not re-reading, and the demo notice;
+  - the jump to the chart.
+
+**Measured** on an isolated copy with live Yahoo data, 2026-12-13, six names (0005.HK,
+0700.HK, 0939.HK, AAPL, KO, TSLA):
+- **An independent check.** RSI, the cross and the volume ratio were recomputed in Python from
+  the same `/history` bars, with a separate Wilder implementation and pandas rolling means.
+  All six agreed with the panel on every figure, RSI to two decimals.
+- AAPL's RSI read 40.65 on the panel and on the Tracker's RSI label.
+- The volume ratios matched a direct yfinance reading taken before the panel existed.
+- **Phones:** at 390 and 360px no tab is wider than the screen. Letting the cross column wrap
+  had made each row nine lines tall at 390px, so the table's cells no longer wrap and it
+  scrolls in its own box; the panel went from 1243 to 654px.
+- **Suites:** backend **926** passed (7 new); frontend **354** (23 new). oxlint: only the
+  existing `PriceChart.jsx:643` warning. Build: 525.4 kB JS, up 5.9 kB.
+
+**Not verified:**
+- The screen during a trading session. These readings were taken on a weekend, so no bar was
+  in progress and the volume ratios were of complete sessions.
+- Whether any of these conditions says anything about what follows. None is tested.
+
 ## 2026-12-13 (b) - Price alerts on the Tracker
 
 For readers trading a level, who had to keep the chart in front of them and watch it. An

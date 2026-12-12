@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { del, get, post } from '../api';
 import { big, num, TIER_COLORS } from '../format';
+import TechnicalScreen from './TechnicalScreen';
 
 /** Today as `YYYY-MM-DD` in the reader's own zone, to set against the ISO dates on each row. */
 function todayIso() {
@@ -73,7 +74,7 @@ function Income({ row }) {
  * it becomes a position. Weights and concentration are computed over held
  * positions only — a watchlist name has no weight by definition.
  */
-export default function PortfolioTab({ onPick, demo }) {
+export default function PortfolioTab({ onPick, onChart, demo }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -404,6 +405,8 @@ export default function PortfolioTab({ onPick, demo }) {
               )}
             </div>
           </div>
+
+          <TechnicalScreen rows={rows} demo={demo} onChart={onChart} />
         </>
       )}
     </div>

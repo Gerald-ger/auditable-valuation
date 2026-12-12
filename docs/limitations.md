@@ -69,6 +69,14 @@ it is a bug in this file.
   fundamentals snapshot — the audit row names which is which. The batch screener keeps the
   snapshot price throughout: a stale quote cannot reorder a ranking, and a fetch per ticker
   would roughly double a fifty-name run.
+- **The technical screen is a screen, not a signal** (2026-12-13). Its thresholds (RSI 30 and
+  70, a cross in the last 5 sessions, within 5% of the 52-week high, volume at 2× its 20-day
+  average) are conventions, and none has been tested against what followed. Two of its figures
+  depend on when it is read: while the market is open the latest daily bar is a session in
+  progress, so the volume ratio reads low until the close, and RSI moves with the delayed
+  price. Its 52-week high is the quote's traded figure, while the Tracker's bars are adjusted
+  for dividends, so on a payer the chart's highest bar sits lower: measured 2026-12-13,
+  0939.HK read 8.48% below its high by the quote and 6.67% by the adjusted bars.
 - **Price alerts work only while a page is open, and on the delayed quote** (2026-12-13). The
   page asks the backend to check every 60 seconds; nothing checks on a schedule, because a
   notification needs a page to show it in. A price that reaches a level and turns back between
