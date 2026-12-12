@@ -148,6 +148,10 @@ const fmtVol = (v) => {
 const dominantType = (items) =>
   EVENT_TYPES.find(([key]) => items.some((i) => i.category === key))?.[0] ?? 'company';
 
+// One empty map for every render without alerts, so the drawings derived from
+// it do not change identity, and repaint, on each render.
+const NO_ALERT_LINES = new Map();
+
 export default function PriceChart({
   bars: rawBars = [], events, filingsSupported = true, interval = '1d', ticker = '',
   warmupBars = 0,
@@ -161,6 +165,11 @@ export default function PriceChart({
   // Only used full screen, where the page's own copies of these are unreachable:
   // the fullscreen element is this panel, and nothing outside it is rendered.
   loading = false, periods = [], period, onPeriod, saved = [], onTicker,
+  // Price alerts on horizontal lines (2026-12-13): which of this chart's lines
+  // carry one ('armed' or 'fired', keyed by drawing id), the Alert button's
+  // action, and a call after a line is moved or deleted, since its alert moves
+  // or goes with it. Without `onAlertLine` there is no Alert button.
+  alertLines = NO_ALERT_LINES, onAlertLine, onDrawingsChanged,
 }) {
   // Shift once, here, so every downstream consumer — the series, the volume
   // pane, event grouping, the crosshair legend — works in one time space.
@@ -277,15 +286,27 @@ export default function PriceChart({
    * happen once at load, which meant a drawing fetched on the 1-year chart kept
    * daily-shaped times after switching to 5-day and was placed nowhere.
    */
-  const chartDrawings = useMemo(() => drawings.map((d) => ({
-    ...d,
-    t1: drawingChartTime(d.t1, intraday),
-    t2: drawingChartTime(d.t2, intraday),
-  })), [drawings, intraday]);
+  const chartDrawings = useMemo(() => drawings.map((d) => {
+    const alert = d.kind === 'hline' ? alertLines.get(d.id) : undefined;
+    return {
+      ...d,
+      t1: drawingChartTime(d.t1, intraday),
+      t2: drawingChartTime(d.t2, intraday),
+      // The line's own label is its price; one carrying an alert says so, so
+      // which lines will notify can be read off the chart.
+      ...(alert && {
+        label: `${d.label || d.p1.toFixed(2)} · ${alert === 'fired' ? 'alert fired' : 'alert'}`,
+      }),
+    };
+  }), [drawings, intraday, alertLines]);
   drawingsRef.current = chartDrawings;
   // The stored form, for the persistence calls, which must never send chart space.
   const storedRef = useRef(drawings);
   storedRef.current = drawings;
+  // Read through a ref by the pointer handlers, which are bound once per tool
+  // change and would otherwise call the function from the render they were bound in.
+  const onDrawingsChangedRef = useRef(onDrawingsChanged);
+  onDrawingsChangedRef.current = onDrawingsChanged;
 
   useEffect(() => {
     if (!ticker) return;
@@ -890,7 +911,9 @@ export default function PriceChart({
       // is how a daily-chart drag sent a string to an integer column.
       patch(`/stock/${ticker}/drawings/${d.id}`, {
         t1: d.t1, p1: d.p1, t2: d.t2, p2: d.p2,
-      }).catch(() => {}); // a failed save must not break the gesture
+      })
+        .then(() => onDrawingsChangedRef.current?.())
+        .catch(() => {}); // a failed save must not break the gesture
     };
 
     // Every placed or dragged point goes through here, so the crosshair and the
@@ -1039,8 +1062,9 @@ export default function PriceChart({
     };
   }, [tool, pending, ticker, chartEpoch, magnet, bars]);
 
-  // repaint whenever the drawing set, the selection or the preview changes
-  useEffect(() => { primitiveRef.current?.update(); }, [drawings, selectedId, preview]);
+  // repaint whenever the drawing set, the selection or the preview changes —
+  // the derived set, so a line's alert label appears the moment it is set
+  useEffect(() => { primitiveRef.current?.update(); }, [chartDrawings, selectedId, preview]);
 
   // Applied rather than rebuilt: recreating the chart to change one option
   // would throw away the pan and zoom the reader had set up.
@@ -1082,16 +1106,25 @@ export default function PriceChart({
 
   function deleteSelected() {
     if (selectedId == null) return;
-    del(`/stock/${ticker}/drawings/${selectedId}`).catch(() => {});
+    del(`/stock/${ticker}/drawings/${selectedId}`)
+      .then(() => onDrawingsChangedRef.current?.())
+      .catch(() => {});
     setDrawings((cur) => cur.filter((d) => d.id !== selectedId));
     setSelectedId(null);
   }
 
   function clearDrawings() {
-    del(`/stock/${ticker}/drawings`).catch(() => {});
+    del(`/stock/${ticker}/drawings`)
+      .then(() => onDrawingsChangedRef.current?.())
+      .catch(() => {});
     setDrawings([]);
     setSelectedId(null);
   }
+
+  // The Alert button applies to a selected horizontal line without one.
+  const selected = drawings.find((d) => d.id === selectedId);
+  const selectedAlert = selected ? alertLines.get(selected.id) : undefined;
+  const canAlert = selected?.kind === 'hline' && !selectedAlert;
 
   const toggle = (key) => setShow((s) => ({ ...s, [key]: !s[key] }));
   const toggleType = (key) => setTypes((t) => ({ ...t, [key]: !t[key] }));
@@ -1275,6 +1308,18 @@ export default function PriceChart({
         <button className="seg" disabled={selectedId == null} onClick={deleteSelected}>
           Delete
         </button>
+        {onAlertLine && (
+          <button
+            className="seg"
+            disabled={!canAlert}
+            title={selectedAlert
+              ? 'This line already has an alert; it is listed under Price alerts'
+              : 'Alert me when the price reaches the selected horizontal line'}
+            onClick={() => onAlertLine(selectedId)}
+          >
+            {selectedAlert ? 'Alert set' : 'Alert'}
+          </button>
+        )}
         <button className="seg" disabled={!drawings.length} onClick={clearDrawings}>
           Clear all
         </button>

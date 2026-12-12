@@ -347,6 +347,76 @@ describe('placing a drawing', () => {
   });
 });
 
+describe('alerts on horizontal lines', () => {
+  /**
+   * Phase 5.1, 2026-12-13. The mocked series puts every price at y=50, so a
+   * press there with the cursor tool selects the line under it.
+   */
+  const select = (container, x = 300) => {
+    const canvas = container.querySelector('.chart-canvas');
+    canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 600, height: 400 });
+    act(() => {
+      canvas.dispatchEvent(new MouseEvent('pointerdown', {
+        bubbles: true, cancelable: true, clientX: x, clientY: 50,
+      }));
+    });
+  };
+
+  it('has no Alert button where nobody handles one', async () => {
+    const { container, unmount } = await mount([HLINE]);
+    expect(button(container, 'Alert')).toBeUndefined();
+    unmount();
+  });
+
+  it('offers Alert for a selected horizontal line, and sends that line', async () => {
+    const onAlertLine = vi.fn();
+    const { container, unmount } = await mount([HLINE], { onAlertLine });
+    expect(button(container, 'Alert').disabled).toBe(true);
+
+    select(container);
+    expect(button(container, 'Alert').disabled).toBe(false);
+    click(button(container, 'Alert'));
+    expect(onAlertLine).toHaveBeenCalledWith(7);
+    unmount();
+  });
+
+  it('does not offer it for a trendline, whose level changes every bar', async () => {
+    const { container, unmount } = await mount([TREND], { onAlertLine: vi.fn() });
+    // both of its ends sit at x=10 under the mocked time scale
+    select(container, 10);
+    expect(button(container, 'Delete').disabled).toBe(false); // it is selected
+    expect(button(container, 'Alert').disabled).toBe(true);
+    unmount();
+  });
+
+  it('marks a line that carries an alert, on the chart and on the button', async () => {
+    const { container, unmount } = await mount([HLINE], {
+      onAlertLine: vi.fn(), alertLines: new Map([[7, 'armed']]),
+    });
+    expect(attached()._getDrawings()[0].label).toBe('150.50 · alert');
+    select(container);
+    expect(button(container, 'Alert set').disabled).toBe(true);
+    unmount();
+  });
+
+  it('marks one that has fired differently', async () => {
+    const { unmount } = await mount([HLINE], { alertLines: new Map([[7, 'fired']]) });
+    expect(attached()._getDrawings()[0].label).toBe('150.50 · alert fired');
+    unmount();
+  });
+
+  it('reports a deleted line once the delete is done, since its alert went with it', async () => {
+    const onDrawingsChanged = vi.fn();
+    const { container, unmount } = await mount([HLINE], { onDrawingsChanged });
+    select(container);
+    click(button(container, 'Delete'));
+    await flush();
+    expect(api.del).toHaveBeenCalledWith('/stock/AAPL/drawings/7');
+    expect(onDrawingsChanged).toHaveBeenCalledTimes(1);
+    unmount();
+  });
+});
+
 describe('dragging a drawing', () => {
   const at = (container, x, y, type) => {
     const canvas = container.querySelector('.chart-canvas');

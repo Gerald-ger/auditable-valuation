@@ -1,4 +1,4 @@
-"""Local persistence: score history and watchlist/positions.
+"""Local persistence: score history, watchlist/positions, chart drawings and price alerts.
 
 Why this exists: without it every page load was amnesiac. Nothing recorded what
 a company scored last month, so the scoring engine could never be calibrated
@@ -104,14 +104,39 @@ CREATE TABLE IF NOT EXISTS positions (
 # elsewhere has already run it, and the sole record of that is the integer left
 # in `user_version`.
 #
-# Empty today, and added while it is empty on purpose. The first schema change is
-# precisely when the absence of this list stops being visible — the author's own
+# Added while it was empty, on purpose. The first schema change is precisely
+# when the absence of this list stops being visible — the author's own
 # database is usually the fresh one that works, while every database with history
 # in it starts raising `no such column` at runtime, from code that passed CI.
 # `score_history` is the table that matters: it accumulates one row per ticker
 # per day and cannot be backfilled, because scoring a past date would need
 # point-in-time fundamentals the data source does not expose.
-_MIGRATIONS: list[str] = []
+_MIGRATIONS: list[str] = [
+    # 0 -> 1, 2026-12-13: price alerts. A new table, so nothing already stored
+    # changes. `IF NOT EXISTS` because `executescript` commits before the
+    # version is stamped: a process stopped between the two would otherwise
+    # leave a table this statement then refuses to create on every later start.
+    """
+    CREATE TABLE IF NOT EXISTS alerts (
+        id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+        ticker               TEXT    NOT NULL,
+        level                REAL    NOT NULL,
+        -- the horizontal line it follows, or NULL for a level typed in
+        drawing_id           INTEGER,
+        created_at           TEXT    NOT NULL,
+        armed_at             TEXT    NOT NULL,
+        -- the last price read: an alert fires when the next one is on the
+        -- other side of the level, so this is what gives it a direction
+        last_price           REAL    NOT NULL,
+        last_checked_at      TEXT,
+        triggered_at         TEXT,     -- NULL while it is armed
+        triggered_price      REAL,
+        triggered_quote_time INTEGER   -- the vendor's timestamp on that price
+    );
+    CREATE INDEX IF NOT EXISTS alerts_ticker ON alerts(ticker);
+    CREATE INDEX IF NOT EXISTS alerts_drawing ON alerts(drawing_id);
+    """,
+]
 
 
 @contextmanager
@@ -291,17 +316,127 @@ def update_drawing(drawing_id: int, ticker: str, **fields) -> bool:
         cur = c.execute(
             f"UPDATE drawings SET {sets} WHERE id = :id AND ticker = :ticker",
             {**allowed, "id": drawing_id, "ticker": ticker.upper()})
-        return cur.rowcount == 1
+        moved = cur.rowcount == 1
+        if moved and "p1" in allowed:
+            # An alert set on a horizontal line follows the line. Only a
+            # horizontal line can carry one, and `p1` is its whole geometry.
+            c.execute("UPDATE alerts SET level = ? WHERE drawing_id = ? AND "
+                      "(SELECT kind FROM drawings WHERE id = ?) = 'hline'",
+                      (allowed["p1"], drawing_id, drawing_id))
+        return moved
+
+
+def get_drawing(drawing_id: int, ticker: str) -> dict | None:
+    with _conn() as c:
+        row = c.execute("SELECT * FROM drawings WHERE id = ? AND ticker = ?",
+                        (drawing_id, ticker.upper())).fetchone()
+    return dict(row) if row else None
 
 
 def delete_drawing(drawing_id: int, ticker: str) -> bool:
-    """Delete one drawing, and report whether it was there to delete."""
+    """Delete one drawing, and report whether it was there to delete.
+
+    Its alert goes with it: an alert that followed a line no longer on the
+    chart would fire at a level nobody can see.
+    """
     with _conn() as c:
         cur = c.execute("DELETE FROM drawings WHERE id = ? AND ticker = ?",
                         (drawing_id, ticker.upper()))
+        if cur.rowcount == 1:
+            c.execute("DELETE FROM alerts WHERE drawing_id = ?", (drawing_id,))
         return cur.rowcount == 1
 
 
 def clear_drawings(ticker: str) -> None:
     with _conn() as c:
+        c.execute("DELETE FROM alerts WHERE drawing_id IN "
+                  "(SELECT id FROM drawings WHERE ticker = ?)", (ticker.upper(),))
         c.execute("DELETE FROM drawings WHERE ticker = ?", (ticker.upper(),))
+
+
+# ── price alerts ─────────────────────────────────────────────────────
+#
+# One row per alert. Armed while `triggered_at` is NULL; once it fires it stays,
+# with when and at what price, until it is re-armed or deleted. Firing only
+# once is deliberate: a price that hovers around a level would otherwise
+# notify on every check.
+
+def add_alert(ticker: str, level: float, price: float,
+              drawing_id: int | None = None) -> int:
+    now = _utc_now()
+    with _conn() as c:
+        cur = c.execute(
+            "INSERT INTO alerts (ticker, level, drawing_id, created_at, armed_at, "
+            "last_price) VALUES (?, ?, ?, ?, ?, ?)",
+            (ticker.upper(), level, drawing_id, now, now, price))
+        return cur.lastrowid
+
+
+def get_alert(alert_id: int) -> dict | None:
+    with _conn() as c:
+        row = c.execute("SELECT * FROM alerts WHERE id = ?", (alert_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def list_alerts() -> list[dict]:
+    with _conn() as c:
+        rows = c.execute("SELECT * FROM alerts ORDER BY ticker, level").fetchall()
+    return [dict(r) for r in rows]
+
+
+def armed_alerts() -> list[dict]:
+    with _conn() as c:
+        rows = c.execute("SELECT * FROM alerts WHERE triggered_at IS NULL "
+                         "ORDER BY ticker, level").fetchall()
+    return [dict(r) for r in rows]
+
+
+def alert_for_drawing(drawing_id: int) -> dict | None:
+    with _conn() as c:
+        row = c.execute("SELECT * FROM alerts WHERE drawing_id = ?",
+                        (drawing_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def observe_alert(alert_id: int, price: float) -> None:
+    """Record the latest price read for an armed alert."""
+    with _conn() as c:
+        c.execute("UPDATE alerts SET last_price = ?, last_checked_at = ? "
+                  "WHERE id = ? AND triggered_at IS NULL",
+                  (price, _utc_now(), alert_id))
+
+
+def trigger_alert(alert_id: int, price: float, quote_time: float | None) -> bool:
+    """Mark an armed alert fired. False when it was not armed.
+
+    Conditional on `triggered_at IS NULL`, so two checks running at once (two
+    open tabs) cannot both fire it: one update wins and the other changes
+    nothing, which is what the return value reports.
+    """
+    now = _utc_now()
+    with _conn() as c:
+        cur = c.execute(
+            "UPDATE alerts SET triggered_at = ?, triggered_price = ?, "
+            "triggered_quote_time = ?, last_price = ?, last_checked_at = ? "
+            "WHERE id = ? AND triggered_at IS NULL",
+            (now, price, int(quote_time) if quote_time is not None else None,
+             price, now, alert_id))
+        return cur.rowcount == 1
+
+
+def rearm_alert(alert_id: int, price: float) -> bool:
+    """Arm a fired alert again, from the price now. False when there is none."""
+    now = _utc_now()
+    with _conn() as c:
+        cur = c.execute(
+            "UPDATE alerts SET triggered_at = NULL, triggered_price = NULL, "
+            "triggered_quote_time = NULL, armed_at = ?, last_price = ?, "
+            "last_checked_at = ? WHERE id = ?",
+            (now, price, now, alert_id))
+        return cur.rowcount == 1
+
+
+def delete_alert(alert_id: int) -> bool:
+    with _conn() as c:
+        cur = c.execute("DELETE FROM alerts WHERE id = ?", (alert_id,))
+        return cur.rowcount == 1

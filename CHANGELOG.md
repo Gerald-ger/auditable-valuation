@@ -17,6 +17,90 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-13 (b) - Price alerts on the Tracker
+
+For readers trading a level, who had to keep the chart in front of them and watch it. An
+alert now watches it while the app is open.
+
+**Added:**
+- **A Price alerts panel under the Tracker's chart.**
+  - Type a level and press Set alert, or select a horizontal line on the chart and press the
+    new **Alert** button in the drawing toolbar.
+  - Every alert is listed, this ticker's first; another ticker's name opens it. Each row says
+    what it waits for and the last price read, or when it fired and at what price.
+  - A fired alert stays listed until it is re-armed or deleted. Firing once is deliberate: a
+    price hovering at a level would otherwise notify on every check.
+- **The direction comes from the price, not from a setting.** Setting or re-arming an alert
+  reads the price now, and it fires when a later reading lands on the other side of the level,
+  or on it (`backend/alerts.py`). So a line dragged from above the price to below it turns a
+  wait for a rise into a wait for a fall, with nothing recomputed.
+- **An alert on a line follows the line.** Dragging the line moves the level; deleting it, or
+  clearing the chart, deletes the alert.
+- **A check every 60 seconds while the app is open, on any tab.**
+  - `POST /api/alerts/check` reads each armed ticker's price once, four at a time, through the
+    same 60-second cache as the rest of the app.
+  - A fired alert shows as a banner at the top of every tab, and as a desktop notification
+    once the browser allows it; a button in the panel asks.
+  - The first check runs when the page opens, so a level crossed while it was closed, and
+    still crossed, is reported then.
+  - Two open tabs cannot both fire one alert: marking it fired succeeds only on an alert that
+    is still armed.
+- **Refusals that say why:** a trendline (its level changes with every bar), a second alert on
+  one line, a ticker whose price cannot be read, and a level the price sits on exactly.
+- **The first schema migration.** `store._MIGRATIONS` had been empty by design, so that the
+  machinery was proven before anything depended on it. The alerts table is its first entry.
+  - A test runs it on a database built as it stood before, rows and all, and another on one
+    left half-upgraded.
+  - The three existing migration tests now add their probe after the real list rather than
+    replacing it.
+- **Demo mode refuses alerts** (403): its prices are frozen, so one could never fire. The
+  Tracker, where alerts are set, was already withheld there.
+- Endpoints: `GET` and `POST /api/alerts`, `POST /api/alerts/check`,
+  `POST /api/alerts/{id}/rearm`, `DELETE /api/alerts/{id}`.
+
+**Fixed:**
+- **Horizontal lines show their price.** Each line's label was drawn six pixels past its
+  end, and a horizontal line ends at the chart's right edge, so the label was clipped and no
+  line ever showed the price it carries. It is now drawn inside the end, right-aligned. A
+  line with an alert reads, for example, "320.00 · alert", or "· alert fired" once it has
+  fired. Trendline labels still follow their end point.
+
+**Tests:**
+- 31 backend:
+  - when a pair of readings counts as reaching the level (eight cases);
+  - the migration;
+  - the endpoints, with the price stubbed.
+- 37 frontend: the check's schedule, the notification, the panel, the banner, the chart's
+  Alert button and line labels, where a label is drawn, and the Tracker's wiring.
+
+**Measured** on an isolated copy with its own database, 2026-12-13, with live Yahoo prices on
+a weekend, so none moved:
+- **The migration**, on the copy's database from before this change: version 0 to 1, with its
+  6 positions and 125 score rows intact.
+- **The refusals** answered 409, 400, 502 and 400, as listed above.
+- **A line with an alert**, dragged from 350 to 320 with the price at 338.65: the level
+  followed, and the alert turned to wait for a fall.
+- **A crossing**, simulated by setting one alert's last reading to the far side of its level:
+  - the next check fired it, with the price and Yahoo's own quote time;
+  - the check after did not fire it again;
+  - re-arming made it wait for a rise from 338.65.
+  - In the browser, an alert set up the same way fired at the page's first check and showed
+    its banner.
+- **Check time:** 2 tickers uncached 1.24 s, 8 tickers with 6 uncached 1.37 s; a cached
+  check 0.01 to 0.06 s.
+- At 390 and 360px no tab is wider than the screen (Chrome). At 1440px a line with an alert
+  and one without both show their labels inside the chart.
+- **Suites:** backend **919** passed (31 new); frontend **331** (37 new). oxlint: only the
+  existing `PriceChart.jsx` warning, now at line 643. Build: 519.5 kB JS, up 7.0 kB.
+
+**Not verified:**
+- A crossing in live trading. No price moved during the measurements, so every firing above
+  was simulated by editing the last reading in the copy's database.
+- A desktop notification appearing. Headless Chrome shows none; the permission button and
+  the call are tested with a stand-in.
+- How a check behaves in a tab left in the background for hours, beyond Chrome's documented
+  limit of about one timer a minute.
+
 ## 2026-12-13 - The Screener can load the Hang Seng Index and the Dow 30
 
 For readers who wanted to screen an index and had to type its members one by one. Nothing in

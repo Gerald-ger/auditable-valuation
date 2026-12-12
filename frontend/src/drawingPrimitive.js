@@ -191,12 +191,21 @@ class DrawingsRenderer {
         }
 
         if (shape.label) {
+          // A trendline's label follows its end point. A horizontal line's end
+          // is the pane's right edge, so a label placed after it was clipped:
+          // from the first version until 2026-12-13 no horizontal line showed
+          // the price it carries. It goes inside the end instead, right-aligned,
+          // which is also where a price alert on the line says so.
+          const inside = shape.kind === 'hline';
+          const x = (inside ? shape.x2 - 6 : shape.x2 + 6) * ratio;
+          const y = (shape.y2 - 4) * vRatio;
           ctx.font = `${11 * vRatio}px system-ui, sans-serif`;
+          ctx.textAlign = inside ? 'right' : 'left';
           ctx.lineWidth = 3 * vRatio;
           ctx.strokeStyle = HALO_COLOR;
-          ctx.strokeText(shape.label, (shape.x2 + 6) * ratio, (shape.y2 - 4) * vRatio);
+          ctx.strokeText(shape.label, x, y);
           ctx.fillStyle = color;
-          ctx.fillText(shape.label, (shape.x2 + 6) * ratio, (shape.y2 - 4) * vRatio);
+          ctx.fillText(shape.label, x, y);
         }
         ctx.restore();
       }

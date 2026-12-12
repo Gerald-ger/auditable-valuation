@@ -17,7 +17,7 @@ import App from './App';
 import { render, click, flush } from './test-utils';
 
 const { api } = vi.hoisted(() => ({
-  api: { get: vi.fn(), post: vi.fn(), del: vi.fn(), stream: vi.fn() },
+  api: { get: vi.fn(), post: vi.fn(() => Promise.resolve({})), del: vi.fn(), stream: vi.fn() },
 }));
 vi.mock('./api', () => api);
 

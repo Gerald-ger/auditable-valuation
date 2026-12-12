@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import math
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
@@ -24,7 +25,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from backend import ai_client
+from backend import alerts as alerts_model
 from backend import comps
+from backend import data_provider
 from backend import dividends
 from backend import drawings as drawings_model
 from backend import financial_models
@@ -1059,6 +1062,144 @@ def _drawing_context(ticker: str, bars: list[dict], price: float | None) -> dict
     """Geometry of the user's lines, for the AI context. Computed, never guessed."""
     rows = store.list_drawings(ticker)
     return drawings_model.describe_all(rows, bars, price)
+
+
+# ── price alerts ─────────────────────────────────────────────────────
+#
+# How an alert fires, and the limits of checking only while a page is open,
+# are in backend/alerts.py. The price is `data_provider.live_price`, looked up
+# on the module at call time, so the demo's rebinding and a test's stub both
+# reach it.
+
+class AlertRequest(BaseModel):
+    ticker: str
+    level: float | None = None      # a price typed in, or
+    drawing_id: int | None = None   # a horizontal line on that ticker's chart
+
+
+def _alert_row(a: dict) -> dict:
+    return {**a, "waits_for": alerts_model.waits_for(a)}
+
+
+def _alerts_payload() -> list[dict]:
+    return [_alert_row(a) for a in store.list_alerts()]
+
+
+def _reject_alert_writes_in_demo() -> None:
+    # The demo's prices are frozen, so an alert there could never fire, and a
+    # hosted demo takes writes from strangers. The Tracker, where alerts are
+    # set, is withheld in demo mode too; this is the control, that is not.
+    if DEMO_MODE:
+        raise HTTPException(status_code=403, detail=(
+            "Price alerts are not available in demo mode: its prices are frozen, "
+            "so an alert could never fire."))
+
+
+def _price_to_arm_from(ticker: str, level: float) -> float:
+    """The price now, which is what gives a new or re-armed alert its direction."""
+    reading = data_provider.live_price(ticker)
+    if reading is None:
+        raise HTTPException(status_code=502, detail=(
+            f"Could not read a price for '{ticker}', so there is no telling which "
+            "side of the level it is on. Try again in a minute."))
+    price = reading[0]
+    if price == level:
+        raise HTTPException(status_code=400, detail=(
+            f"{ticker} is at {level:g} now, so an alert there has nothing to wait for."))
+    return price
+
+
+@app.get("/api/alerts")
+def get_alerts():
+    return {"alerts": _alerts_payload()}
+
+
+@app.post("/api/alerts")
+def create_alert(req: AlertRequest):
+    """An alert at a typed level, or on a horizontal line already drawn.
+
+    A line's alert follows the line: moving it moves the level, and deleting
+    it deletes the alert (`store.update_drawing`, `store.delete_drawing`).
+    """
+    _reject_alert_writes_in_demo()
+    ticker = req.ticker.strip().upper()
+    if not ticker:
+        raise HTTPException(status_code=400, detail="Ticker is required.")
+    if (req.level is None) == (req.drawing_id is None):
+        raise HTTPException(status_code=400,
+                            detail="Give a level or a drawing_id, not both.")
+    if req.drawing_id is not None:
+        drawing = store.get_drawing(req.drawing_id, ticker)
+        if drawing is None:
+            raise HTTPException(status_code=404,
+                                detail=f"No drawing {req.drawing_id} on '{ticker}'")
+        if drawing["kind"] != "hline":
+            raise HTTPException(status_code=400, detail=(
+                "Only a horizontal line can carry an alert: a trendline's level "
+                "changes with every bar."))
+        if store.alert_for_drawing(req.drawing_id) is not None:
+            raise HTTPException(status_code=409, detail="That line already has an alert.")
+        level = drawing["p1"]
+    else:
+        level = req.level
+    if not (math.isfinite(level) and level > 0):
+        raise HTTPException(status_code=400, detail="The level must be a positive price.")
+    price = _price_to_arm_from(ticker, level)
+    new_id = store.add_alert(ticker, level, price, req.drawing_id)
+    return {"alert": _alert_row(store.get_alert(new_id)), "alerts": _alerts_payload()}
+
+
+@app.post("/api/alerts/check")
+def check_alerts():
+    """Read the price of every armed alert's ticker and fire those it crossed.
+
+    Called by the page every 60 seconds while it is open. `fired` is what this
+    call fired, and only this call: `store.trigger_alert` lets one of two
+    overlapping checks win, so two open tabs do not both notify.
+    """
+    armed = [] if DEMO_MODE else store.armed_alerts()
+    tickers = sorted({a["ticker"] for a in armed})
+    readings: dict = {}
+    if tickers:
+        with ThreadPoolExecutor(max_workers=BATCH_WORKERS) as pool:
+            readings = dict(zip(tickers, pool.map(data_provider.live_price, tickers)))
+    fired = []
+    for a in armed:
+        reading = readings[a["ticker"]]
+        if reading is None:
+            continue
+        price, quote_time = reading
+        if (alerts_model.crossed(a["last_price"], a["level"], price)
+                and store.trigger_alert(a["id"], price, quote_time)):
+            fired.append(_alert_row(store.get_alert(a["id"])))
+        else:
+            store.observe_alert(a["id"], price)
+    return {
+        "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "fired": fired,
+        # Tickers whose price could not be read this time. Their alerts are
+        # untouched and are checked again next time.
+        "unavailable": [t for t in tickers if readings[t] is None],
+        "alerts": _alerts_payload(),
+    }
+
+
+@app.post("/api/alerts/{alert_id}/rearm")
+def rearm_alert(alert_id: int):
+    """Arm a fired alert again. Its direction comes from the price now."""
+    _reject_alert_writes_in_demo()
+    alert = store.get_alert(alert_id)
+    if alert is None:
+        raise HTTPException(status_code=404, detail=f"No alert {alert_id}")
+    store.rearm_alert(alert_id, _price_to_arm_from(alert["ticker"], alert["level"]))
+    return {"alerts": _alerts_payload()}
+
+
+@app.delete("/api/alerts/{alert_id}")
+def remove_alert(alert_id: int):
+    if not store.delete_alert(alert_id):
+        raise HTTPException(status_code=404, detail=f"No alert {alert_id}")
+    return {"alerts": _alerts_payload()}
 
 
 # ── watchlist / portfolio ────────────────────────────────────────────

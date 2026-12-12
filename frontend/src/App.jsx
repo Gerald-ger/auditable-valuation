@@ -8,7 +8,9 @@ import PortfolioTab from './components/PortfolioTab';
 import SearchBar from './components/SearchBar';
 import ErrorBoundary from './components/ErrorBoundary';
 import SettingsTab from './components/SettingsTab';
+import { FiredAlerts } from './components/AlertsPanel';
 import { pushRecent } from './recents';
+import { useAlerts } from './alerts';
 
 // Words only since 2026-12-12. The emoji in front of each label said nothing
 // the label did not, and each drew in its own colours, so the nav was the most
@@ -68,6 +70,10 @@ export default function App() {
   const demoLanded = useRef(false);
   // watchlist + holdings, surfaced as one-click chips under the search box
   const [saved, setSaved] = useState([]);
+  // Price alerts, checked every minute on whichever tab is open; set on the
+  // Tracker. Not in demo mode, whose prices are frozen (the backend refuses
+  // alerts there too).
+  const priceAlerts = useAlerts(!demo);
 
   // `/health` carries the same AI block `/ai/status` does, plus whether the
   // backend is still running the code on disk — so one poll answers both rather
@@ -140,6 +146,11 @@ export default function App() {
         </nav>
       </header>
       <main>
+        <FiredAlerts
+          fired={priceAlerts.fired}
+          onDismiss={priceAlerts.dismiss}
+          onOpen={(t) => { setTicker(t); setTab('tracker'); }}
+        />
         {fmpFailing && (
           <div className="ai-offline-note">
             <b>Your FMP key is configured, but its last call failed.</b> Peer
@@ -216,6 +227,10 @@ export default function App() {
               aiOnline={aiOnline}
               saved={saved}
               onTicker={setTicker}
+              alerts={priceAlerts.alerts}
+              onAlerts={priceAlerts.setAlerts}
+              alertsCheckedAt={priceAlerts.checkedAt}
+              alertsUnavailable={priceAlerts.unavailable}
             />
           ))}
           {tab === 'models' && <ModelsTab key={ticker} ticker={ticker} />}

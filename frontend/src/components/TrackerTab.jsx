@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
-import { get, stream } from '../api';
+import { useEffect, useMemo, useState } from 'react';
+import { get, post, stream } from '../api';
 import { num, big } from '../format';
 import PriceChart from './PriceChart';
 import { DISPLAY_TZ_LABEL } from '../charttime';
 import ChatBox from './ChatBox';
 import AiOffline from './AiOffline';
+import AlertsPanel from './AlertsPanel';
 
 const PERIODS = ['1d', '5d', '1mo', '3mo', '6mo', '1y', '2y', '5y', 'max'];
+const NO_ALERTS = [];
 
 // What each key of `unavailable` costs the chart. `news` and `filings` are the
 // backend's; `events` is this component's, for the request failing outright.
@@ -16,7 +18,12 @@ const MISSING_MARKERS = {
   events: 'News and SEC filings could not be loaded, so the chart has no markers',
 };
 
-export default function TrackerTab({ ticker, aiOnline, saved = [], onTicker }) {
+export default function TrackerTab({
+  ticker, aiOnline, saved = [], onTicker,
+  // Price alerts: the list and its last check are App's, because the check
+  // runs on every tab. Absent, the panel shows an empty list.
+  alerts = NO_ALERTS, onAlerts = () => {}, alertsCheckedAt = null, alertsUnavailable = [],
+}) {
   const [quote, setQuote] = useState(null);
   const [bars, setBars] = useState([]);
   // interval is chosen by the backend per period (1m for 1d, 1d for 1y, ...).
@@ -40,6 +47,15 @@ export default function TrackerTab({ ticker, aiOnline, saved = [], onTicker }) {
   const [loading, setLoading] = useState(false);
   const [outlook, setOutlook] = useState(null);
   const [outlookBusy, setOutlookBusy] = useState(false);
+  // Shared by the panel's own buttons and the chart's Alert button, so a
+  // refusal from either shows in one place, under the form.
+  const [alertError, setAlertError] = useState(null);
+  // This chart's lines that carry an alert, and whether it waits or has fired.
+  // Memoised so the chart's labels repaint when an alert changes, not on every
+  // render of this tab.
+  const alertLines = useMemo(() => new Map(alerts
+    .filter((a) => a.ticker === (ticker ?? '').toUpperCase() && a.drawing_id != null)
+    .map((a) => [a.drawing_id, a.triggered_at ? 'fired' : 'armed'])), [alerts, ticker]);
 
   useEffect(() => {
     if (!ticker) return;
@@ -82,6 +98,18 @@ export default function TrackerTab({ ticker, aiOnline, saved = [], onTicker }) {
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, [ticker, period]);
+
+  /** An alert on a horizontal line the reader selected on the chart. */
+  function alertOnLine(drawingId) {
+    post('/alerts', { ticker, drawing_id: drawingId })
+      .then((r) => { onAlerts(r.alerts ?? []); setAlertError(null); })
+      .catch((e) => setAlertError(e.message));
+  }
+
+  /** A line moved or deleted moves or deletes its alert, so the list is reread. */
+  function refreshAlerts() {
+    get('/alerts').then((r) => onAlerts(r.alerts ?? [])).catch(() => {});
+  }
 
   async function generateOutlook() {
     setOutlookBusy(true);
@@ -178,6 +206,9 @@ export default function TrackerTab({ ticker, aiOnline, saved = [], onTicker }) {
               onPeriod={setPeriod}
               saved={saved}
               onTicker={onTicker}
+              alertLines={alertLines}
+              onAlertLine={alertOnLine}
+              onDrawingsChanged={refreshAlerts}
             />
           )}
           <div className="chart-note">
@@ -195,6 +226,18 @@ export default function TrackerTab({ ticker, aiOnline, saved = [], onTicker }) {
             · hover a dot to preview, click to open its stories
           </div>
         </div>
+
+        <AlertsPanel
+          ticker={ticker}
+          price={quote?.price}
+          alerts={alerts}
+          onAlerts={onAlerts}
+          checkedAt={alertsCheckedAt}
+          unavailable={alertsUnavailable}
+          onTicker={onTicker}
+          error={alertError}
+          onError={setAlertError}
+        />
 
         <div className="panel">
           <div className="panel-title">News behind the chart</div>

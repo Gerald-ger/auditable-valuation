@@ -61,12 +61,21 @@ What each of the six tabs does and why it does it that way. Split out of the REA
     zoom ±, **Lin / Log / %** price-scale modes, and a magnet crosshair that snaps to
     OHLC;
   - **drawing tools**: trendlines and horizontal levels, with select, drag, delete and
-    clear-all. Drawings are stored per ticker in SQLite as true UTC epochs, so they
+    clear-all. A horizontal line is labelled with its price at the chart's right edge. Drawings are stored per ticker in SQLite as true UTC epochs, so they
     survive a reload and stay put when the period changes. They are also read by the AI —
     [backend/drawings.py](../backend/drawings.py) computes where the line sits today, its
     slope per day, how far price is from it and how many bars actually touched it
     (within 0.5%), and hands the model those figures tagged `drawn_by: "user"`. A drawing
     is a reader's assertion, not a measurement, and the context says so explicitly;
+  - **price alerts** (2026-12-13), in a panel under the chart: type a level, or select a
+    horizontal line and press **Alert**. Whether an alert waits for a rise or a fall comes
+    from the price when it is set, and one on a line follows the line when it is dragged
+    and goes when it is deleted. The page checks every 60 seconds while it is open, on any
+    tab; a fired alert shows as a banner at the top of the page and, once the browser
+    allows it, as a desktop notification. It fires once, then waits to be re-armed, so a
+    price hovering at a level does not notify on every check. Nothing is checked while the
+    page is closed, and the quote is Yahoo's, delayed for some exchanges — see
+    [limitations](limitations.md). Withheld in demo mode with the rest of the Tracker;
   - event markers: coloured dots mark dates with news **or SEC filings**. Hovering
     previews them, **clicking opens a panel** with links (the preview is deliberately
     click-through so it cannot flicker under the cursor). Filter chips toggle each

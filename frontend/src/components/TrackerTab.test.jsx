@@ -15,6 +15,7 @@
  * PriceChart.test.jsx), and a stub is what makes "was it unmounted?" answerable
  * at all — the question is about TrackerTab's rendering decision, not the chart.
  */
+import { act } from 'react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import TrackerTab from './TrackerTab';
 import { render, click, flush } from '../test-utils';
@@ -24,7 +25,8 @@ const { api, chart } = vi.hoisted(() => ({
   // undefined, and a `.then`/`.catch` on that throws inside whatever listener
   // called it — unhandled, so vitest passes the test and exits 1 anyway. That
   // shape cost CI runs #38 and #39. Tests override `get` per case.
-  api: { get: vi.fn(() => Promise.resolve({})), stream: vi.fn(() => Promise.resolve()) },
+  api: { get: vi.fn(() => Promise.resolve({})), stream: vi.fn(() => Promise.resolve()),
+    post: vi.fn(() => Promise.resolve({})), del: vi.fn(() => Promise.resolve({})) },
   chart: { mounts: 0, unmounts: 0, props: null },
 }));
 
@@ -234,6 +236,69 @@ describe('when the markers cannot be had', () => {
     await flush();
 
     expect(container.querySelector('.error-banner').textContent).toContain('no such ticker');
+    unmount();
+  });
+});
+
+describe('price alerts', () => {
+  /**
+   * Phase 5.1, 2026-12-13. The list is App's; this tab tells the chart which of
+   * its lines carry one, turns the chart's Alert press into a request, and
+   * shows a refusal under the alert form rather than dropping it.
+   */
+  const ALERTS = [
+    { id: 1, ticker: 'AAPL', level: 110, drawing_id: 7, triggered_at: null,
+      last_price: 100, waits_for: 'rise' },
+    { id: 2, ticker: 'AAPL', level: 90, drawing_id: 8, triggered_at: '2026-12-13T06:03:00+00:00',
+      last_price: 89, triggered_price: 89, waits_for: null },
+    { id: 3, ticker: 'MSFT', level: 400, drawing_id: 9, triggered_at: null,
+      last_price: 390, waits_for: 'rise' },
+    { id: 4, ticker: 'AAPL', level: 120, drawing_id: null, triggered_at: null,
+      last_price: 100, waits_for: 'rise' },
+  ];
+
+  it("tells the chart which of this ticker's lines carry an alert", async () => {
+    serve();
+    const { unmount } = render(<TrackerTab ticker="AAPL" aiOnline={false} alerts={ALERTS} />);
+    await flush();
+    expect([...chart.props.alertLines]).toEqual([[7, 'armed'], [8, 'fired']]);
+    unmount();
+  });
+
+  it("turns the chart's Alert press into a request for that line", async () => {
+    serve();
+    const onAlerts = vi.fn();
+    api.post.mockResolvedValue({ alerts: ALERTS });
+    const { unmount } = render(
+      <TrackerTab ticker="AAPL" aiOnline={false} alerts={[]} onAlerts={onAlerts} />);
+    await flush();
+    await act(async () => { chart.props.onAlertLine(7); });
+    expect(api.post).toHaveBeenCalledWith('/alerts', { ticker: 'AAPL', drawing_id: 7 });
+    expect(onAlerts).toHaveBeenCalledWith(ALERTS);
+    unmount();
+  });
+
+  it('shows a refusal under the alert form', async () => {
+    serve();
+    api.post.mockRejectedValue(new Error('That line already has an alert.'));
+    const { container, unmount } = render(<TrackerTab ticker="AAPL" aiOnline={false} />);
+    await flush();
+    await act(async () => { chart.props.onAlertLine(7); });
+    expect(container.querySelector('.alerts-panel .alert-error').textContent)
+      .toBe('That line already has an alert.');
+    unmount();
+  });
+
+  it('rereads the list when a line moves or goes, since its alert follows', async () => {
+    serve();
+    const onAlerts = vi.fn();
+    const { unmount } = render(
+      <TrackerTab ticker="AAPL" aiOnline={false} onAlerts={onAlerts} />);
+    await flush();
+    api.get.mockResolvedValue({ alerts: ALERTS });
+    await act(async () => { chart.props.onDrawingsChanged(); });
+    expect(api.get).toHaveBeenCalledWith('/alerts');
+    expect(onAlerts).toHaveBeenCalledWith(ALERTS);
     unmount();
   });
 });

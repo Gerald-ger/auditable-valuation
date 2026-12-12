@@ -95,9 +95,16 @@ def test_delete_position(temp_db):
 
 # ── schema migrations ────────────────────────────────────────────────
 #
-# The machinery, not any particular migration — `_MIGRATIONS` is empty today, so
-# without these the first entry anyone appends would be the first time the
-# mechanism ever ran. It has to be proven while there is nothing at stake.
+# The machinery, not any particular migration. Written while `_MIGRATIONS` was
+# empty, so that the first entry anyone appended would not be the first time the
+# mechanism ever ran. Since 2026-12-13 it holds the alerts table, so each test
+# appends its probe to the real list rather than replacing it: `temp_db` has
+# already run the real entries, and a replacement list would start below the
+# version the database is at and never run.
+
+
+def _with(store, *extra):
+    return [*store._MIGRATIONS, *extra]
 
 
 def _columns(store, table):
@@ -127,43 +134,45 @@ def test_a_migration_upgrades_an_existing_database_without_losing_its_rows(
     temp_db.record_score(card, info)
     assert len(temp_db.score_history(card["ticker"])) == 1
 
+    base = len(temp_db._MIGRATIONS)
     monkeypatch.setattr(
         temp_db, "_MIGRATIONS",
-        ["ALTER TABLE score_history ADD COLUMN scoring_engine_version TEXT;"])
+        _with(temp_db, "ALTER TABLE score_history ADD COLUMN scoring_engine_version TEXT;"))
     temp_db.init()
 
     assert "scoring_engine_version" in _columns(temp_db, "score_history")
-    assert _version(temp_db) == 1
+    assert _version(temp_db) == base + 1
     assert len(temp_db.score_history(card["ticker"])) == 1, "the row must survive"
 
 
 def test_a_migration_is_not_applied_twice(temp_db, monkeypatch):
     # `ALTER TABLE ... ADD COLUMN` raises on a column that already exists, so a
     # second init() re-running the same entry would fail loudly here.
+    base = len(temp_db._MIGRATIONS)
     monkeypatch.setattr(
         temp_db, "_MIGRATIONS",
-        ["ALTER TABLE positions ADD COLUMN broker TEXT;"])
+        _with(temp_db, "ALTER TABLE positions ADD COLUMN broker TEXT;"))
     temp_db.init()
     temp_db.init()
-    assert _version(temp_db) == 1
+    assert _version(temp_db) == base + 1
     assert _columns(temp_db, "positions").count("broker") == 1
 
 
 def test_migrations_resume_from_the_recorded_version(temp_db, monkeypatch):
     """Appending a second entry must apply only that entry to a database already
     carrying the first — the case that breaks if the version is ignored."""
+    base = len(temp_db._MIGRATIONS)
     monkeypatch.setattr(temp_db, "_MIGRATIONS",
-                        ["ALTER TABLE positions ADD COLUMN broker TEXT;"])
+                        _with(temp_db, "ALTER TABLE positions ADD COLUMN broker TEXT;"))
     temp_db.init()
 
     monkeypatch.setattr(temp_db, "_MIGRATIONS",
-                        ["ALTER TABLE positions ADD COLUMN broker TEXT;",
-                         "ALTER TABLE positions ADD COLUMN account TEXT;"])
+                        _with(temp_db, "ALTER TABLE positions ADD COLUMN account TEXT;"))
     temp_db.init()
 
     columns = _columns(temp_db, "positions")
     assert "broker" in columns and "account" in columns
-    assert _version(temp_db) == 2
+    assert _version(temp_db) == base + 2
 
 
 # ── chart drawings ───────────────────────────────────────────────────

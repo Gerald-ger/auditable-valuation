@@ -252,3 +252,46 @@ describe('the crosshair price label on the axis', () => {
     expect(view.fixedCoordinate).toBeUndefined();
   });
 });
+
+describe('line labels', () => {
+  /**
+   * 2026-12-13. A horizontal line's label was placed six pixels past its end,
+   * and its end is the pane's right edge, so it was always clipped: no line
+   * ever showed its price, and the "· alert" mark added with price alerts was
+   * invisible the same way. Drawn through a canvas stand-in that records each
+   * label with the alignment in force when it was filled.
+   */
+  function paint(drawings, width = 800) {
+    const filled = [];
+    const ctx = new Proxy({}, {
+      get(target, key) {
+        if (key in target) return target[key];
+        if (key === 'fillText') return (text, x, y) => filled.push({ text, x, y, align: target.textAlign });
+        return () => {};
+      },
+    });
+    const p = primitiveWith(drawings, { width });
+    p.paneViews()[0].renderer().draw({
+      useBitmapCoordinateSpace: (fn) => fn({
+        context: ctx, horizontalPixelRatio: 1, verticalPixelRatio: 1,
+      }),
+    });
+    return filled;
+  }
+
+  it('puts a horizontal line’s label inside the pane, against its right edge', () => {
+    const [label] = paint([{ id: 1, kind: 'hline', p1: 120 }]);
+    expect(label).toEqual({ text: '120.00', x: 794, y: 116, align: 'right' });
+  });
+
+  it('keeps the label it is given, such as an alert mark', () => {
+    const [label] = paint([{ id: 1, kind: 'hline', p1: 120, label: '120.00 · alert' }]);
+    expect(label.text).toBe('120.00 · alert');
+    expect(label.x).toBeLessThan(800);
+  });
+
+  it('still puts a trendline’s label after its end point', () => {
+    const [label] = paint([{ ...DIAGONAL[0], label: 'support' }]);
+    expect(label).toEqual({ text: 'support', x: 206, y: 196, align: 'left' });
+  });
+});

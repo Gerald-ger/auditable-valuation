@@ -69,6 +69,15 @@ it is a bug in this file.
   fundamentals snapshot — the audit row names which is which. The batch screener keeps the
   snapshot price throughout: a stale quote cannot reorder a ranking, and a fetch per ticker
   would roughly double a fifty-name run.
+- **Price alerts work only while a page is open, and on the delayed quote** (2026-12-13). The
+  page asks the backend to check every 60 seconds; nothing checks on a schedule, because a
+  notification needs a page to show it in. A price that reaches a level and turns back between
+  two checks is missed. While the page is closed nothing is checked at all: a level the price
+  crossed and stayed beyond fires at the first check after it reopens, and one it crossed and
+  came back from is never reported. The price is the same quote as everywhere else, so an
+  alert on 0700.HK is about 15 minutes behind the exchange. Desktop notifications need the
+  browser's permission, and Chrome on Android shows none without a service worker, which this
+  app does not have; the banner at the top of the page carries the alert either way.
 - The DCF risk-free rate matches the currency the cash flows are reported in. USD reads the
   live US 10Y treasury yield, refreshed once per day, with a 4.3% fallback when OpenBB or the
   Fed feed is unreachable; CNY reads China's own curve (`cgb_10y_less_spread`, since
