@@ -45,7 +45,11 @@ BASE_CURRENCY = "HKD"
 # yfinance is IO-bound but throttles bursts, so batch work fans out narrowly
 # rather than one thread per ticker.
 BATCH_WORKERS = 4
-MAX_BATCH_TICKERS = 50
+# 100 since 2026-12-12, from 50: the Screener's Hang Seng Index preset is 95
+# names, and splitting it into two runs would give two rankings that cannot be
+# read as one. The concurrency above is unchanged, so a full run takes longer
+# rather than pressing Yahoo harder.
+MAX_BATCH_TICKERS = 100
 
 # The window behind the computed beta and relative strength. Weekly rather than
 # daily is the conventional beta sampling, and five years is the upper end of

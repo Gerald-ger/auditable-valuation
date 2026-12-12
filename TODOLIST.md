@@ -759,6 +759,25 @@ days. Nothing to do now except use it.
 the price N months later, bucket by tier) and find out whether the anchor tables in
 `scoring.py` mean anything.
 
+### 🟡 The Screener's index lists go stale at each index change *(2026-12-12)*
+
+The Hang Seng Index and Dow 30 presets ship in `frontend/src/universes.json` as tickers, each
+with the date it was read (Hang Seng 2026-12-11 †, Dow 2026-12-10 †) and its source. Nothing
+refreshes them at runtime, which is why the Screener shows that date beside a loaded list.
+
+**Trigger: a Hang Seng quarterly review (results announced in February, May, August and
+November) or an S&P announcement of a Dow change.** Once the change has taken effect, run
+`python -m backend.universes`: it prints which tickers joined, with their names, and which
+left, then rewrites the file. Commit that with a CHANGELOG line.
+
+Two ways it can stop working, both visible rather than silent:
+- **The Hang Seng address moves.** It is the site's own data request, not a documented API.
+  The tool fails, and the module docstring says where to find the new one.
+- **The Hang Seng Index grows past 100 members.**
+  `test_each_list_is_dated_sourced_and_fits_one_run` fails. The choice is then between raising
+  `MAX_BATCH_TICKERS` and splitting the run, and a split run gives two rankings that cannot be
+  read as one.
+
 ### 🟡 The beta credibility band may be miscalibrated for decoupled sectors
 
 *Superseded 2026-08-14: beta is now regressed from five years of weekly returns, so
@@ -899,6 +918,10 @@ cannot produce a percentile.
 Until then the scores stay absolute-anchored, which means they carry market
 direction — in a rally every valuation score falls and every momentum score
 rises together.
+
+*(2026-12-12: the Screener's Hang Seng and Dow presets do not meet this trigger. They are
+index lists across every sector, not a sector's constituents, and a 95-name Hang Seng run
+split into 14 classification groups †.)*
 
 ### 🔵 Forensic checks are displayed but not scored
 

@@ -62,6 +62,17 @@ the number is published.
 It is the same licence class as yfinance — see §3, whose conclusion covers both: acceptable
 while the platform is personal, resolve before it is hosted.
 
+**Two more sources are read at maintenance time, never at runtime** *(added 2026-12-12)*: the
+Hang Seng Indexes Company's constituent feed and the daily holdings file of SPDR's DIA, read by
+`python -m backend.universes` to refresh the Screener's index presets. What is committed is
+**tickers only**, with the date each list was read and its source, in
+`frontend/src/universes.json`. Which companies make up an index is what the index provider
+announces in its own press releases; the company names in the two feeds are the providers'
+own text, and redistributing them is the act a licence would cover, so they are printed to the
+terminal when the tool runs and never written to the file. A search found HKEX's guidance
+pointing redistribution of Hang Seng index data to HSIL's licence agreements; HSIL's own terms
+were not retrieved.
+
 The swap point is deliberate and documented: `YFinanceProvider` exposes seven methods
 (`get_quote`, `get_history`, `get_news`, `get_peer_snapshot`, `get_filings`,
 `get_fundamentals`, and since 2026-12-12 `get_dividends`) and `provider = ...` on the last

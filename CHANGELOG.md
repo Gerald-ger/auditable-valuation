@@ -17,6 +17,59 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-13 - The Screener can load the Hang Seng Index and the Dow 30
+
+For readers who wanted to screen an index and had to type its members one by one. Nothing in
+the engine changed.
+
+**Added:**
+- **Two buttons above the Screener's box**, "Hang Seng Index · 95" and "Dow Jones 30 · 30".
+  - A click fills the box and stops there. A 95-name run takes over a minute on a cold
+    cache, so it starts only when asked.
+  - A loaded list shows its size, the date it was read and a link to its source. Editing the
+    box removes that line, so it never describes a list that has since changed.
+- **The lists are tickers only**, in `frontend/src/universes.json`, each with its date and source.
+  - Hang Seng Index: 95 members as of 2026-12-11, from the Hang Seng Indexes Company's
+    constituent feed. The count matches the provider's own, and its November 2026 review,
+    which left the index unchanged.
+  - Dow 30: as of 2026-12-10, from the daily holdings of SPDR's DIA. GOOGL is in and VZ is out,
+    matching S&P's June 2026 announcement.
+  - **No company names.** Which companies make up an index is what the provider announces in
+    its own press releases. The names in the two feeds are the providers' own text, and
+    HKEX's guidance points redistribution of Hang Seng index data to HSIL's licence
+    agreements. HSIL's own terms were not retrieved.
+- **`python -m backend.universes` refreshes both lists.** It reads the two sources, prints
+  which tickers joined (with their names) and which left, then rewrites the file. Standard
+  library only, never called at runtime. When to run it is in TODOLIST.
+
+**Changed:**
+- **A Screener run takes up to 100 tickers, up from 50**, so the Hang Seng Index fits in one
+  run and ranks as one; two runs would give two rankings that cannot be read as one. The fetch
+  is still four at a time.
+
+**Tests:**
+- 13 backend.
+  - The parsers are tested on small inputs built in the test, so no third-party file is
+    committed.
+  - The committed lists are tested as data: dated, sourced, unique, sorted, within the limit,
+    spelled as yfinance spells tickers, and holding no names.
+- 4 frontend: a preset fills the box without running, shows its provenance, drops it on edit,
+  and sends the whole list in one run.
+
+**Measured** (an isolated copy with its own database, 2026-12-12):
+- Dow 30, first run on a cold cache: 22.2 s, 30 scored, 0 failed.
+- Hang Seng 95, first run: 79.8 s, 95 scored, 0 failed, in 14 classification groups. Run
+  again: 0.26 s, from the cache.
+- At 390px the Screener does not overflow (Chrome).
+- Suites: backend **888** passed (13 new); frontend **294** (4 new). oxlint: only the existing
+  `PriceChart.jsx:622` warning. Build: 512.4 kB JS, up 2.0 kB.
+
+**Not verified:**
+- How long the Hang Seng address keeps working. It is the site's own data request, not a
+  documented API.
+- 10 of the 95 Hang Seng names were classified as real estate / REIT. Whether the property
+  developers among them belong in that profile was not investigated here.
+
 ## 2026-12-12 (i) - How to read the Scorecard and Financial Models, and a glossary
 
 For readers new to valuation, who met DCF, WACC, Altman Z and twenty other terms with no

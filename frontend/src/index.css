@@ -2410,6 +2410,19 @@ textarea:focus {
   50% { opacity: 0.55; }
 }
 
+/* ── Screener index presets, 2026-12-12 ─────── */
+.screener-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.screener-provenance {
+  margin-bottom: 8px;
+}
+
 /* ── How to read this page, and the glossary ──── */
 /* 2026-12-12. Closed by default, so each costs a reader who does not open it
    one line. The summary reads as a panel title, because that is the line it

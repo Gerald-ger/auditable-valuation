@@ -1,7 +1,7 @@
 # Auditable Valuation
 
 [![CI](https://github.com/Gerald-ger/auditable-valuation/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Gerald-ger/auditable-valuation/actions/workflows/ci.yml)
-[![1165 offline tests](https://img.shields.io/badge/tests-1165%20offline-brightgreen.svg)](#tests)
+[![1182 offline tests](https://img.shields.io/badge/tests-1182%20offline-brightgreen.svg)](#tests)
 [![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue.svg)](LICENSE)
 [![Python 3.12 | 3.13 | 3.14](https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-blue.svg)](#prerequisites)
 
@@ -72,7 +72,7 @@ this yourself, is in [docs/release-readiness.md](docs/release-readiness.md).
 | [Prerequisites](#prerequisites) · [Install](#install) · [Run it](#run-it) | getting it going |
 | [Demo mode](#demo-mode--no-api-key-no-network-no-ollama) | eight companies, no key, no network |
 | [Architecture](#architecture) | how the pieces fit |
-| [Tests](#tests) | 1165 offline, and what they are for |
+| [Tests](#tests) | 1182 offline, and what they are for |
 | [Project structure](#project-structure) | where everything lives |
 | [Licence and data provenance](#licence-and-data-provenance) | AGPL-3.0, and what it does not cover |
 
@@ -121,7 +121,8 @@ and the news that explains a move. Drawings persist and are fed to the AI as con
 ![Screener tab: many tickers scored and ranked in one pass](docs/images/screener.png)
 
 **Screener** — the same deterministic engine run over a watchlist, grouped by classification
-so like is compared with like.
+so like is compared with like. One click loads the Hang Seng Index or the Dow 30, with the
+date each list was read and its source.
 
 ![Portfolio tab: holdings, weights and concentration](docs/images/portfolio.png)
 
@@ -347,13 +348,13 @@ Your data lives in `backend/data/app.db` and is gitignored.
 ```powershell
 backend\.venv\Scripts\python.exe -m pip install -r backend\requirements-test.txt
 
-backend\.venv\Scripts\python.exe -m pytest          # 875 tests, offline, seconds
+backend\.venv\Scripts\python.exe -m pytest          # 888 tests, offline, seconds
 backend\.venv\Scripts\python.exe -m pytest -m network   # live yfinance contract checks
-cd frontend; npm test                                   # 290 tests
+cd frontend; npm test                                   # 294 tests
 ```
 
-**1165 of those run offline**, against eight companies' real financial statements committed to
-this repo — 875 backend, 290 frontend, seconds. 30 more are `network`-marked and deselected by
+**1182 of those run offline**, against eight companies' real financial statements committed to
+this repo — 888 backend, 294 frontend, seconds. 30 more are `network`-marked and deselected by
 default. CI runs both jobs on **ubuntu and Windows** on every push and adds **macOS** on `main`,
 with `fail-fast: false`, the backend one additionally on **Python 3.12 and 3.13** — six legs on a
 branch, eight on `main` — and gates lint and the frontend build as well as the tests.
@@ -425,6 +426,8 @@ backend/    FastAPI + yfinance data adapter (15-min TTL cache), DCF/ratio models
                                       + ordered schema migrations keyed on user_version
             search.py                 ticker search: local fuzzy index + Yahoo fallback
             drawings.py               geometry of user-drawn lines, for the AI context
+            universes.py              refreshes the Screener's index lists; run by hand
+                                      (python -m backend.universes), never at runtime
             data/app.db               your data — gitignored
             data/demo.db              where DEMO_MODE=1 writes instead — gitignored
             data/ticker_index.json    cached SEC symbol list — gitignored
@@ -489,7 +492,7 @@ source of the served work. Running it locally for yourself carries no such oblig
 under attribution rather than owned:
 
 - `backend/tests/fixtures/` — captured Yahoo Finance responses for ten symbols, kept because
-  the 875-test suite runs entirely offline against them. Provenance and capture dates in
+  the 888-test suite runs entirely offline against them. Provenance and capture dates in
   [backend/tests/fixtures/PROVENANCE.md](backend/tests/fixtures/PROVENANCE.md).
 - `backend/market_risk_premiums.json` — three values derived from Aswath Damodaran's country
   risk premium table, reproduced with attribution and an as-of date.

@@ -171,7 +171,13 @@ What each of the six tabs does and why it does it that way. Split out of the REA
   list asserted a comparison the engine never computed. A group with one member is
   listed, not ranked. Cards below 60% coverage are listed but not ranked either — a thin
   card must not take a place in a ranking it cannot support. Click a row to open its
-  scorecard.
+  scorecard. Two buttons load an index into the box, the Hang Seng Index (95 members) and
+  the Dow 30, and stop there: the run starts only when asked. A loaded list shows the date
+  it was read and its source until the box is edited. The lists are tickers only, shipped in
+  `frontend/src/universes.json` and refreshed by `python -m backend.universes`, never at
+  runtime. A run takes up to 100 tickers, so the Hang Seng Index fits in one and ranks as one;
+  measured 2026-12-12, a first run on a cold cache took 22 seconds for the Dow 30 and 80 for
+  the Hang Seng's 95.
 - **Tab 5 — Portfolio**: watchlist and holdings. A row with 0 shares is watch-only; add
   shares and a cost basis and it becomes a position with live P&L, weight, top-1/top-3
   concentration and a Herfindahl index. The latest stored score is joined onto each row,

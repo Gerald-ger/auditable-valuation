@@ -1,6 +1,15 @@
 import { useState } from 'react';
 import { post } from '../api';
 import { PILLARS, scoreColor, TIER_COLORS } from '../format';
+import UNIVERSES from '../universes.json';
+
+/**
+ * Index presets (phase 4.1, 2026-12-12). Each list is its tickers, the date it
+ * was read and its source, because an index changes at its reviews and a list
+ * without a date looks current long after it is not. Refreshed by `python -m
+ * backend.universes`, never at runtime.
+ */
+const PRESETS = Object.entries(UNIVERSES).map(([key, u]) => ({ key, ...u }));
 
 /**
  * Rank many companies with the same deterministic engine that scores one.
@@ -20,6 +29,10 @@ export default function ScreenerTab({ onPick }) {
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  // The preset the box currently holds, unedited. Typing in the box clears it,
+  // so the provenance line never describes a list that has since been changed.
+  const [loaded, setLoaded] = useState(null);
+  const preset = PRESETS.find((p) => p.key === loaded);
 
   async function run() {
     const tickers = input
@@ -43,10 +56,39 @@ export default function ScreenerTab({ onPick }) {
     <div>
       <div className="panel">
         <div className="panel-title">Screener: score and rank a list</div>
+        {/* Loading a list fills the box and stops there: a 95-name run takes over
+            a minute on a cold cache, and it should start when asked, not on a
+            click meant only to look at the list. */}
+        <div className="screener-presets">
+          <span className="chart-note">Load an index:</span>
+          {PRESETS.map((p) => (
+            <button
+              key={p.key}
+              onClick={() => {
+                setInput(p.members.join(', '));
+                setLoaded(p.key);
+              }}
+            >
+              {p.label} · {p.members.length}
+            </button>
+          ))}
+        </div>
+        {preset && (
+          <div className="chart-note screener-provenance">
+            {preset.members.length} members as of {preset.as_of}, from{' '}
+            <a href={preset.source_url} target="_blank" rel="noreferrer">
+              {preset.source}
+            </a>
+            . An index changes at its reviews; this list changes only when it is refreshed.
+          </div>
+        )}
         <textarea
           className="screener-input"
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={(e) => {
+            setInput(e.target.value);
+            setLoaded(null);
+          }}
           placeholder="Tickers separated by commas or spaces, e.g. AAPL, MSFT, 0700.HK"
           rows={3}
         />
@@ -55,8 +97,8 @@ export default function ScreenerTab({ onPick }) {
             {busy ? 'Scoring…' : 'Score all'}
           </button>
           <span className="chart-note">
-            Max 50 tickers. Each is fetched, scored and stored to history. First run on a
-            cold cache takes a few seconds per name.
+            Max 100 tickers. Each is fetched, scored and stored to history. A first run on a
+            cold cache took 22 seconds for the Dow 30 and 80 for the 95 Hang Seng names.
           </span>
         </div>
       </div>
