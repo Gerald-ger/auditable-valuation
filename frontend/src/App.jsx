@@ -170,7 +170,30 @@ export default function App() {
             and no network are used. <b>Scorecard</b> and <b>Financial Models</b>{' '}
             answer in full; <b>Tracker</b> and <b>Screener</b> do not. Anything you
             save in <b>Portfolio</b> is written to a separate demo database and never
-            reaches your own.
+            reaches your own.{' '}
+            {/* Added 2026-12-12. A hosted demo is where most visitors meet the
+                project, and it gave no way on to the version that answers for
+                their own ticker. Absolute links, because on the hosted demo a
+                relative one would resolve against the demo, not the repository. */}
+            The full app, with live data for any US or Hong Kong ticker, runs on
+            your own computer:{' '}
+            <a
+              href="https://github.com/Gerald-ger/auditable-valuation#install"
+              target="_blank"
+              rel="noreferrer"
+            >
+              install guide
+            </a>{' '}
+            (
+            <a
+              href="https://github.com/Gerald-ger/auditable-valuation/blob/main/README.zh-Hant.md"
+              target="_blank"
+              rel="noreferrer"
+              lang="zh-Hant"
+            >
+              繁體中文
+            </a>
+            ).
           </div>
         )}
         {/* `resetKey`, not `key`: navigating away from a failed render still

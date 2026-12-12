@@ -5,6 +5,8 @@
 [![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue.svg)](LICENSE)
 [![Python 3.12 | 3.13 | 3.14](https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-blue.svg)](#prerequisites)
 
+繁體中文：[安裝及使用指南](README.zh-Hant.md)
+
 **Investment-banking valuation models as auditable code.** A two-stage FCFF DCF, an excess
 return model for banks and insurers, a per-share dividend discount model for REITs, trading
 comps and a deterministic 0–100 scorecard, for US and Hong Kong listings. Everything runs on
@@ -48,7 +50,13 @@ this yourself, is in [docs/release-readiness.md](docs/release-readiness.md).
 > tabs answer *unavailable* — they need a local Ollama, and a free single-container host has
 > none, so that half of the platform runs only on your own machine.
 >
-> **Prefer to run it yourself?** `start-demo.bat` (Windows) or `./start-demo.sh` does the same
+> **To look up any other ticker, install it on your own computer.** On Windows that is two
+> double-clicks, `install.bat` and then `run.bat`; on macOS or Linux, `./install.sh` and then
+> `./run.sh` ([Install](#install)). The live data comes from yfinance, which is
+> personal-use-only, so the full app is something each person runs for themselves rather than
+> a public service ([why](#licence-and-data-provenance)).
+>
+> **Want the demo itself on your machine?** `start-demo.bat` (Windows) or `./start-demo.sh` does the same
 > thing locally. It still needs the install below — it removes the *configuration*, not the
 > toolchain. Three of the six tabs are withheld, and it says so on screen. Details:
 > [Demo mode](#demo-mode--no-api-key-no-network-no-ollama).
@@ -128,6 +136,15 @@ shown are fabricated for the screenshot.
 
 ## Install
 
+**The short way.** Download the code (`git clone`, or **Code → Download ZIP** on GitHub and
+unzip it), then double-click **`install.bat`** on Windows or run `./install.sh` on macOS or
+Linux. It finds Python 3.12–3.14 and Node, runs the commands below in the same order (with
+`npm ci`, which installs exactly the lockfile), builds the frontend, and stops at the first
+step that fails with a line saying which. Running it again is safe, and is also how you
+update. Then start the app with `run.bat` or `./run.sh` — see [Run it](#run-it).
+
+The manual steps, for anyone who wants to see or change them:
+
 **Windows (PowerShell)**
 
 ```powershell
@@ -186,6 +203,15 @@ pinned in `requirements.txt`; there is nothing extra to install for it.
 </details>
 
 ## Run it
+
+**After `install.bat` or `./install.sh`:** double-click **`run.bat`**, or run `./run.sh`. One
+server starts, and the browser opens on http://127.0.0.1:8000 once it answers. The backend
+serves the built frontend itself, so Node is not needed to run it. Close that window (Ctrl-C
+for `run.sh`) to stop it. On another port: `set PORT=8123` first in the same command prompt
+on Windows, or `PORT=8123 ./run.sh`.
+
+**For development**, with the frontend reloading as you edit, these run the backend and the
+Vite dev server separately:
 
 | | |
 |---|---|
@@ -420,6 +446,9 @@ CHANGELOG.md   what changed, with measured before/after
 TODOLIST.md    open work, ranked, with the trigger for each deferred item
 pyproject.toml packaging metadata — what makes `backend` an importable package
 pytest.ini     test config; network tests deselected by default
+README.zh-Hant.md       繁體中文安裝及使用指南 — install and first use, in Traditional Chinese
+install.bat / .sh       one-step install: virtualenv, pinned packages, built frontend
+run.bat / run.sh        start the installed app: one process serving API + built UI, browser opens
 start.bat / start.ps1   one-click cold start on Windows (backend + frontend + browser)
 start.sh                the same on macOS/Linux
 start-demo.bat / .sh    the same with DEMO_MODE=1 — committed fixtures, no key, no network

@@ -110,6 +110,10 @@ describe('demo mode', () => {
     // Portfolio stays enabled in demo mode, so the banner has to say where its
     // writes go. Before the store was isolated they went into the real database.
     expect(text).toMatch(/separate demo database/i);
+    // And the way on to the full app, for a visitor who wants another ticker.
+    // Absolute, because on the hosted demo a relative link resolves to the demo.
+    const guide = container.querySelector('a[href$="auditable-valuation#install"]');
+    expect(guide?.getAttribute('href')).toMatch(/^https:\/\/github\.com\//);
   });
 
   it('lands on the Scorecard rather than the tab it cannot answer', async () => {

@@ -17,6 +17,54 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-12 (d) - Install and run in two steps, and a guide in Traditional Chinese
+
+The project is shared as an app people install for themselves, with the hosted demo as its front
+door. That follows from the licence position in `docs/data-sources-review.md` §3: live data comes
+from yfinance, which is personal-use-only. Until now, installing meant five commands across two
+toolchains, and running it meant two processes, a dev server and port 5173. Neither suits an
+investor who wants the app rather than the source code. Nothing in the engine changed.
+
+**Added:**
+- **`install.bat` / `install.sh`.** They find Python 3.12–3.14, create `backend/.venv`, and run
+  the README's install commands in the same order. Then they run `npm ci` and build the frontend.
+  Each stops at the first step that fails, with a line naming that step. Running one again reuses
+  the virtualenv, which also makes it the way to update. On Windows the `py` launcher is tried
+  before `python`, because `python` on a fresh Windows can be the Microsoft Store stub.
+- **`run.bat` / `run.sh`.** They start one server that serves the built frontend itself, through
+  the mount `backend/main.py` already had. So Node is needed to build the app but not to run it.
+  The browser opens once the page actually answers, not after a fixed sleep. A port that is
+  already taken is refused up front: otherwise the readiness check would succeed against the other
+  program, and the browser would open on it while this server failed to bind. `PORT` overrides
+  the default 8000. `start.bat` and `start.sh` are unchanged and remain the development launchers.
+- **`README.zh-Hant.md`.** Install, start and update instructions in Traditional Chinese, plus a
+  tour of the six tabs and how to read the scorecard. It also has a section on why the score is
+  not a rating: it was never validated against forward returns, scores are not comparable across
+  company types, and fair value is an estimate. The English README links to it from the top.
+- **The demo banner links on to the full app.** It now says the full app, with live data for any
+  ticker, runs on your own computer, and links to the install guide in English and Chinese. The
+  links are absolute, because on the hosted demo a relative link resolves against the demo. A
+  `.notice-banner a` rule gives them the accent colour, because nothing in the app styled a plain
+  link and the browser default was unreadable on the dark background.
+
+**Changed:** README *Install* and *Run it* now open with the two scripts; the manual steps and
+the dev launchers follow, unchanged. The demo call-out says how to look up any other ticker,
+and *Project structure* lists the new files.
+
+**Measured:**
+- `install.bat` on a fresh clone in an empty directory, with `NoDefaultCurrentDirectoryInExePath=1`
+  set: exit 0 in **93 s** with a warm pip cache (Python 3.14.10 via `py -3.14`, Node 26).
+- `run.bat` with port 8000 taken: refused with the message and exit 1. On port 8124: server ready
+  and browser opened in **14 s**. `/api/health` reported `demo: false`, and `/api/score/0700.HK`
+  scored live (72, A).
+- `install.sh` and `run.sh` under Git Bash, with a stand-in for the `bin/python` path: install
+  exit 0. The run script refused the taken port, then answered on 8125 after about 5 s.
+- Suites: **821** backend and **261** frontend, all passing. oxlint shows only the existing
+  `PriceChart.jsx:622` warning. The build is 493.79 kB JS and 27.13 kB CSS.
+
+**Not verified:** `install.sh` and `run.sh` on real macOS or Linux. CI does not run either script,
+so the Git Bash run above is the only evidence.
+
 ## 2026-12-12 (c) - Scorecard polish: quieter chrome, one meaning per colour
 
 The Scorecard was audited against the `unslop` design checklist (heydamir/unslop, CC BY 4.0,
