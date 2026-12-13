@@ -1,0 +1,71 @@
+name: Container
+
+# Builds the image and runs it both ways docs/development.md describes: the demo,
+# which is what the public site serves, and the full app on a reader's own
+# computer. Docker is not installed where this project is developed, so this is
+# the only place either command is tried before somebody else types it.
+#
+# Not on every push: a build installs the whole runtime set and takes minutes.
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - ".github/workflows/container.yml"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "backend/requirements.txt"
+      - "pyproject.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  APP: http://127.0.0.1:8000
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # From the address, as the docs say, rather than from a checkout: no clone,
+      # no Python and no Node is the point of this route.
+      - name: Build it from the repository's address
+        run: docker build -t auditable-valuation "https://github.com/$GITHUB_REPOSITORY.git#$GITHUB_SHA"
+
+      - name: The demo answers with a score
+        run: |
+          docker run -d --name demo -p 127.0.0.1:8000:7860 auditable-valuation
+          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors $APP/api/health | grep '"demo":true'
+          curl -fsS $APP/api/score/AAPL | grep -o '"composite_score":[0-9]*'
+          docker rm -f demo
+
+      # By hand only, like the `network` tests: nothing here calls Yahoo on a
+      # schedule or a push, and a bad day there says nothing about the image.
+      - name: Live mode reaches Yahoo
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          docker run -d --name live -p 127.0.0.1:8000:7860 -e DEMO_MODE=0 auditable-valuation
+          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors $APP/api/health | grep '"demo":false'
+          curl -fsS $APP/api/stock/KO/quote | grep -o '"price":[0-9.]*'
+          curl -fsS $APP/api/score/0005.HK | grep -o '"composite_score":[0-9]*'
+          docker rm -f live
+
+      - name: What the reader saves outlives the container
+        run: |
+          start() {
+            docker run -d --name live -p 127.0.0.1:8000:7860 -e DEMO_MODE=0 \
+              -v auditable-valuation-data:/home/app/src/backend/data auditable-valuation
+            curl -fsS --retry 30 --retry-delay 2 --retry-all-errors $APP/api/health | grep '"demo":false'
+          }
+          start
+          curl -fsS -X POST $APP/api/portfolio/position -H 'Content-Type: application/json' \
+            -d '{"ticker": "KO", "shares": 10, "cost_basis": 55.5}'
+          docker rm -f live
+          start
+          curl -fsS $APP/api/portfolio/tickers | grep '"KO"'
+
+      - name: Container log
+        if: failure()
+        run: docker ps -a; for c in demo live; do docker logs --tail 40 $c || true; done

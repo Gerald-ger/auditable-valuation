@@ -17,6 +17,33 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-13 (f) - The full app in Docker, on your own computer
+
+For people who have Docker and would rather install nothing else. The image has existed since
+2026-08-27 and the docs described it only as a demo to host.
+
+**Added:**
+- **Two commands in `docs/development.md`**, in the Traditional Chinese guide too: build the
+  image from the repository's address, and run it with `DEMO_MODE=0`. They bind to `127.0.0.1`,
+  because the app has no login and Docker's plain `-p 8000:7860` listens on every network the
+  computer is on. They keep `app.db` in a named volume.
+- **`.github/workflows/container.yml`** builds the image the way the docs say to, asks the demo
+  for a score, then saves a position in live mode, removes the container, starts another on the
+  same volume and looks for the position. A manual run also asks Yahoo for a quote.
+
+**Fixed:**
+- **The image had no `backend/data`.** Docker creates a missing mount point owned by root and the
+  server runs as uid 1000, so with the volume it could not have written its database. The
+  Dockerfile now makes the folder, and a new volume takes its owner from it. Found by reading the
+  Dockerfile against the command, not by a failure: the demo mounts nothing.
+
+**Changed:** the Dockerfile and `docs/development.md` no longer say the image has never been
+built. Render has served the public demo from it.
+
+**Not verified:** there is no Docker on the machine this was written on, so both commands are
+first tried by `container.yml`. Docker Desktop on Windows and macOS is not tried by anything.
+Ollama is out of the container's reach, which the docs say.
+
 ## 2026-12-13 (e) - A release that installs with Python alone
 
 For people installing the app rather than working on it. Node builds the page and is not used

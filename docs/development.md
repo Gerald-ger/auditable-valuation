@@ -1,16 +1,51 @@
-# Hosting and development
+# Docker, hosting and development
 
-Running this somewhere other than your own machine, and the two things about the dev loop that
-are easy to get wrong. Split out of the README on 2026-08-28.
+Running this in a container, on your own computer or somewhere public, and the two things about
+the dev loop that are easy to get wrong. Split out of the README on 2026-08-28.
 
 [← back to the README](../README.md)
 
 ---
 
+## The full app in Docker, on your own computer
+
+With Docker installed you need neither Python nor Node, and nothing to download first. Build the
+image, which takes a few minutes the first time:
+
+```bash
+docker build -t auditable-valuation https://github.com/Gerald-ger/auditable-valuation.git
+```
+
+Then start it, and open http://127.0.0.1:8000. This is one line, so it pastes into PowerShell,
+Command Prompt and a macOS or Linux terminal alike:
+
+```bash
+docker run -d --name auditable-valuation -p 127.0.0.1:8000:7860 -e DEMO_MODE=0 -v auditable-valuation-data:/home/app/src/backend/data auditable-valuation
+```
+
+| Part | What it does |
+|---|---|
+| `-e DEMO_MODE=0` | Live data for any US or Hong Kong ticker. Without it the image serves the eight-company demo. |
+| `-p 127.0.0.1:8000:7860` | Only this computer can open it. **Keep the `127.0.0.1`:** `-p 8000:7860` would offer it to everyone on your network, and the app has no login. Live data is also for personal use only ([why](data-sources-review.md)). |
+| `-v auditable-valuation-data:…` | Keeps your positions, alerts, drawings and score history in a Docker volume. Without it they go when the container does. |
+
+**Day to day:** `docker stop auditable-valuation` and `docker start auditable-valuation`.
+
+**To update:** build again with `--no-cache` added, run `docker rm -f auditable-valuation`, then
+the same `docker run`. Your data stays in the volume. `docker volume rm auditable-valuation-data`
+is the command that deletes it.
+
+**Two things differ from an ordinary install:**
+- **The AI explanations are unavailable.** The app looks for Ollama on its own machine, and
+  inside a container that is the container.
+- **Give an FMP key as a setting**, by adding `-e FMP_API_KEY=your-key` to `docker run`. A key
+  saved on the API Key tab is written inside the container, outside the volume, and is gone
+  after an update.
+
 ## Hosting it
 
-`docker build -t finance-analysis . && docker run -p 7860:7860 finance-analysis` serves the
-whole app — API and UI — from **one process on one port**, with `DEMO_MODE=1` baked in.
+`docker run -p 7860:7860 auditable-valuation`, with nothing else set, serves the whole app — API
+and UI — from **one process on one port**, with `DEMO_MODE=1` baked in.
 
 That flag is what makes it safe to expose. The eight committed fixtures answer every request,
 no credential is read, and nothing reaches a data vendor: serving *live* yfinance data from a
@@ -30,9 +65,9 @@ Hugging Face Space needs, and says so on the page itself — **note that Hugging
 Docker Spaces behind PRO in 2026**, so those two files are for a paid account. The `Dockerfile`
 at the root needs no particular host; anything that builds a container will run it.
 
-*The container has not been built on this machine, which has no Docker installed. Every step in
-it either produces its artifact or fails at build time; none of them can fail quietly at run
-time. It is written, not verified.*
+The public demo is this image, built by Render on each push to main. There is no Docker on the
+machine this is developed on, so [container.yml](../.github/workflows/container.yml) builds it
+and runs both modes whenever something it is made from changes.
 
 ## Cutting a release
 

@@ -1,15 +1,17 @@
 # A single-origin container: FastAPI serves both the API and the built UI.
 #
-# This exists for one thing — a hosted demo. `DEMO_MODE=1` below is what makes
+# What it does by default is a hosted demo. `DEMO_MODE=1` below is what makes
 # that safe to expose: the eight committed fixtures answer every request, no
 # credential is read, and nothing reaches a data vendor. Serving live yfinance
 # data from a public host is an unresolved licensing question recorded in
-# docs/data-sources-review.md §3; this image never asks it.
+# docs/data-sources-review.md §3; left alone, this image never asks it.
 #
-# Not verified locally. It was written on a machine with no Docker installed, so
-# the first build is the first test. If it fails, it fails at build time on the
-# host rather than silently at runtime — every step here either produces its
-# artifact or stops.
+# `-e DEMO_MODE=0` turns it into the full app, for somebody running it for
+# themselves on their own computer: docs/development.md has the command, with
+# the two flags that keep it private and keep their data.
+#
+# Built and run both ways by .github/workflows/container.yml, because the machine
+# this is written on has no Docker.
 
 # ── Stage 1: the frontend bundle ─────────────────────────────────────────────
 # Built here rather than committed: `frontend/dist/` is gitignored, and a
@@ -53,6 +55,11 @@ RUN pip install --no-cache-dir --user -r backend/requirements.txt
 COPY --chown=app:app pyproject.toml ./
 COPY --chown=app:app backend/ backend/
 COPY --chown=app:app --from=frontend /build/dist frontend/dist
+
+# Where app.db goes, made here so that it belongs to `app`. A volume mounted on a
+# path the image does not have is created owned by root, and the server then
+# stops on its first write; on a path it does have, the volume takes its owner.
+RUN mkdir -p backend/data
 
 # What makes `backend` importable without a sys.path hack. The README and CI
 # both do this; `uvicorn backend.main:app` from this directory depends on it.

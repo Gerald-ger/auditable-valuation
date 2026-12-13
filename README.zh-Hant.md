@@ -48,6 +48,22 @@
 
 Windows 可能會在執行前要求你確認，因為這些檔案沒有數碼簽署。它們都是純文字檔，可以先用記事本打開看內容。
 
+### 用 Docker 安裝（可選）
+
+如果電腦已有 Docker，就不用安裝 Python，也不用下載 ZIP。在終端機執行以下兩個指令，每個都是一行：
+
+```bash
+docker build -t auditable-valuation https://github.com/Gerald-ger/auditable-valuation.git
+docker run -d --name auditable-valuation -p 127.0.0.1:8000:7860 -e DEMO_MODE=0 -v auditable-valuation-data:/home/app/src/backend/data auditable-valuation
+```
+
+第一次需時幾分鐘，完成後打開 `http://127.0.0.1:8000`。
+
+- **請保留指令中的 `127.0.0.1`。** 沒有它，同一網絡的人都可以打開你的 app，而 app 沒有登入功能。
+- **停止和重開：** `docker stop auditable-valuation`、`docker start auditable-valuation`。
+- 持倉、提醒和分數歷史存在 Docker 的資料卷，更新後仍會保留。
+- 用 Docker 時不能使用 AI 解釋。更新方法和 FMP key 的設定見[英文說明](docs/development.md#the-full-app-in-docker-on-your-own-computer)。
+
 ## 啟動和停止
 
 - **Windows：** 雙擊 **`run.bat`**。它會開一個伺服器視窗，等伺服器準備好後自動打開瀏覽器。關閉伺服器視窗即可停止。

@@ -159,6 +159,9 @@ that fails with a line saying which. Then start the app with `run.bat` or `./run
 `npm ci`, which installs exactly the lockfile, and build the frontend. Running `install.bat` or
 `./install.sh` again is safe, and is how you update after a `git pull`.
 
+**With Docker instead.** Two commands, and neither Python nor Node:
+[the full app in Docker](docs/development.md#the-full-app-in-docker-on-your-own-computer).
+
 The manual steps, for anyone who wants to see or change them:
 
 **Windows (PowerShell)**
@@ -455,7 +458,7 @@ docs/       financial-models-reference.md (the AI's methodology playbook)
             limitations.md       what this does not do or knows only approximately
             credentials.md       the FMP key, the four OpenBB calls, the two yield curves
             testing.md           what the suite covers and what it is blind to
-            development.md       hosting it, and the dev loop's two traps
+            development.md       Docker, hosting it, releases, and the dev loop's two traps
             release-readiness.md (what is done and what is deliberately not, for running it yourself)
             data-sources-review.md (the licensing question that blocks a public instance)
             quant-review-2026-08-06.md (methodology review that drove the 08-07 fixes)
@@ -465,6 +468,7 @@ docs/       financial-models-reference.md (the AI's methodology playbook)
 .github/workflows/ci.yml   CI on every push: ruff + pytest, oxlint + vitest + vite build
 .github/workflows/release.yml   builds the release zip, installs it on three systems without
                                 Node, and drafts the release when a version tag is pushed
+.github/workflows/container.yml builds the Docker image and runs it as the demo and as the app
 CHANGELOG.md   what changed, with measured before/after
 TODOLIST.md    open work, ranked, with the trigger for each deferred item
 pyproject.toml packaging metadata — what makes `backend` an importable package
@@ -476,7 +480,8 @@ run.bat / run.sh        start the installed app: one process serving API + built
 start.bat / start.ps1   one-click cold start on Windows (backend + frontend + browser)
 start.sh                the same on macOS/Linux
 start-demo.bat / .sh    the same with DEMO_MODE=1 — committed fixtures, no key, no network
-Dockerfile     one process serving API + built UI on one port, DEMO_MODE=1 baked in
+Dockerfile     one process serving API + built UI on one port; the demo, or the full app with
+               -e DEMO_MODE=0
 .dockerignore  keeps the 251 MB venv and the real app.db out of the build context
 deploy/package_release.py  builds the release zip: the committed source + the built frontend
 deploy/huggingface/     README.md + Dockerfile for a Hugging Face Space, which needs its own

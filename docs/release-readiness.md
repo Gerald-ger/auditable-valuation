@@ -216,7 +216,7 @@ still needs it.
 |---|---|
 | Verified | Built the frontend, ran uvicorn alone with `DEMO_MODE=1` and no Vite, and drove it in a browser: `/` serves the SPA, all twelve API calls resolve, `/docs` is not shadowed, zero console errors, and `performance.getEntriesByType('resource')` reports **exactly one origin** |
 | Guarded by | `backend/tests/test_serving.py` — four drift tests on the two invariants that make a `/` mount safe: it is registered last, and every route this app defines is under `/api/`. Mutation-proved: a route added below the mount fails exactly two of them |
-| Not verified | The `Dockerfile` itself. This machine has no Docker, so the first build is the first test |
+| Since verified | The `Dockerfile` itself, which this machine cannot build: Render has served the demo from it, and `container.yml` builds and runs it (2026-12-13) |
 
 **A hosted instance is a different question, and only half answered here.** The container is
 the mechanism; whether to expose it turns on the yfinance licensing note below — which
