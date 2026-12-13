@@ -7,5 +7,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# In the zip from the Releases page (frontend/dist/PREBUILT, see install.sh)
+# there is no Vite to start, so it goes through run.sh there.
 export DEMO_MODE=1
+if [ -f frontend/dist/PREBUILT ]; then exec ./run.sh; fi
 exec ./start.sh

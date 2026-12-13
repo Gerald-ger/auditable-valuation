@@ -13,6 +13,15 @@ const API_TARGET = process.env.VITE_API_TARGET || 'http://127.0.0.1:8000'
 export default defineConfig({
   plugins: [react()],
 
+  // The licence texts of everything bundled into dist/, written beside it. React
+  // is MIT and lightweight-charts is Apache-2.0: both ask that their notice go
+  // with copies, and minification strips the comments that carried it (none of
+  // them was left in the bundle, 2026-12-13). It matters wherever the build is
+  // handed to somebody else: the demo site and the release zip.
+  build: {
+    license: { fileName: 'third-party-licenses.md' },
+  },
+
   // Why the proxy: the browser then sees same-origin `/api/...` requests, so the
   // dev server never triggers CORS at all. Before this, api.js pointed straight at
   // http://localhost:8000 and backend/main.py allowed exactly two origins — if 5173

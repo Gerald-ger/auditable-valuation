@@ -11,6 +11,13 @@ rem that same window would then have rewritten the golden fixtures from
 rem themselves. Measured 2026-08-27 -- with setlocal the `call`ed script and the
 rem two `start`ed windows both still see the variable, and the parent shell does
 rem not. start-demo.sh never had this problem: export+exec is scoped to the child.
+rem
+rem In the zip from the Releases page (frontend\dist\PREBUILT, see install.bat)
+rem there is no Vite to start, so it goes through run.bat there.
 setlocal
 set DEMO_MODE=1
-call "%~dp0start.bat"
+if exist "%~dp0frontend\dist\PREBUILT" (
+    call "%~dp0run.bat"
+) else (
+    call "%~dp0start.bat"
+)

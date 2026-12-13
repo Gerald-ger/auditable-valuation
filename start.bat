@@ -11,6 +11,15 @@ if not exist "backend\.venv\Scripts\python.exe" (
     exit /b 1
 )
 
+rem The same for the frontend's packages, which the zip from the Releases page
+rem does not have: this script is for development, and run.bat starts the app.
+if not exist "frontend\node_modules" (
+    echo This starts the development servers, and frontend\node_modules is not installed.
+    echo To use the app, double-click run.bat instead.
+    pause
+    exit /b 1
+)
+
 start "Backend (FastAPI :8000)" cmd /k backend\.venv\Scripts\python.exe -m uvicorn backend.main:app --port 8000
 start "Frontend (Vite :5173)" cmd /k "cd frontend && npm run dev"
 

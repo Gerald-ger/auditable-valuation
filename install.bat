@@ -9,8 +9,16 @@ rem commands, in the same order, and stops at the first one that fails.
 rem
 rem Safe to run again, for example after downloading a newer version: it reuses
 rem backend\.venv and reinstalls exactly the pinned set.
+rem
+rem The zip on the Releases page comes with the frontend built, marked by
+rem frontend\dist\PREBUILT (deploy\package_release.py). Steps 3 and 4 are skipped
+rem then, so Node is not needed. The marker rather than the folder, because a
+rem checkout that was built once has the folder too, and has to be built again.
 setlocal
 cd /d "%~dp0"
+set "PREBUILT=frontend\dist\PREBUILT"
+set "STEPS=4"
+if exist "%PREBUILT%" set "STEPS=2"
 
 rem --- Python 3.12+ ----------------------------------------------------------
 rem The py launcher first, newest supported version first, because `python` on a
@@ -33,7 +41,7 @@ if not defined PY (
 
 set "VENV_PY=backend\.venv\Scripts\python.exe"
 echo.
-echo [1/4] Creating the Python environment in backend\.venv
+echo [1/%STEPS%] Creating the Python environment in backend\.venv
 if not exist "%VENV_PY%" (
     %PY% -m venv backend\.venv || goto fail
 ) else (
@@ -45,11 +53,13 @@ if not exist "%VENV_PY%" (
 )
 
 echo.
-echo [2/4] Installing the backend's Python packages - a few minutes the first time
+echo [2/%STEPS%] Installing the backend's Python packages - a few minutes the first time
 rem `-e .` first: it is the step that reads requires-python, so a wrong
 rem interpreter is refused in seconds instead of after the whole install.
 "%VENV_PY%" -m pip install -e . || goto fail
 "%VENV_PY%" -m pip install -r backend\requirements.txt || goto fail
+
+if exist "%PREBUILT%" goto installed
 
 rem --- Node 20.19+ or 22.12+ -------------------------------------------------
 rem The toolchain's own floor (Vite 8, oxlint, plugin-react), mirrored in
@@ -76,6 +86,7 @@ echo [4/4] Building the frontend
 call npm run build || (popd & goto fail)
 popd
 
+:installed
 echo.
 echo Installed. Double-click run.bat to start the app.
 echo Optional: a free FMP key improves peer discovery - see docs\credentials.md.

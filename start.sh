@@ -18,6 +18,13 @@ if [ ! -x "$PYTHON" ]; then
   exit 1
 fi
 
+# The zip from the Releases page has no node_modules, and no use for this script.
+if [ ! -d frontend/node_modules ]; then
+  echo "This starts the development servers, and frontend/node_modules is not installed." >&2
+  echo "To use the app, run ./run.sh instead." >&2
+  exit 1
+fi
+
 # uvicorn is given backend.main:app and run from the repo root, which is what
 # makes the `backend` package importable. Do not add --app-dir.
 "$PYTHON" -m uvicorn backend.main:app --port 8000 &

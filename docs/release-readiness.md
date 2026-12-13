@@ -184,6 +184,23 @@ signal to a reader, and that reason was never weighed against the first.
 
 ---
 
+### A release that installs without Node — 2026-12-13
+
+`v0.1.0` was cut as a signal to a visitor, and had no file attached. From `v0.2.0` a release
+carries `auditable-valuation-<version>-app.zip`: the committed source with the frontend built,
+so Python is the only thing to install first. It is still source that installs its own
+dependencies, not a binary, so the scope line at the top of this file stands.
+
+| | |
+|---|---|
+| Verified | Installed from the zip on Windows with `node` and `npm` replaced by scripts that fail and leave a trace: neither was called, and the app served its page and scored a live ticker |
+| Guarded by | `release.yml`, which repeats that on Windows, macOS and Linux before drafting a release, and `backend/tests/test_release_package.py` on every push |
+| Not verified | A Windows account with long paths switched off. The longest path in the installed environment is 134 characters, which leaves 124 for the folder it is unzipped into |
+
+How to cut one is in [development.md](development.md#cutting-a-release).
+
+---
+
 ### Single-origin container — done 2026-08-27
 
 `backend/main.py` mounts `frontend/dist` when that directory exists, after every route, so one

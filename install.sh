@@ -6,8 +6,16 @@
 # README's Install commands in the same order and stops at the first that fails.
 # Safe to run again, for example after pulling a newer version: it reuses
 # backend/.venv and reinstalls exactly the pinned set.
+#
+# The zip on the Releases page comes with the frontend built, marked by
+# frontend/dist/PREBUILT (deploy/package_release.py). Steps 3 and 4 are skipped
+# then, so Node is not needed. The marker rather than the folder, because a
+# checkout that was built once has the folder too, and has to be built again.
 set -euo pipefail
 cd "$(dirname "$0")"
+PREBUILT="frontend/dist/PREBUILT"
+STEPS=4
+if [ -f "$PREBUILT" ]; then STEPS=2; fi
 
 say()  { printf '\n%s\n' "$*"; }
 fail() { printf '\n%s\n' "$*" >&2; exit 1; }
@@ -23,19 +31,20 @@ done
 [ -n "$PY" ] || fail "Python 3.12, 3.13 or 3.14 was not found. Install one from https://www.python.org/downloads/ and run ./install.sh again."
 
 VENV_PY="backend/.venv/bin/python"
-say "[1/4] Creating the Python environment in backend/.venv ($("$PY" --version 2>&1))"
+say "[1/$STEPS] Creating the Python environment in backend/.venv ($("$PY" --version 2>&1))"
 if [ ! -x "$VENV_PY" ]; then
   "$PY" -m venv backend/.venv
 elif ! py_ok "$VENV_PY"; then
   fail "backend/.venv was made with a Python older than 3.12. Delete that folder and run ./install.sh again."
 fi
 
-say "[2/4] Installing the backend's Python packages - a few minutes the first time"
+say "[2/$STEPS] Installing the backend's Python packages - a few minutes the first time"
 # `-e .` first: it is the step that reads requires-python, so a wrong interpreter
 # is refused in seconds instead of after the whole install.
 "$VENV_PY" -m pip install -e .
 "$VENV_PY" -m pip install -r backend/requirements.txt
 
+if [ ! -f "$PREBUILT" ]; then
 # --- Node 20.19+ or 22.12+ ---------------------------------------------------
 # The toolchain's own floor (Vite 8, oxlint, plugin-react), mirrored in
 # frontend/package.json `engines`. Node is needed to build, not to run.
@@ -49,6 +58,7 @@ npm --prefix frontend ci
 
 say "[4/4] Building the frontend"
 npm --prefix frontend run build
+fi
 
 say "Installed. Start the app with ./run.sh"
 echo "Optional: a free FMP key improves peer discovery - see docs/credentials.md."

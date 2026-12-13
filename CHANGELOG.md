@@ -17,6 +17,56 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-13 (e) - A release that installs with Python alone
+
+For people installing the app rather than working on it. Node builds the page and is not used
+to run it, yet everyone had to install it first. The only release, `v0.1.0`, had no file attached
+and was 75 commits behind. It had also stopped working: it pins yfinance 1.5.2, which can no
+longer read Yahoo's news, and its Tracker loses the quote and the chart when the news call fails
+(2026-12-11 (b) and (c)). Nothing in the scoring changed.
+
+**Added:**
+- **`deploy/package_release.py`** builds `auditable-valuation-<version>-app.zip`: the committed
+  source through `git archive`, plus a built `frontend/dist`. Untracked files have no way in,
+  so `backend/data/` cannot leak. The whole source is included because the licence is AGPL-3.0
+  and demo mode reads the fixtures under `backend/tests/`. The zip is 2.1 MB.
+- **`install.bat` and `install.sh` skip their two Node steps** when `frontend/dist/PREBUILT`
+  exists. The marker and not the folder: a checkout built once has the folder too, and skipping
+  there would leave somebody who had just pulled on the old page. `npm run build` empties
+  `dist/`, so the marker goes with the build it describes.
+- **`.github/workflows/release.yml`** installs the zip on Windows, macOS and Linux with a failing
+  `node` and `npm` first on the path, starts it in demo mode and asks it for a score. A version
+  tag then gets a **draft** release; publishing is done by hand. It refuses a tag that differs
+  from `pyproject.toml`, and a version without `docs/releases/v<version>.md`.
+- **The licences of the bundled packages**, in `dist/third-party-licenses.md`. Minification had
+  stripped every notice, and React (MIT) and lightweight-charts (Apache-2.0) ask that theirs go
+  with copies. The demo site serves it too. fancy-canvas is listed as MIT without a text,
+  because its npm package ships none.
+
+**Changed:**
+- `start-demo.bat` and `.sh` go through `run` in the zip, where there is no Vite to start.
+- `start.bat`, `start.ps1` and `start.sh` stop with a line pointing to `run` when
+  `frontend/node_modules` is absent. "Start" is the name a reader tries first, and it used to
+  open a window that failed on a missing `vite`.
+- The version is 0.2.0. The README and the Traditional Chinese guide lead with the zip.
+
+**Tests:** 10 backend: what the zip holds, what it must never hold, executable bits and line
+endings, the refusals, and the marker being the same in all four scripts. Backend **936**;
+frontend **380**, unchanged. The bundle is byte-for-byte the one in (d), by its hash.
+
+**Measured** on Windows, 2026-12-13, from a zip of these changes:
+- With `node` and `npm` replaced by scripts that fail and leave a trace, `install.bat` finished
+  in 84 s with pip's cache warm, and neither was called. The app served its page, its licences
+  and a live AAPL score.
+- With the marker taken away, the same folder asked for Node, as before.
+- A database written by `v0.1.0`'s own code opened in this version with its position and its
+  score intact, which is what the release notes tell readers to do.
+- The longest path in the installed environment is 134 characters, so the folder can use 124
+  before Windows' 260 limit. A default "Extract all" into Downloads uses about 85.
+
+**Not verified here:** the install on macOS and Linux, which `release.yml` runs; a Windows
+account with long paths switched off; and the warning Windows may show for unsigned scripts.
+
 ## 2026-12-13 (d) - The next earnings date on the price chart
 
 For readers holding through a release, who could see the date in the Portfolio's Earnings

@@ -34,18 +34,19 @@
 ## 安裝前準備
 
 - **Python 3.12、3.13 或 3.14**：從 <https://www.python.org/downloads/> 下載。3.15 暫時不能用。
-- **Node.js 20.19 或以上（22 版需要 22.12 或以上）**：從 <https://nodejs.org/> 下載 LTS 版本。只在安裝時用來建置網頁，日常運行不需要。
+- **不需要 Node.js**，只要下載的是 Release 頁的 `-app.zip`（見下一節）。如果用 git 或 **Code → Download ZIP** 下載原始碼，就要先安裝 Node.js 20.19 或以上（22 版需要 22.12 或以上），從 <https://nodejs.org/> 下載 LTS 版本。
 - 可選：**Ollama**，用於本機 AI 解釋。見英文 README 的 [Install guidance](README.md#install-guidance)。
 - 可選：**FMP 免費 API key**，用於自動尋找同業公司。沒有也可以運行，見 [docs/credentials.md](docs/credentials.md)（英文）。
 
 ## 安裝
 
-1. **下載程式。** 在 GitHub 頁面按 **Code → Download ZIP**，然後解壓；或者用 git：
-   `git clone https://github.com/Gerald-ger/auditable-valuation.git`
+1. **下載程式。** 打開[最新版本的下載頁](https://github.com/Gerald-ger/auditable-valuation/releases/latest)，在 **Assets** 下載名稱以 **`-app.zip`** 結尾的檔案，然後解壓。旁邊的「Source code」是給開發者的原始碼，需要 Node.js。
 2. **執行安裝。**
    - Windows：在資料夾裡雙擊 **`install.bat`**
    - macOS／Linux：在終端機進入該資料夾，輸入 `bash install.sh`
 3. **等待完成。** 第一次安裝要下載一百多個 Python 套件，需時幾分鐘。如果出錯，腳本會停在出錯的那一步，並說明原因。
+
+Windows 可能會在執行前要求你確認，因為這些檔案沒有數碼簽署。它們都是純文字檔，可以先用記事本打開看內容。
 
 ## 啟動和停止
 
@@ -58,12 +59,10 @@
 
 ## 更新到新版本
 
-下載新版本後，再執行一次 `install.bat`（或 `bash install.sh`）。
+你的持倉、觀察名單和分數歷史存在 `backend/data/app.db`，更新時要保留這個檔案：
 
-你的持倉、觀察名單和分數歷史存在 `backend/data/app.db`：
-
-- 用 `git pull` 更新時，這個檔案會保留。
-- 如果把新的 ZIP 解壓到另一個資料夾，請把舊資料夾的 `backend/data/app.db` 複製過去。
+- **用 ZIP 更新：** 把新版本解壓到新的資料夾，將舊資料夾的 `backend/data/app.db` 複製到新資料夾的相同位置，然後在新資料夾執行 `install.bat`（或 `bash install.sh`）。
+- **用 `git pull` 更新：** 這個檔案會自動保留，再執行一次 `install.bat`（或 `bash install.sh`）即可。
 
 ## 六個分頁
 

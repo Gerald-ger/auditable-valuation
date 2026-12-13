@@ -34,6 +34,24 @@ at the root needs no particular host; anything that builds a container will run 
 it either produces its artifact or fails at build time; none of them can fail quietly at run
 time. It is written, not verified.*
 
+## Cutting a release
+
+The zip on the Releases page is the committed source plus a built `frontend/dist`, put together
+by [deploy/package_release.py](../deploy/package_release.py), so a reader installs it with
+Python alone. To publish a version:
+
+1. Set `version` in `pyproject.toml`, and write `docs/releases/v<version>.md`, which becomes the
+   text on the release page. A test fails while the version has no such file.
+2. Merge to main, then push the tag from there: `git tag v0.2.0 && git push origin v0.2.0`.
+3. [release.yml](../.github/workflows/release.yml) refuses a tag that disagrees with
+   `pyproject.toml`. It then builds the zip, installs it on Windows, macOS and Linux with Node
+   blocked, starts each one in demo mode, and leaves a **draft** release with the zip attached.
+4. Read the draft on GitHub and publish it.
+
+`python deploy/package_release.py` builds the same zip locally into `release/`, after `npm ci`
+in `frontend/`. It refuses to run while the working tree differs from the commit, because the
+page in the zip would then not be the one its source describes.
+
 ## Development server
 
 Both modes, not just the one above.

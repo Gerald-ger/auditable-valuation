@@ -1,0 +1,154 @@
+name: Release package
+
+# The zip on the Releases page: the source with the frontend already built, so
+# installing it needs Python and not Node. deploy/package_release.py says how it
+# is put together and why.
+#
+# It is installed on all three systems, the way a reader would, before any
+# release can carry it. Pushing a tag like v0.2.0 then leaves a DRAFT release
+# with the zip attached. Publishing is a person pressing the button: a tag can be
+# pushed by mistake, and a published release is what strangers download.
+#
+# On a branch it runs only when something the zip's install depends on changes.
+# GitHub does not apply `paths` to tags, so a tag always runs it.
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+    paths:
+      - ".github/workflows/release.yml"
+      - "deploy/package_release.py"
+      - "install.*"
+      - "run.*"
+      - "start-demo.*"
+      - "pyproject.toml"
+      - "frontend/vite.config.js"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Before the build, because both are cheap to get wrong and cannot be
+      # corrected once people have the zip: a tag that disagrees with the version
+      # inside it, and a release with nothing to say.
+      - name: The tag, the version and the notes agree
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::Tag $GITHUB_REF_NAME, but pyproject.toml says $version."; exit 1; }
+          [ -s "docs/releases/$GITHUB_REF_NAME.md" ] || { echo "::error::docs/releases/$GITHUB_REF_NAME.md is missing."; exit 1; }
+
+      - run: npm ci
+        working-directory: frontend
+      - run: python deploy/package_release.py --out release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-zip
+          path: release/*.zip
+          if-no-files-found: error
+
+  install:
+    # macOS too, unlike ci.yml on a branch: nothing else runs install.sh there.
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-zip
+
+      - name: Unzip
+        run: unzip -q auditable-valuation-*-app.zip && mv auditable-valuation-*/ app
+
+      # The runners have Node, so it is replaced rather than assumed absent: any
+      # call to it fails the install and leaves a file behind.
+      - name: Put a broken Node first on the path
+        run: |
+          mkdir blocked
+          for tool in node npm npx; do
+            printf '#!/bin/sh\ntouch "%s/node-was-called"\nexit 97\n' "$PWD" > "blocked/$tool"
+            chmod +x "blocked/$tool"
+            printf '@echo off\r\necho called> "%%~dp0..\\node-was-called"\r\nexit /b 97\r\n' > "blocked/$tool.cmd"
+          done
+          if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$PWD/blocked"; else echo "$PWD/blocked"; fi >> "$GITHUB_PATH"
+
+      - name: Install (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        working-directory: app
+        run: call install.bat < nul
+      - name: Install (macOS and Linux)
+        if: runner.os != 'Windows'
+        working-directory: app
+        # Without `bash` in front, so the executable bit the zip carries is tested.
+        run: ./install.sh
+      - name: Node was never called
+        run: test ! -e node-was-called && test ! -e app/frontend/node_modules
+
+      # Through the demo launcher, which goes through run.*: both are what a
+      # reader double-clicks, and demo mode needs no data vendor, so a bad day at
+      # Yahoo cannot fail a release.
+      - name: Start it (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        working-directory: app
+        run: call start-demo.bat < nul
+      - name: Start it (macOS and Linux)
+        if: runner.os != 'Windows'
+        working-directory: app
+        run: nohup ./start-demo.sh > ../server.log 2>&1 &
+      - name: It serves the page, its licences and a score
+        run: |
+          get() { curl -fsS --retry 60 --retry-delay 2 --retry-all-errors "http://127.0.0.1:8000$1"; }
+          get /api/health | grep '"demo":true'
+          get / | grep -o 'assets/index-[^"]*\.js'
+          get /third-party-licenses.md | grep lightweight-charts
+          get /api/score/AAPL | grep -o '"composite_score":[0-9]*'
+      - name: Server log
+        if: failure() && runner.os != 'Windows'
+        run: cat server.log
+
+  draft:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [build, install]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-zip
+      - name: Draft the release, for a person to publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" auditable-valuation-*-app.zip
+          --draft --verify-tag
+          --title "$GITHUB_REF_NAME"
+          --notes-file "docs/releases/$GITHUB_REF_NAME.md"

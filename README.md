@@ -1,7 +1,7 @@
 # Auditable Valuation
 
 [![CI](https://github.com/Gerald-ger/auditable-valuation/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Gerald-ger/auditable-valuation/actions/workflows/ci.yml)
-[![1306 offline tests](https://img.shields.io/badge/tests-1306%20offline-brightgreen.svg)](#tests)
+[![1316 offline tests](https://img.shields.io/badge/tests-1316%20offline-brightgreen.svg)](#tests)
 [![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue.svg)](LICENSE)
 [![Python 3.12 | 3.13 | 3.14](https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-blue.svg)](#prerequisites)
 
@@ -53,9 +53,10 @@ this yourself, is in [docs/release-readiness.md](docs/release-readiness.md).
 > tabs answer *unavailable* — they need a local Ollama, and a free single-container host has
 > none, so that half of the platform runs only on your own machine.
 >
-> **To look up any other ticker, install it on your own computer.** On Windows that is two
-> double-clicks, `install.bat` and then `run.bat`; on macOS or Linux, `./install.sh` and then
-> `./run.sh` ([Install](#install)). The live data comes from yfinance, which is
+> **To look up any other ticker, install it on your own computer.** With Python on it,
+> [download the app](https://github.com/Gerald-ger/auditable-valuation/releases/latest) and
+> unzip it. On Windows it is then two double-clicks, `install.bat` and `run.bat`; on macOS or
+> Linux, `./install.sh` and `./run.sh` ([Install](#install)). The live data comes from yfinance, which is
 > personal-use-only, so the full app is something each person runs for themselves rather than
 > a public service ([why](#licence-and-data-provenance)).
 >
@@ -72,7 +73,7 @@ this yourself, is in [docs/release-readiness.md](docs/release-readiness.md).
 | [Prerequisites](#prerequisites) · [Install](#install) · [Run it](#run-it) | getting it going |
 | [Demo mode](#demo-mode--no-api-key-no-network-no-ollama) | eight companies, no key, no network |
 | [Architecture](#architecture) | how the pieces fit |
-| [Tests](#tests) | 1306 offline, and what they are for |
+| [Tests](#tests) | 1316 offline, and what they are for |
 | [Project structure](#project-structure) | where everything lives |
 | [Licence and data provenance](#licence-and-data-provenance) | AGPL-3.0, and what it does not cover |
 
@@ -139,18 +140,24 @@ shown are fabricated for the screenshot.
 | | |
 |---|---|
 | **Python 3.12, 3.13 or 3.14** | The floor is `requires-python = ">=3.12"` in `pyproject.toml`, so `pip install -e .` stops with a clear version message rather than failing obscurely later. **3.12 is where `numpy==2.5.1` stops** — it declares `Python>=3.12`, so on 3.11 the resolve fails on that pin, not on anything this project wrote. All three are exercised on every push ([ci.yml](.github/workflows/ci.yml)), and the 107-pin runtime set is resolved under all three weekly ([runtime-install.yml](.github/workflows/runtime-install.yml)), so the floor cannot quietly stop being true. **No upper bound is declared**, but 3.15.0b4 does not work today: eight of the pins have no cp315 wheel yet and pip stops on the first that needs a C compiler. That is the ecosystem catching up, and it will stop being true on its own. Until 2026-08-28 this said `>=3.14` and hedged that 3.12 and 3.13 "may well work"; the analysis was right and [the measurement](CHANGELOG.md) has replaced it. |
-| **Node 20.19+ or 22.12+** | The odd-looking floor is the toolchain's own, not a preference: Vite 8, oxlint and `@vitejs/plugin-react` all declare `^20.19.0 \|\| >=22.12.0`. Mirrored in `engines` in [frontend/package.json](frontend/package.json). npm warns rather than refuses unless you set `engine-strict`, so on 22.0–22.11 `npm install` still reports success and you find out later, if at all. Nobody has run that range — developed on 24, CI on 22 (which resolves to a 22.12+ release), so it is untested rather than known-broken. |
+| **Node 20.19+ or 22.12+** | **Not needed with the zip from the [Releases page](https://github.com/Gerald-ger/auditable-valuation/releases/latest)**, which comes with the frontend built. Needed to install from the source. The odd-looking floor is the toolchain's own, not a preference: Vite 8, oxlint and `@vitejs/plugin-react` all declare `^20.19.0 \|\| >=22.12.0`. Mirrored in `engines` in [frontend/package.json](frontend/package.json). npm warns rather than refuses unless you set `engine-strict`, so on 22.0–22.11 `npm install` still reports success and you find out later, if at all. Nobody has run that range — developed on 24, CI on 22 (which resolves to a 22.12+ release), so it is untested rather than known-broken. |
 | Ollama | Optional. The AI features disable cleanly without it and everything else works — see [Install guidance](#install-guidance). |
 | FMP API key | Optional, free tier. Without one you lose automatic peer discovery and nothing else — see [Credentials](#credentials). |
 
 ## Install
 
-**The short way.** Download the code (`git clone`, or **Code → Download ZIP** on GitHub and
-unzip it), then double-click **`install.bat`** on Windows or run `./install.sh` on macOS or
-Linux. It finds Python 3.12–3.14 and Node, runs the commands below in the same order (with
-`npm ci`, which installs exactly the lockfile), builds the frontend, and stops at the first
-step that fails with a line saying which. Running it again is safe, and is also how you
-update. Then start the app with `run.bat` or `./run.sh` — see [Run it](#run-it).
+**The short way, with Python only.** Download `auditable-valuation-<version>-app.zip` from the
+[latest release](https://github.com/Gerald-ger/auditable-valuation/releases/latest) and
+unzip it, then double-click **`install.bat`** on Windows or run `./install.sh` on macOS or
+Linux. It finds Python 3.12–3.14, installs the backend's packages, and stops at the first step
+that fails with a line saying which. Then start the app with `run.bat` or `./run.sh` — see
+[Run it](#run-it). To update, unzip the newer version into its own folder, copy
+`backend/data/app.db` across to keep your positions and score history, and install there.
+
+**From the source, with Node as well.** The same two scripts work in a `git clone`, or in what
+**Code → Download ZIP** and a release's "Source code" links give you. There they also run
+`npm ci`, which installs exactly the lockfile, and build the frontend. Running `install.bat` or
+`./install.sh` again is safe, and is how you update after a `git pull`.
 
 The manual steps, for anyone who wants to see or change them:
 
@@ -282,8 +289,9 @@ peer box on AAPL's scorecard works.
 | Windows | double-click **`start-demo.bat`** |
 | macOS / Linux | `./start-demo.sh` |
 
-Both set `DEMO_MODE=1` and hand off to the ordinary launcher, so the virtualenv check, the ports
-and the browser launch have one definition rather than two. Manually, it is the same env var:
+Both set `DEMO_MODE=1` and hand off to the ordinary launcher (`start`, or `run` in the release
+zip, which has no dev server), so the virtualenv check, the ports and the browser launch have
+one definition rather than two. Manually, it is the same env var:
 
 ```powershell
 $env:DEMO_MODE = "1"; backend\.venv\Scripts\python.exe -m uvicorn backend.main:app --port 8000
@@ -351,13 +359,13 @@ Your data lives in `backend/data/app.db` and is gitignored.
 ```powershell
 backend\.venv\Scripts\python.exe -m pip install -r backend\requirements-test.txt
 
-backend\.venv\Scripts\python.exe -m pytest          # 926 tests, offline, seconds
+backend\.venv\Scripts\python.exe -m pytest          # 936 tests, offline, seconds
 backend\.venv\Scripts\python.exe -m pytest -m network   # live yfinance contract checks
 cd frontend; npm test                                   # 380 tests
 ```
 
-**1306 of those run offline**, against eight companies' real financial statements committed to
-this repo — 926 backend, 380 frontend, seconds. 30 more are `network`-marked and deselected by
+**1316 of those run offline**, against eight companies' real financial statements committed to
+this repo — 936 backend, 380 frontend, seconds. 30 more are `network`-marked and deselected by
 default. CI runs both jobs on **ubuntu and Windows** on every push and adds **macOS** on `main`,
 with `fail-fast: false`, the backend one additionally on **Python 3.12 and 3.13** — six legs on a
 branch, eight on `main` — and gates lint and the frontend build as well as the tests.
@@ -453,19 +461,24 @@ docs/       financial-models-reference.md (the AI's methodology playbook)
             quant-review-2026-08-06.md (methodology review that drove the 08-07 fixes)
             currency-consistent-discounting.md (the FX working, superseded steps kept)
             valuation-triangulation-review.md (the football field as an intersection)
+            releases/            what each GitHub release says, one file per version
 .github/workflows/ci.yml   CI on every push: ruff + pytest, oxlint + vitest + vite build
+.github/workflows/release.yml   builds the release zip, installs it on three systems without
+                                Node, and drafts the release when a version tag is pushed
 CHANGELOG.md   what changed, with measured before/after
 TODOLIST.md    open work, ranked, with the trigger for each deferred item
 pyproject.toml packaging metadata — what makes `backend` an importable package
 pytest.ini     test config; network tests deselected by default
 README.zh-Hant.md       繁體中文安裝及使用指南 — install and first use, in Traditional Chinese
-install.bat / .sh       one-step install: virtualenv, pinned packages, built frontend
+install.bat / .sh       one-step install: virtualenv, pinned packages, built frontend (already
+                        built in the release zip, so no Node there)
 run.bat / run.sh        start the installed app: one process serving API + built UI, browser opens
 start.bat / start.ps1   one-click cold start on Windows (backend + frontend + browser)
 start.sh                the same on macOS/Linux
 start-demo.bat / .sh    the same with DEMO_MODE=1 — committed fixtures, no key, no network
 Dockerfile     one process serving API + built UI on one port, DEMO_MODE=1 baked in
 .dockerignore  keeps the 251 MB venv and the real app.db out of the build context
+deploy/package_release.py  builds the release zip: the committed source + the built frontend
 deploy/huggingface/     README.md + Dockerfile for a Hugging Face Space, which needs its own
 LICENSE        GNU AGPL-3.0
 ```
@@ -496,7 +509,7 @@ source of the served work. Running it locally for yourself carries no such oblig
 under attribution rather than owned:
 
 - `backend/tests/fixtures/` — captured Yahoo Finance responses for ten symbols, kept because
-  the 926-test suite runs entirely offline against them. Provenance and capture dates in
+  the 936-test suite runs entirely offline against them. Provenance and capture dates in
   [backend/tests/fixtures/PROVENANCE.md](backend/tests/fixtures/PROVENANCE.md).
 - `backend/market_risk_premiums.json` — three values derived from Aswath Damodaran's country
   risk premium table, reproduced with attribution and an as-of date.

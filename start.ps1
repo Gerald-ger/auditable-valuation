@@ -9,6 +9,13 @@ if (-not (Test-Path $python)) {
     exit 1
 }
 
+# And the same second guard: the zip from the Releases page has no node_modules.
+if (-not (Test-Path (Join-Path $root 'frontend\node_modules'))) {
+    Write-Host "This starts the development servers, and frontend\node_modules is not installed."
+    Write-Host "To use the app, double-click run.bat instead."
+    exit 1
+}
+
 Start-Process powershell -ArgumentList "-NoExit", "-Command",
   "Set-Location '$root'; & '$python' -m uvicorn backend.main:app --port 8000"
 Start-Process powershell -ArgumentList "-NoExit", "-Command",
