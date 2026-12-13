@@ -51,3 +51,14 @@ export const TIER_COLORS = { S: '#2ebd85', A: '#3b82f6', B: '#f0b90b', C: '#f973
 
 /** Pillar order as the scoring engine emits it — mirrors store.PILLARS. */
 export const PILLARS = ['valuation', 'quality', 'health', 'growth', 'momentum'];
+
+/**
+ * Today as `YYYY-MM-DD` in the reader's own zone, to set against the ISO dates
+ * the quote carries. Shared by the Portfolio, which marks a date passed against
+ * it, and the price chart, which does not draw an earnings date that has passed.
+ */
+export function todayIso() {
+  const d = new Date();
+  const two = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}

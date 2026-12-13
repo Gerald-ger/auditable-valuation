@@ -1,14 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { del, get, post } from '../api';
-import { big, num, TIER_COLORS } from '../format';
+import { big, num, todayIso, TIER_COLORS } from '../format';
 import TechnicalScreen from './TechnicalScreen';
-
-/** Today as `YYYY-MM-DD` in the reader's own zone, to set against the ISO dates on each row. */
-function todayIso() {
-  const d = new Date();
-  const two = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
-}
 
 /**
  * The latest ex-dividend date Yahoo has. It is as often behind today as ahead

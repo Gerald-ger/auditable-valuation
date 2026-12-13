@@ -12,8 +12,8 @@
  * `digits` parameter is pinned by counting digit *characters* instead, which no
  * locale changes; the suffix logic uses `toFixed` and is locale-free already.
  */
-import { describe, it, expect } from 'vitest';
-import { num, big, pct, scoreColor, TIER_COLORS, PILLARS } from './format';
+import { describe, it, expect, vi } from 'vitest';
+import { num, big, pct, scoreColor, todayIso, TIER_COLORS, PILLARS } from './format';
 
 /** Digit characters only — separators and marks are not digits in any locale. */
 const digitCount = (s) => (s.match(/[0-9]/g) ?? []).length;
@@ -149,5 +149,24 @@ describe('constants mirrored from the backend', () => {
     // Mirrors `store.PILLARS`. Order is load-bearing: the scorecard renders
     // these positionally.
     expect(PILLARS).toEqual(['valuation', 'quality', 'health', 'growth', 'momentum']);
+  });
+});
+
+describe('todayIso', () => {
+  /**
+   * The reader's own date, which the Portfolio marks a date "passed" against
+   * and the chart leaves a passed earnings date off by. Local, not UTC: at
+   * 07:30 in Hong Kong on 1 January it is still 31 December in UTC.
+   */
+  it('is the local calendar date, zero-padded', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2027, 0, 1, 7, 30));
+      expect(todayIso()).toBe('2027-01-01');
+      vi.setSystemTime(new Date(2026, 11, 9, 23, 59));
+      expect(todayIso()).toBe('2026-12-09');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

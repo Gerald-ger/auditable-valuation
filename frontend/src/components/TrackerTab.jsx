@@ -56,6 +56,13 @@ export default function TrackerTab({
   const alertLines = useMemo(() => new Map(alerts
     .filter((a) => a.ticker === (ticker ?? '').toUpperCase() && a.drawing_id != null)
     .map((a) => [a.drawing_id, a.triggered_at ? 'fired' : 'armed'])), [alerts, ticker]);
+  // The quote's next earnings date, for the chart to mark. Memoised so the
+  // chart's placement is worked out again only when a new quote arrives.
+  const earnings = useMemo(() => (quote?.earnings_date ? {
+    start: quote.earnings_date,
+    end: quote.earnings_date_end,
+    estimated: quote.earnings_date_estimated,
+  } : null), [quote]);
 
   useEffect(() => {
     if (!ticker) return;
@@ -209,6 +216,7 @@ export default function TrackerTab({
               alertLines={alertLines}
               onAlertLine={alertOnLine}
               onDrawingsChanged={refreshAlerts}
+              earnings={earnings}
             />
           )}
           <div className="chart-note">

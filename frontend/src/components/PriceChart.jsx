@@ -12,6 +12,8 @@ import { smaSeries, rsiSeries, macdSeries, rollingSdBand, windowSpan } from '../
 import { toChartTime, drawingEpoch, drawingChartTime } from '../charttime';
 import { eventStamp, groupEventsByBar, toDateStr } from '../events';
 import { DrawingsPrimitive, snapToBar } from '../drawingPrimitive';
+import { EARNINGS_COLOR, EarningsPrimitive, earningsPlacement } from '../earningsMarker';
+import { todayIso } from '../format';
 import SearchBar from './SearchBar';
 import { get, post, patch, del } from '../api';
 
@@ -123,7 +125,7 @@ const SEP_H = 1;
  * release is never hidden behind an insider filing.
  */
 const EVENT_TYPES = [
-  ['earnings', 'Earnings', '#2ebd85'],
+  ['earnings', 'Earnings', EARNINGS_COLOR],
   ['material', '8-K event', '#c084fc'],
   ['company', 'Company news', '#3b82f6'],
   ['macro', 'Macro news', '#f0b90b'],
@@ -170,6 +172,9 @@ export default function PriceChart({
   // action, and a call after a line is moved or deleted, since its alert moves
   // or goes with it. Without `onAlertLine` there is no Alert button.
   alertLines = NO_ALERT_LINES, onAlertLine, onDrawingsChanged,
+  // The next earnings date from the quote, `{start, end, estimated}`, or null
+  // (2026-12-13). Drawn on the price pane; see `earningsMarker.js`.
+  earnings = null,
 }) {
   // Shift once, here, so every downstream consumer — the series, the volume
   // pane, event grouping, the crosshair legend — works in one time space.
@@ -307,6 +312,18 @@ export default function PriceChart({
   // change and would otherwise call the function from the render they were bound in.
   const onDrawingsChangedRef = useRef(onDrawingsChanged);
   onDrawingsChangedRef.current = onDrawingsChanged;
+
+  // Where the next earnings date goes, read by the pane primitive on each paint
+  // through a ref, so a date that changes repaints rather than rebuilds.
+  const today = todayIso();
+  const earningsAt = useMemo(
+    () => earningsPlacement(bars, earnings, interval, today),
+    [bars, earnings, interval, today],
+  );
+  const earningsAtRef = useRef(earningsAt);
+  earningsAtRef.current = earningsAt;
+  const earningsPrimitiveRef = useRef(null);
+  useEffect(() => { earningsPrimitiveRef.current?.update(); }, [earningsAt]);
 
   useEffect(() => {
     if (!ticker) return;
@@ -515,6 +532,11 @@ export default function PriceChart({
     });
     series.attachPrimitive(primitive);
     primitiveRef.current = primitive;
+
+    // On the price pane, not the series: it marks a date, not a price.
+    const earningsPrimitive = new EarningsPrimitive(() => earningsAtRef.current);
+    chart.panes()[0].attachPrimitive(earningsPrimitive);
+    earningsPrimitiveRef.current = earningsPrimitive;
 
     if (show.ma) {
       for (const [period, color] of MA_CONFIG) {
@@ -831,6 +853,7 @@ export default function PriceChart({
       seriesRef.current = null;
       markersRef.current = null;
       primitiveRef.current = null;
+      earningsPrimitiveRef.current = null;
     };
   }, [bars, chartType, show, scaleMode, warmupBars]);
 
@@ -1355,6 +1378,10 @@ export default function PriceChart({
         <span className="chart-note filter-note">
           {totalShown} marker{totalShown === 1 ? '' : 's'} shown · click a dot to open its stories
           {!filingsSupported && ' · SEC filings are US-only, so this ticker has news markers only'}
+          {/* Only where the count is by weekday. A weekly slot is a week
+              whatever its holidays, and a minute or hour chart has no line. */}
+          {interval === '1d' && earningsAt?.from > bars.length - 1
+            && ' · the next earnings line is placed by counting weekdays, so holidays are not taken out'}
         </span>
       </div>
 

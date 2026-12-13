@@ -18,7 +18,7 @@ const HANDLE_RADIUS_PX = 5;
 // contrast comes from the outline, not from saturation.
 const LINE_WIDTH_PX = 2;
 const LINE_WIDTH_SELECTED_PX = 3;
-const HALO_COLOR = 'rgba(11, 15, 20, 0.75)';
+export const HALO_COLOR = 'rgba(11, 15, 20, 0.75)';
 const COLORS = { hline: '#fbbf24', trendline: '#60a5fa' };
 // The line being placed, before its second click exists. Dashed and dimmed so
 // it reads as "not yet a drawing" rather than as one that failed to save.

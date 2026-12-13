@@ -168,6 +168,24 @@ describe('what the chart is given', () => {
     expect(api.get).toHaveBeenCalledWith('/stock/AAPL/history?period=5d');
     unmount();
   });
+
+  it("gives the chart the quote's next earnings date, the one the Portfolio lists", async () => {
+    serve({ quote: () => Promise.resolve({ ...QUOTE,
+      earnings_date: '2027-01-28', earnings_date_end: '2027-01-28', earnings_date_estimated: true }) });
+    const { unmount } = render(<TrackerTab ticker="AAPL" aiOnline={false} />);
+    await flush();
+    expect(chart.props.earnings)
+      .toEqual({ start: '2027-01-28', end: '2027-01-28', estimated: true });
+    unmount();
+  });
+
+  it('gives it none when the quote has no date', async () => {
+    serve();
+    const { unmount } = render(<TrackerTab ticker="AAPL" aiOnline={false} />);
+    await flush();
+    expect(chart.props.earnings).toBeNull();
+    unmount();
+  });
 });
 
 /**

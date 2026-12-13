@@ -76,6 +76,14 @@ What each of the six tabs does and why it does it that way. Split out of the REA
     price hovering at a level does not notify on every check. Nothing is checked while the
     page is closed, and the quote is Yahoo's, delayed for some exchanges — see
     [limitations](limitations.md). Withheld in demo mode with the rest of the Tracker;
+  - **the next earnings date** (2026-12-13), the quote's, the same one the Portfolio lists:
+    a dashed green line on the price pane, labelled with the date and `est.` when Yahoo
+    marks it an estimate, and a shaded band when the date is a window. It is usually weeks
+    past the last bar, so on a daily chart it is placed by counting weekdays and on a weekly
+    one by counting weeks; the view is not widened to reach it. While it is out of view the
+    label waits at the pane's edge with an arrow, and the line appears on panning to it.
+    Minute and hour charts show the label alone; a date that has passed is not drawn. See
+    [limitations](limitations.md) for why holidays put the daily line a slot or two late;
   - event markers: coloured dots mark dates with news **or SEC filings**. Hovering
     previews them, **clicking opens a panel** with links (the preview is deliberately
     click-through so it cannot flicker under the cursor). Filter chips toggle each

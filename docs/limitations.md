@@ -86,6 +86,14 @@ it is a bug in this file.
   alert on 0700.HK is about 15 minutes behind the exchange. Desktop notifications need the
   browser's permission, and Chrome on Android shows none without a service worker, which this
   app does not have; the banner at the top of the page carries the alert either way.
+- **The next earnings line on the chart is placed by counting, not by an exchange calendar**
+  (2026-12-13). The date is Yahoo's, the one the Portfolio lists, and is often an estimate
+  (marked `est.`). It lies past the last bar, where the chart has no dates, so on a daily
+  chart it goes as many slots out as there are weekdays to it, holidays included: JPM's
+  2027-01-14, read on 2026-12-13, is 24 weekdays out and 22 NYSE sessions, so the line sits two
+  slots right of where that session's bar will be. The label gives the exact date. A weekly
+  chart counts weeks, which holidays do not change. Minute and hour charts show the label
+  without a line. A date that has passed is not drawn, even when Yahoo has not yet replaced it.
 - The DCF risk-free rate matches the currency the cash flows are reported in. USD reads the
   live US 10Y treasury yield, refreshed once per day, with a 4.3% fallback when OpenBB or the
   Fed feed is unreachable; CNY reads China's own curve (`cgb_10y_less_spread`, since

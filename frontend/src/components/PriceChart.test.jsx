@@ -20,12 +20,12 @@
  * catch them changing.
  */
 import { act } from 'react';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import PriceChart from './PriceChart';
 import { render, click, flush } from '../test-utils';
 import { toChartTime } from '../charttime';
 
-const { api, chart, series, createChart, timeScaleApi, requestUpdate } = vi.hoisted(() => {
+const { api, chart, series, pricePane, createChart, timeScaleApi, requestUpdate } = vi.hoisted(() => {
   // The repaint a primitive asks for. A spy rather than a no-op because
   // *not* calling it on every pointer move is a property worth pinning — see
   // the test that says so.
@@ -68,9 +68,16 @@ const { api, chart, series, createChart, timeScaleApi, requestUpdate } = vi.hois
     applyOptions: vi.fn(), options: vi.fn(() => ({ barSpacing: 6, rightOffset: 6 })),
     ...extra,
   });
+  // The price pane, kept as one object so a test can read what was attached to
+  // it: the earnings marker is a pane primitive (2026-12-13), wired up the way
+  // `series.attachPrimitive` wires the drawings one above.
+  const pricePane = {
+    setHeight: vi.fn(),
+    attachPrimitive: vi.fn((p) => p.attached({ chart, requestUpdate })),
+  };
   const chart = {
     addSeries: vi.fn(() => series), applyOptions: vi.fn(), remove: vi.fn(),
-    panes: vi.fn(() => Array.from({ length: 4 }, () => ({ setHeight: vi.fn() }))),
+    panes: vi.fn(() => [pricePane, ...Array.from({ length: 3 }, () => ({ setHeight: vi.fn() }))]),
     timeScale: () => timeScaleApi(),
     subscribeCrosshairMove: vi.fn(), subscribeClick: vi.fn(),
   };
@@ -90,7 +97,7 @@ const { api, chart, series, createChart, timeScaleApi, requestUpdate } = vi.hois
       patch: vi.fn(() => Promise.resolve({})),
       del: vi.fn(() => Promise.resolve({})),
     },
-    chart, series, createChart: vi.fn(() => chart), timeScaleApi,
+    chart, series, pricePane, createChart: vi.fn(() => chart), timeScaleApi,
   };
 });
 
@@ -997,5 +1004,54 @@ describe('switching the period', () => {
     expect(applyOptions).not.toHaveBeenCalled();
     unmount();
     restoreTimeScale();
+  });
+});
+
+describe('the next earnings date', () => {
+  /**
+   * 2026-12-13. The quote's date, drawn on the price pane by a pane primitive
+   * that reads the placement on every paint. Today is pinned, because a date
+   * that has passed is not drawn and "passed" is measured against it. Only
+   * `Date` is faked, so `flush` still has real timers to wait on.
+   */
+  // The fixture's last bar is 2026-01-12, a Monday.
+  const EARNINGS = { start: '2026-01-14', end: '2026-01-14', estimated: true };
+  const earningsPrimitive = () => pricePane.attachPrimitive.mock.calls.at(-1)[0];
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 0, 12, 12));
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('places the quote’s date on the price pane, two weekdays past the last bar', async () => {
+    const { container, unmount } = await mount([], { earnings: EARNINGS });
+    expect(pricePane.attachPrimitive).toHaveBeenCalledTimes(1);
+    expect(earningsPrimitive()._getPlacement())
+      .toEqual({ label: 'Next earnings 2026-01-14 est.', from: 41, to: 41 });
+    // the daily chart's line is counted in weekdays, and the note says so
+    expect(container.textContent).toContain('placed by counting weekdays');
+    unmount();
+  });
+
+  it('draws nothing, and says nothing, for a date that has passed', async () => {
+    const { container, unmount } = await mount([], { earnings: { start: '2026-01-09' } });
+    expect(earningsPrimitive()._getPlacement()).toBeNull();
+    expect(container.textContent).not.toContain('counting weekdays');
+    unmount();
+  });
+
+  it('repaints for a new date without rebuilding the chart', async () => {
+    const { rerender, unmount } = await mount([], { earnings: EARNINGS });
+    createChart.mockClear();
+    requestUpdate.mockClear();
+    rerender(<PriceChart bars={bars} events={[]} interval="1d" ticker="AAPL"
+      earnings={{ start: '2026-01-19', end: null, estimated: false }} />);
+    await flush();
+    expect(createChart).not.toHaveBeenCalled();
+    expect(requestUpdate).toHaveBeenCalled();
+    expect(earningsPrimitive()._getPlacement())
+      .toEqual({ label: 'Next earnings 2026-01-19', from: 44, to: 44 });
+    unmount();
   });
 });

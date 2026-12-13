@@ -17,6 +17,80 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-13 (d) - The next earnings date on the price chart
+
+For readers holding through a release, who could see the date in the Portfolio's Earnings
+column but not where it falls against the chart they trade from. Nothing in the scoring changed.
+
+**Added:**
+- **A dashed green line on the Tracker's price pane at the next earnings date**, labelled
+  `Next earnings 2027-01-28 est.`. The date is the quote's, the same one the Portfolio lists,
+  so the two cannot disagree. A date given as a window is a shaded band with a line at each
+  end, labelled `start to end`.
+- **Placed past the last bar by counting** (`frontend/src/earningsMarker.js`). The chart has no
+  dates there, but lightweight-charts 5.2.0 places any slot past the last bar: its
+  `logicalToCoordinate` is arithmetic on bar spacing, read in the library's source. A daily
+  chart counts weekdays to the date; a weekly chart counts weeks. Holidays are not taken out,
+  so on a daily chart the line can sit a slot or two late; the note under the Markers chips
+  says so on daily charts, and the label carries the exact date.
+- **The view is not widened to reach it.** While the line is out of view, its label sits at the
+  pane's right edge with an arrow, `Next earnings 2027-01-28 est. →`, and the line appears on
+  panning right. Panned past it, the label moves to the left edge, `← Next earnings …`.
+- **Minute and hour charts (1d to 3mo) show the label alone**, with no arrow. A slot there is a
+  bar of the session, and a date weeks out is too many of them to count reliably.
+- **A date that has passed is not drawn**, even when Yahoo has not yet replaced it. "Passed" is
+  measured against the reader's own date, as the Portfolio does, so the two agree;
+  `todayIso` moved from the Portfolio into `format.js` so both use one function.
+- The line is a pane primitive on the price pane, not a second series primitive, so the
+  drawing tools and their tests are unchanged. The Earnings marker chips and the line share
+  one colour constant.
+
+**Decided with the reader:** a line placed by counting, with a label at the edge, rather than a
+label alone or a time axis extended with blank future dates (that would have put empty slots
+under the crosshair, the drawing tools and the double-click fit); and the period buttons keep
+their width rather than stretching to the date.
+
+**Why not widen the view:** on 2026-12-13 the twelve names read (AAPL, MSFT, KO, TSLA, XOM, JPM,
+O, 0700.HK, 0005.HK, 0939.HK, 0002.HK, 9988.HK) had dates 24 to 76 weekdays past the last bar,
+2026-12-11. All twelve were single days, ten of them estimates. Reaching 0939.HK's 2027-03-29
+on its 6-month chart would add 76 slots to 125 bars, 61% of the chart's width in blank space.
+
+**Tests:** 26 frontend, none backend.
+- The weekday and week counts, worked from a calendar. JPM's 2027-01-14 is 24 weekdays and
+  22 NYSE sessions after 2026-12-11, because Christmas and New Year's Day are both Fridays.
+- Placement:
+  - a single date and a window;
+  - a passed date, and a window still open today;
+  - today's bar, and a weekly chart;
+  - an hour chart;
+  - missing or malformed dates.
+- What is painted, through a canvas stand-in:
+  - the label after the line, or before it near the right edge;
+  - the band;
+  - the edge labels and their arrows.
+- The chart reading the date from its prop, repainting for a new one without a rebuild, and
+  showing the weekday note only when it applies.
+- The Tracker handing the quote's date to the chart.
+- `todayIso` reading the local date, not UTC.
+
+**Measured** on an isolated copy with live Yahoo data, 2026-12-13, in headless Chrome:
+- AAPL, 1y: the label waited at the right edge; one wheel notch right showed the line about four
+  slots inside the edge, with its label moved to the line's left to stay in the pane.
+- AAPL, 5y (weekly): the label at the edge, then the line seven weeks past the last bar. There
+  was no weekday note, which is right for a weekly chart.
+- AAPL, 1d (minute bars): the label alone, without an arrow and without the note.
+- 0939.HK, 6mo, four notches right: the line at 2027-03-29, and the weekday note beside the one
+  saying SEC filings are US-only.
+- **Phones:** at 390px the edge label fits inside the pane, and the page is no wider than the
+  screen.
+- **Suites:** backend **926** passed (unchanged); frontend **380** (26 new). oxlint: only the
+  existing exhaustive-deps warning, now at `PriceChart.jsx:665`. Build: 528.5 kB JS, up 3.1 kB.
+
+**Not verified:**
+- A date given as a window, live. None of the twelve names had one on 2026-12-13, so the band
+  is tested only through the canvas stand-in.
+- How often Yahoo's estimate moves before the company confirms the date.
+
 ## 2026-12-13 (c) - A technical screen for the watchlist
 
 For readers trading over days or weeks, who had to open each chart in turn to see which names
