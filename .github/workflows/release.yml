@@ -121,18 +121,15 @@ jobs:
 
       # Through the demo launcher, which goes through run.*: both are what a
       # reader double-clicks, and demo mode needs no data vendor, so a bad day at
-      # Yahoo cannot fail a release.
-      - name: Start it (Windows)
-        if: runner.os == 'Windows'
-        shell: cmd
-        working-directory: app
-        run: call start-demo.bat < nul
-      - name: Start it (macOS and Linux)
-        if: runner.os != 'Windows'
-        working-directory: app
-        run: nohup ./start-demo.sh > ../server.log 2>&1 &
-      - name: It serves the page, its licences and a score
+      # Yahoo cannot fail a release. One step, because the Windows runner ends
+      # whatever a step started when that step finishes.
+      - name: It starts, and serves the page, its licences and a score
         run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            (cd app && cmd //c '.\start-demo.bat' < /dev/null)
+          else
+            (cd app && nohup ./start-demo.sh > ../server.log 2>&1 &)
+          fi
           get() { curl -fsS --retry 60 --retry-delay 2 --retry-all-errors "http://127.0.0.1:8000$1"; }
           get /api/health | grep '"demo":true'
           get / | grep -o 'assets/index-[^"]*\.js'
