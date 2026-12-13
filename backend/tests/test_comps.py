@@ -19,7 +19,7 @@ from statistics import quantiles
 
 import pytest
 
-from conftest import load_fundamentals, market_bars_or_none
+from conftest import load_fundamentals, load_market_bars, market_bars_or_none
 
 from backend import comps
 from backend import data_provider
@@ -1189,3 +1189,58 @@ def test_comparing_twice_gives_the_same_multiples(stub, monkeypatch):
     assert first["peer_medians"]["ev_to_ebitda"] == pytest.approx(12.0 / 1.17, abs=0.01)
     assert comps.comps_analysis(target(), ["A", "B", "C"]) == first
     assert peers.snapshots["A"]["ev_to_ebitda"] == 12.0
+
+
+# ── a fair value that is withheld, or likely too high (2026-12-13) ───
+
+def _field(stem):
+    f, bars = load_fundamentals(stem), load_market_bars(stem)
+    return f, bars, lambda classification, **kw: {
+        r["method"].split(" (")[0]: r
+        for r in comps.football_field(f, kw.pop("dcf", {"error": "none"}), {}, classification, **kw)}
+
+
+def test_a_withheld_fair_value_is_named_on_the_chart():
+    """Without a row the chart looks like a method nobody tried."""
+    f, bars, field = _field("0002_HK")
+    dcf = fm.dcf_valuation(f, market_bars=bars)
+    row = field("utilities", dcf=dcf)["DCF"]
+    assert row == {"method": "DCF", "not_applicable": True, "withheld": True,
+                   "reason": dcf["error"]}
+
+    refused = fm._spread_refusal(0.0349, 0.025, "cost of equity")
+    rows = field("financials_bank", excess_return=refused)
+    assert rows["Excess return"]["withheld"] and "withheld" not in rows["DCF"]
+    assert field("real_estate_reit", dividend_discount=refused)["Dividend discount"]["withheld"]
+    # Any other refusal still draws nothing, as before.
+    assert "DCF" not in field("utilities", dcf={"error": "No positive free cash flow"})
+
+
+def test_the_chart_says_when_a_low_rate_makes_a_fair_value_high():
+    """0700.HK reports in renminbi, whose risk-free rate is below the growth the
+    model assumes for ever. AAPL's is not."""
+    f, bars, field = _field("0700_HK")
+    dcf = fm.dcf_valuation(f, market_bars=bars)
+    note = field("communication_svcs", dcf=dcf)["DCF"]["low_rate"]
+    assert note["currency"] == "CNY"
+    assert note["risk_free_rate"] < note["terminal_growth"] == fm.TERMINAL_GROWTH
+    assert note["fair_value_at_rate"] < note["fair_value"] == dcf["fair_value_per_share"]
+
+    f, bars, field = _field("AAPL")
+    dcf = fm.dcf_valuation(f, market_bars=bars)
+    assert field("technology", dcf=dcf)["DCF"]["low_rate"] is None
+
+
+def test_the_endpoint_says_when_the_price_is_restated(wired_endpoint, monkeypatch):
+    """The Tracker shows 541.30 GBp for the share this page prices at 5.41."""
+    from backend import main
+    assert wired_endpoint("AAPL", peer_list="MSFT")["price_unit"] is None
+
+    def london(ticker):
+        f = load_fundamentals("AAPL")
+        f["info"].update(currency="GBP", quoteCurrency="GBp")
+        return f
+    monkeypatch.setattr(main.provider, "get_fundamentals", london)
+    monkeypatch.setattr(main, "_market_bars", lambda ticker: None)
+    result = wired_endpoint("BP.L", peer_list="MSFT")
+    assert result["price_unit"] == {"quoted": "GBp", "shown": "GBP"}

@@ -933,6 +933,7 @@
   "fiftyTwoWeekHigh": 683.0,
   "fiftyTwoWeekLow": 411.0,
   "financialCurrency": "CNY",
+  "quoteCurrency": null,
   "forwardEps": 37.864525,
   "forwardPE": 12.713747,
   "freeCashflow": 130086625280,

@@ -2340,6 +2340,9 @@ def test_the_floor_and_the_values_it_decides_are_pinned():
                                 market_bars=load_market_bars(stem),
                                 wacc_override=override)["fair_value_per_share"]
 
+    def own_wacc(stem, tax):
+        return fm._wacc(load_fundamentals(stem), tax, None, load_market_bars(stem))["wacc"]
+
     # 0002_HK, freed by the interval — the case the change exists for.
     #
     # 97.27 until 2026-08-26, when HKD stopped borrowing the US risk-free rate.
@@ -2349,7 +2352,12 @@ def test_the_floor_and_the_values_it_decides_are_pinned():
     # platform no longer runs. The two numbers below are therefore from
     # different rate regimes and are not a like-for-like pair; see the note on
     # the override.
-    assert fair("0002_HK", 0.165) == pytest.approx(234.83, abs=0.01)
+    #
+    # Its own WACC is handed back as an override since 2026-12-13, because that
+    # WACC is 1.12 points above terminal growth and the platform gives no fair
+    # value so close. What the beta is worth is still the question here.
+    assert fair("0002_HK", 0.165, override=own_wacc("0002_HK", 0.165)) == \
+        pytest.approx(234.83, abs=0.01)
     # What the floor was producing instead. `override=0.0542` is a hard-coded
     # WACC, so this one is untouched by the rate change and still pins exactly
     # what it always did: what *that* WACC yields.
@@ -2907,15 +2915,17 @@ def test_a_yield_below_the_hkd_spread_never_becomes_a_negative_rate(monkeypatch,
 
 # ── the precision the fair value rests on ────────────────────────────
 
-def test_the_terminal_spread_is_published_rather_than_thresholded():
+def test_the_terminal_spread_is_published():
     """`WACC - g` is the terminal value's denominator, so the answer scales as
     its reciprocal and the sensitivity as the reciprocal squared. Published so a
-    reader can weigh it; no cutoff, because none has evidence behind it."""
+    reader can weigh it above the line `TERMINAL_SPREAD_MIN` draws."""
     d = fm.dcf_valuation(load_fundamentals("0002_HK"), tax_rate=0.165,
-                         market_bars=load_market_bars("0002_HK"))
+                         market_bars=load_market_bars("0002_HK"), wacc_override=0.0362)
     a, diag = d["assumptions"], d["diagnostics"]
-    assert diag["terminal_spread"] == pytest.approx(a["wacc"] - a["terminal_growth"], abs=1e-9)
-    # A utility at Hong Kong's own rate is the tight case this exists to show.
+    assert diag["terminal_spread"] == pytest.approx(
+        a["wacc_used"] - a["terminal_growth"], abs=1e-9)
+    # A utility at Hong Kong's own rate is the tight case. Only a rate the
+    # reader typed can show it now.
     assert diag["terminal_spread"] < 0.02
     # ...and a US mega-cap is not, so the field is not merely always small.
     us = fm.dcf_valuation(load_fundamentals("AAPL"), tax_rate=0.21,
@@ -2928,8 +2938,10 @@ def test_cost_of_equity_below_debt_is_flagged_and_never_corrected():
     lender ranks ahead of a shareholder, so a share cannot require less return
     than the bond above it. CAPM produces it anyway when `beta x ERP` comes in
     under the credit spread, and the figures are reported as computed."""
+    # At a typed WACC, since the platform's own is refused for this company as too
+    # close to terminal growth. The two costs compared here do not read it.
     d = fm.dcf_valuation(load_fundamentals("0002_HK"), tax_rate=0.165,
-                         market_bars=load_market_bars("0002_HK"))
+                         market_bars=load_market_bars("0002_HK"), wacc_override=0.05)
     a, diag = d["assumptions"], d["diagnostics"]
     assert diag["cost_of_debt_pre_tax"] == pytest.approx(
         a["risk_free_rate"] + a["credit_spread"], abs=1e-9)
@@ -2986,3 +2998,65 @@ def test_a_moving_price_does_not_move_fair_value():
     after = fm.dcf_valuation(f, tax_rate=0.21)
     assert after["fair_value_per_share"] == before["fair_value_per_share"]
     assert after["upside_pct"] < before["upside_pct"]
+
+
+# ── a discount rate too close to terminal growth (2026-12-13) ────────
+
+MODELS_BY_FIXTURE = {
+    "AAPL": (fm.dcf_valuation, "wacc"),
+    "JPM": (fm.excess_returns_valuation, "cost_of_equity"),
+    "O": (fm.dividend_discount_valuation, "cost_of_equity"),
+}
+
+
+def _at_spread(monkeypatch, stem, spread):
+    """The model that fits `stem`, with the platform's own rate `spread` above growth."""
+    model, key = MODELS_BY_FIXTURE[stem]
+    real = fm._wacc
+
+    def wacc(*args, **kwargs):
+        # No credit spread, or the dividend model refuses first: a share may not
+        # cost less than the company's debt.
+        return {**real(*args, **kwargs), "risk_free_rate": 0.02, "credit_spread": 0.0,
+                key: round(fm.TERMINAL_GROWTH + spread, 6)}
+    with monkeypatch.context() as m:
+        m.setattr(fm, "_wacc", wacc)
+        return model(load_fundamentals(stem))
+
+
+@pytest.mark.parametrize("stem", sorted(MODELS_BY_FIXTURE))
+def test_a_rate_too_close_to_terminal_growth_gives_no_fair_value(monkeypatch, stem):
+    """All three models divide by the gap. 0939.HK's was 0.99 points on
+    2026-12-13, and it was shown 153.32 against a price of 9.82."""
+    for spread in (0.015, 0.0099, 0.0004):
+        out = _at_spread(monkeypatch, stem, spread)
+        assert out["withheld"] == "narrow_spread"
+        assert f"only {spread * 100:.2f} percentage points above" in out["error"]
+        assert "fair_value_per_share" not in out
+    out = _at_spread(monkeypatch, stem, 0.0151)
+    assert "withheld" not in out and out["fair_value_per_share"] > 0
+
+    # 0941.HK's case: the rate is under the growth rate, so there is no "above".
+    assert "is not above the 2.50% growth" in _at_spread(monkeypatch, stem, -0.0012)["error"]
+
+
+def test_the_line_is_where_the_models_own_table_runs_out_of_answers():
+    """`TERMINAL_SPREAD_MIN` is the far corner of the DCF's table, WACC a point
+    lower and growth half a point higher, and not a figure chosen separately. A
+    wider or narrower table has to move it."""
+    def corner(spread):
+        out = fm.dcf_valuation(load_fundamentals("AAPL"), tax_rate=0.21,
+                               wacc_override=fm.TERMINAL_GROWTH + spread)
+        return out["sensitivity"]["rows"][0]["values"][-1]
+    assert corner(fm.TERMINAL_SPREAD_MIN) is None
+    assert corner(fm.TERMINAL_SPREAD_MIN + 0.0001) is not None
+
+
+def test_a_rate_the_reader_names_is_never_withheld():
+    """The refusal is about the platform's own rates. Typing one is asking what
+    it gives, and the page says so beside the refusal."""
+    f, bars = load_fundamentals("0002_HK"), load_market_bars("0002_HK")
+    assert fm.dcf_valuation(f, market_bars=bars)["withheld"] == "narrow_spread"
+    assert fm.dcf_valuation(f, market_bars=bars, growth_rate=0.03)["withheld"]
+    assert fm.dcf_valuation(f, market_bars=bars, wacc_override=0.035)["fair_value_per_share"] > 0
+    assert fm.dcf_valuation(f, market_bars=bars, terminal_growth=0.025)["fair_value_per_share"] > 0

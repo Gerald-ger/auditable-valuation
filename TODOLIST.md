@@ -38,6 +38,23 @@ against itself.
 
 ## Now
 
+### 🟡 A merger's growth is read as the company's own *(found 2026-12-13 †)*
+
+KMB shows a fair value of **988.14 against a price of 104.65**. Yahoo's consensus has revenue up
+70.1% next year and earnings per share up 4.3%, and the share count has gone from 331.9m at the last
+year end to 613.7m, which is what buying a company with shares looks like. The DCF takes the 70.1%
+as growth and fades it over nine years. `GROWTH_VALIDITY_RANGE` accepts it, rightly: NVDA's 71.7%
+on the same day is its own.
+
+**What separates the two** may be the share count against the filed one, or revenue growth against
+earnings per share growth (NVDA's is 72.5%). One company is not enough to choose a rule on.
+
+### 🟡 A fair value below zero is printed as one *(found 2026-12-13 †)*
+
+DUK shows **−61.94, −148.8%**: its enterprise value comes out under its net debt. A share cannot be
+worth less than nothing, so the figure says the model does not fit a utility that borrows to build,
+and the page should say that instead. The only one in 103 companies.
+
 ### 🟡 The WACC debt weight assumes zero, and the two legs cancel by accident *(measured 2026-08-31)*
 
 `financial_models.py`'s `_wacc` reads `(info.get("totalDebt") or 0)` as the debt weight of the
@@ -282,6 +299,10 @@ have stopped the change for a reason that was not true.
 *What is not closed: `NOMINAL_GDP_GROWTH` is a single global 4%, so it is a ceiling that never
 binds rather than an economy-specific one. Making it per-economy would change nothing today —
 every candidate value sits above the 2.5% anchor — which is why it was not done.*
+
+*2026-12-13: the anchor is still what is published. Measured live, it left nine mainland companies at
+7.5 to 29 times their price, and the ceiling would not have mended it: CCB at 72.43 against 9.82. They
+get no fair value now (`TERMINAL_SPREAD_MIN`) and the rest carry a note.*
 
 ### 🔵 The valuation-upside metric is scored on one observation *(2026-08-29)*
 

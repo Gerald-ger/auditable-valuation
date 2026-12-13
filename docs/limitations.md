@@ -115,7 +115,34 @@ it is a bug in this file.
   **The HKD peg argument this section used to make is superseded rather than weakened**: a peg
   fixes an exchange rate, not a term structure, and measured 2026-08-25 the two ten-years
   differ by 120bp — 164bp of WACC on a low-beta name, moving `0002.HK` from 97.27 to 234.83.
+  (At that rate it now gets no fair value; see the next entry.)
   See `docs/data-sources-review.md` for the full source table.
+- **No fair value is given where the discount rate is within 1.5 points of terminal growth**
+  (2026-12-13). Every model divides by that gap, so a narrow one multiplies every error in it.
+  1.5 points is where the model's own sensitivity table runs out of answers, a rate one point
+  lower with growth half a point higher. It applies to the platform's own rates; a rate typed on
+  the Financial Models tab is run as typed. Measured live on about 100 companies it withholds 13:
+  nine mainland state companies that had been shown 7.5 to 29 times their price (CCB, ICBC,
+  Agricultural Bank, Bank of China, PetroChina, Sinopec, CNOOC, China Shenhua, China Unicom), and
+  `JD`, `0002.HK`, `0006.HK` and `1038.HK`. **The last two lose a figure that was plausible**, 0.73
+  and 0.79 of their price; a line drawn on the gap cannot tell them apart. Scores moved by up to
+  five points and no tier changed. A company near the line can cross it as rates move.
+- **Fair value is likely too high for every company that reports in renminbi, and says so**
+  (2026-12-13). China's risk-free rate is 0.92% after its sovereign spread and the models grow at
+  2.5% for ever. Of 26 such companies with a fair value, the median came out at 3.7 times the
+  price, against 0.75 for 58 that report in US dollars; with the 13 above withheld, 12 of the 16
+  left are still over twice. **No rate tried fixes it.** Growth held at the risk-free rate brings
+  the median to 2.6, and gives China Mobile and China Telecom, which had no value, 4.3 and 10.5
+  times theirs. The US rate brings it to 1.6 and discounts renminbi at a dollar rate. The discount
+  rate these prices imply has a median of 14.1%, against the 4.7% used, where for US-dollar
+  reporters the two are 6.5% and 7.3%. The page shows both readings and leaves the headline as it
+  is. The peer multiples do not read these rates.
+- **London, Johannesburg and Tel Aviv listings are valued, and the models were not built for
+  them.** Their prices are quoted in a hundredth of the currency and are restated on the way in,
+  since 2026-12-13; the Tracker, the chart, alerts and a holding's cost stay in the quoted unit.
+  What is still approximate: beta is measured against the S&P 500, a company reporting in pounds
+  gets the US risk-free rate and the mature-market premium, and tax is the default 21%. A score
+  saved before that date was worked out on the wrong unit, and its saved price is in pence.
 - **The vendor's own EV multiples mixed those two currencies, and now do not.**
   `enterpriseToEbitda` and `enterpriseToRevenue` arrive from Yahoo already divided, and the
   legs are not in the same unit: enterprise value is built from market cap (trading) while
@@ -253,10 +280,8 @@ it is a bug in this file.
   effective, and that residual is its taxable subsidiaries rather than the trust. Charging
   it 21% overstated the shield and understated its WACC (6.05% against 6.58%, a fair value
   of 36.00 against 27.04). The rule keys on the same classification `dcf_applies` uses.
-- Terminal value is 55–77% of enterprise value on the sample fixtures — measured
-  2026-08-26, and the figure is unmoved by the stock-compensation change above, since it is
-  a ratio the whole valuation scales with. Above 75% the UI flags it, which **`0002.HK` at
-  77.3% does**, so this is a live check rather than a theoretical one: at that point the
+- Terminal value is 55–73% of enterprise value on the sample fixtures, measured 2026-12-13 on
+  the five the DCF gives a value for. Above 75% the UI flags it: at that point the
   perpetuity assumption, not the explicit forecast, is producing the answer. Cross-check
   with the implied exit multiple — a DCF that only works by exiting far below today's
   trading multiple is assuming compression, which is a stance to agree with rather than

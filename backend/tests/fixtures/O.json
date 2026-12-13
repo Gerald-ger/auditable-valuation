@@ -984,6 +984,7 @@
   "fiftyTwoWeekHigh": 67.94,
   "fiftyTwoWeekLow": 55.86,
   "financialCurrency": "USD",
+  "quoteCurrency": null,
   "forwardEps": 1.70715,
   "forwardPE": 36.727882,
   "freeCashflow": 1797902592,

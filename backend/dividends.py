@@ -20,6 +20,7 @@ from datetime import date, timedelta
 from statistics import median
 
 from backend import sector_weights, statements
+from backend.data_provider import major_unit
 from backend.financial_models import COMMON_DIVIDEND_ROWS, COMMON_INCOME_ROWS
 
 # A strict 365 days: `end - 365 days < ex_date <= end`. Measured 2026-12-12 on
@@ -296,7 +297,11 @@ def summarise(f: dict, raw: dict | None, today: date,
     price = info.get("currentPrice") or info.get("regularMarketPrice")
     history = None
     if raw is not None:
-        payments = sorted((p for p in raw.get("payments", []) if p.get("amount")),
+        # The payments are in the unit the exchange quotes in and the price here
+        # is in the currency itself: 5.05 pence against 5.44 pounds.
+        per = major_unit(raw.get("currency"))[1]
+        payments = sorted(({**p, "amount": round(p["amount"] / per, 8)}
+                           for p in raw.get("payments", []) if p.get("amount")),
                           key=lambda p: p["ex_date"])
         if payments:
             annual = annual_totals(payments, today)

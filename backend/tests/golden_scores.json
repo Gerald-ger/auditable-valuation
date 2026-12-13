@@ -1,9 +1,9 @@
 {
  "0002_HK": {
   "classification": "utilities",
-  "composite_score": 68,
+  "composite_score": 67,
   "confidence": "HIGH",
-  "coverage_pct": 100,
+  "coverage_pct": 94,
   "flags": [],
   "pillars": {
    "growth": {
@@ -49,13 +49,12 @@
    "valuation": {
     "insufficient": false,
     "metrics": {
-     "dcf_upside_pct": 100,
      "dividend_yield": 86,
      "earnings_yield_fwd": 71,
      "ev_ebitda": 63,
      "fcf_yield": 59
     },
-    "score": 76
+    "score": 70
    }
   },
   "tier": "A"

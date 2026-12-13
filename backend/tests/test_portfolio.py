@@ -423,3 +423,24 @@ def test_a_watchlist_row_without_a_cost_does_not_withhold_the_total(priced_portf
                                "AAPL": (311.0, "USD", 0, None)}, PEG)["totals"]
     assert totals["unrealized_pnl"] == pytest.approx(25_360.0)
     assert totals["cost_missing"] == []
+
+
+def test_a_holding_quoted_in_pence_is_not_counted_a_hundred_times(monkeypatch):
+    """Yahoo answers `GBpHKD=X` with the rate for a pound, so 100 BP.L at 541.3p
+    came to HK$547,579 where it is HK$5,476."""
+    asked = []
+
+    class Ticker:
+        def __init__(self, symbol):
+            asked.append(symbol)
+
+        def history(self, period):
+            import pandas as pd
+            return pd.DataFrame({"Close": [10.116]})
+    monkeypatch.setattr(dp.yf, "Ticker", Ticker)
+    monkeypatch.setattr(dp, "_FX_CACHE", {})
+    assert 541.3 * 100 * dp.fx_rate("GBp", "HKD") == pytest.approx(5475.79, abs=0.01)
+    assert dp.fx_rate("GBP", "HKD") == 10.116
+    assert asked == ["GBPHKD=X"]       # one rate serves both, and the pair is the real one
+    assert dp.fx_rate("HKD", "ILA") == pytest.approx(1011.6)
+    assert dp.fx_rate("GBP", "GBp") == 100 and dp.fx_rate("GBp", "GBP") == 0.01

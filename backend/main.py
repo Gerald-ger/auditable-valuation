@@ -759,6 +759,11 @@ def comps_endpoint(ticker: str, peer_list: str = ""):
     # Resolved before the triangulation rather than after it: the gap bridge
     # below measures against this price, so it has to exist by then.
     result["current_price"] = f["info"].get("currentPrice") or f["info"].get("regularMarketPrice")
+    # London quotes in pence and this page is in pounds, so the price here and
+    # the Tracker's differ by 100 and the chart has to say why. None elsewhere.
+    quoted, shown = f["info"].get("quoteCurrency"), f["info"].get("currency")
+    result["price_unit"] = ({"quoted": quoted, "shown": shown}
+                            if quoted and quoted != shown else None)
     result["football_field"] = comps.football_field(
         f, dcf, result, classification, excess_return=excess_return,
         dividend_discount=dividend_discount)

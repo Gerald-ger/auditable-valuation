@@ -6,6 +6,7 @@ import { methodName, metricName, term } from '../names';
 import ScoreHistory from './ScoreHistory';
 import Debate from './Debate';
 import DividendPanel from './DividendPanel';
+import LowRateNote from './LowRateNote';
 import { ReadingGuide, Glossary } from './Guide';
 import { SCORECARD_GUIDE } from '../guide';
 
@@ -270,7 +271,7 @@ const MULTIPLE_LABELS = {
  * explicit verdict per method, since "is the price inside this range?" is the
  * only question the chart exists to answer.
  */
-function FootballField({ ranges, currentPrice, triangulation: tri }) {
+function FootballField({ ranges, currentPrice, triangulation: tri, priceUnit }) {
   if (!ranges.length) return <div className="chart-note">{t('No valuation ranges available.')}</div>;
   const drawn = ranges.filter((r) => !r.not_applicable);
   const skipped = ranges.filter((r) => r.not_applicable);
@@ -455,11 +456,17 @@ function FootballField({ ranges, currentPrice, triangulation: tri }) {
       </div>
       {/* A method that does not apply is named and struck out rather than
           dropped: a missing row reads as missing data, and the reason is the
-          most useful thing on the chart for a bank or a REIT. */}
+          most useful thing on the chart for a bank or a REIT. `withheld` is the
+          other case: the model fits and its answer is not worth printing. */}
       {skipped.map((r) => (
         <div key={r.method} className="chart-note ff-skipped">
-          {rich('<b>{method}:</b> not applicable. {why}', { method: methodName(r.method), why: r.reason })}
+          {r.withheld
+            ? rich('<b>{method}:</b> not shown. {why}', { method: methodName(r.method), why: r.reason })
+            : rich('<b>{method}:</b> not applicable. {why}', { method: methodName(r.method), why: r.reason })}
         </div>
+      ))}
+      {drawn.map((r) => r.low_rate && (
+        <LowRateNote key={`${r.method}-rate`} method={r.method.split(' (')[0]} note={r.low_rate} />
       ))}
 
       {/* The two bars turn enterprise value into equity by different bridges,
@@ -603,6 +610,12 @@ function FootballField({ ranges, currentPrice, triangulation: tri }) {
             + 'midpoint, and the faint outer bar is the method’s full spread where it has one. The '
             + 'vertical rule is today’s price ({price}). A bar sitting entirely to its right means '
             + 'that method sees the stock as cheap.', { price: num(currentPrice) })}
+        </div>
+      )}
+      {priceUnit && (
+        <div className="chart-note">
+          {t('The exchange quotes this share in {quoted}, a hundredth of 1 {shown}. The prices and '
+            + 'values on this page are in {shown}.', priceUnit)}
         </div>
       )}
     </div>
@@ -871,6 +884,7 @@ export default function ScorecardTab({ ticker, aiOnline }) {
               ranges={comps.football_field}
               currentPrice={comps.current_price}
               triangulation={comps.triangulation}
+              priceUnit={comps.price_unit}
             />
           ) : (
             <div className="chart-note">{t('Loading ranges…')}</div>

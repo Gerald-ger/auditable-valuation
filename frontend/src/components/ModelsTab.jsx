@@ -3,7 +3,31 @@ import { get, post } from '../api';
 import { num, big, pct, scoreColor } from '../format';
 import { DISPLAY_TZ_LABEL, DISPLAY_TZ_OFFSET_S } from '../charttime';
 import { ReadingGuide, Glossary } from './Guide';
+import LowRateNote from './LowRateNote';
 import { MODELS_GUIDE } from '../guide';
+
+/**
+ * What LowRateNote needs from a model's own result, or null where it has nothing to say.
+ *
+ * Not for a discount rate the reader typed: the sentence is about the rate the
+ * platform worked out. The DCF's box is filled with that rate to one decimal and
+ * sent back on every recalculation, so "typed" is a difference of more than that.
+ */
+function lowRateOf(valuation) {
+  const a = valuation?.assumptions;
+  const alternative = a?.terminal_growth_alternative;
+  if (!alternative) return null;
+  const [used, own] = a.wacc_used != null
+    ? [a.wacc_used, a.wacc] : [a.cost_of_equity_used, a.cost_of_equity];
+  if (used != null && own != null && Math.abs(used - own) > 0.001) return null;
+  return {
+    risk_free_rate: alternative.rate,
+    terminal_growth: a.terminal_growth,
+    currency: a.reporting_currency,
+    fair_value: valuation.fair_value_per_share,
+    fair_value_at_rate: alternative.fair_value_per_share,
+  };
+}
 
 /**
  * The fair value as the range the model's own sensitivity grid supports, with
@@ -462,11 +486,12 @@ function DcfAudit({ dcf }) {
               above 75%: the perpetuity assumption, not the forecast, is driving this
             </span>
           )}
-          {/* How much room the perpetuity has. Deliberately a plain number and
-              not a chip: a chip implies a pass/fail line, and there is no
-              evidence for where one would sit. The tooltip says what the number
-              does instead, which is what lets a reader weigh it — the same
-              choice made for the beta regression's R² above. */}
+          {/* How much room the perpetuity has. A plain number and not a chip: the
+              one line there is, 1.5 points, has already been applied, and a
+              company under it has no figures here to put a chip beside. Above
+              it the tooltip says what the number does, which is what lets a
+              reader weigh it — the same choice made for the beta regression's
+              R² above. */}
           {d.terminal_spread != null && (
             <span
               className="muted-note"
@@ -993,13 +1018,20 @@ function IntrinsicPanel({ analysis, ticker }) {
       <div className="panel intrinsic-panel">
         <div className="panel-title">{title}</div>
         <div className="notice-banner">{v.error}</div>
-        <div className="chart-note">
-          A discounted cash flow does not apply to this company type either, so there is
-          no intrinsic fair value on this tab for it — a refusal is a result here, not a
-          gap waiting to be filled. The inputs below re-run the model on assumptions you
-          supply; what it refuses about arithmetic and seniority it goes on refusing
-          whatever you type.
-        </div>
+        {v.withheld ? (
+          <div className="chart-note">
+            Type a cost of equity or a terminal growth rate below to see what the model gives
+            at a rate of your own.
+          </div>
+        ) : (
+          <div className="chart-note">
+            A discounted cash flow does not apply to this company type either, so there is
+            no intrinsic fair value on this tab for it — a refusal is a result here, not a
+            gap waiting to be filled. The inputs below re-run the model on assumptions you
+            supply; what it refuses about arithmetic and seniority it goes on refusing
+            whatever you type.
+          </div>
+        )}
         {controls}
       </div>
     );
@@ -1054,6 +1086,7 @@ function IntrinsicPanel({ analysis, ticker }) {
           </span>
         </div>
       </div>
+      <LowRateNote method={bank ? 'Excess return' : 'Dividend discount'} note={lowRateOf(v)} />
 
       {/* Where the number comes from, in the order the model builds it. No
           enterprise value and no net debt on either: both reach equity
@@ -1486,7 +1519,15 @@ export default function ModelsTab({ ticker }) {
             {dcfBusy ? 'Calculating…' : 'Recalculate'}
           </button>
         </div>
-        {dcf?.error ? (
+        {dcf?.withheld ? (
+          <>
+            <div className="notice-banner">{dcf.error}</div>
+            <div className="chart-note">
+              Type a WACC or a terminal growth rate above to see what the model gives at a rate
+              of your own.
+            </div>
+          </>
+        ) : dcf?.error ? (
           /* An override the model could not run is the user's own input coming
              back at them. It wore the AI-outage banner, which said the wrong
              thing about whose problem it was. */
@@ -1527,6 +1568,10 @@ export default function ModelsTab({ ticker }) {
                   <span className="dcf-big">{big(dcf.enterprise_value)}</span>
                 </div>
               </div>
+              {/* Not where the banner above already says to leave this model alone. */}
+              {card?.dcf_applicable !== false && (
+                <LowRateNote method="DCF" note={lowRateOf(dcf)} />
+              )}
               <DcfAudit dcf={dcf} />
               <div className="sens-title">
                 Sensitivity: fair value across WACC (rows) × terminal growth (columns)

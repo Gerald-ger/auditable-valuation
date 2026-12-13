@@ -445,3 +445,13 @@ def test_the_share_count_covers_every_class():
         filed = statements.value_at(balance, max(balance), "Ordinary Shares Number")
         assert fm.share_count(info) == pytest.approx(filed, rel=0.05), ticker
         assert info["sharesOutstanding"] < 0.6 * filed, ticker
+
+
+@pytest.mark.parametrize("ticker", ["BP.L", "SBK.JO", "LUMI.TA"])
+def test_prices_quoted_in_a_hundredth_are_restated(ticker):
+    """Yahoo's own P/E is the judge: price over EPS has to reproduce it."""
+    info = provider.get_fundamentals(ticker)["info"]
+    quote = provider.get_quote(ticker)
+    assert info["currency"] != info["quoteCurrency"] == quote["currency"]
+    assert info["currentPrice"] / info["trailingEps"] == pytest.approx(info["trailingPE"], rel=0.02)
+    assert quote["price"] / info["currentPrice"] == pytest.approx(100, rel=0.02)

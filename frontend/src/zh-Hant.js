@@ -463,8 +463,13 @@ export default {
   'Held open to stay visible: the actual range is {low} to {high}': '為了看得見而加闊：實際區間是 {low} 至 {high}',
   'Mid {value}': '中點 {value}',
   '<b>{method}:</b> not applicable. {why}': '<b>{method}：</b>不適用。{why}',
+  '<b>{method}:</b> not shown. {why}': '<b>{method}：</b>不顯示。{why}',
   '<b>{method}:</b> {why}': '<b>{method}：</b>{why}',
   '<b>{method}:</b> not used. {why}': '<b>{method}：</b>沒有採用。{why}',
+  '<b>The {method} fair value is likely too high.</b> The risk-free rate for {currency} is {rate}%, below the {growth}% the model assumes the company grows for ever, and that raises the result for every company that reports in {currency}. With growth held at {rate}%, it would be <b>{held}</b> and not <b>{value}</b>.':
+    '<b>公允值（{method}）很可能偏高。</b>{currency} 的無風險利率是 {rate}%，低於模型假設公司永久增長的 {growth}%，凡是以 {currency} 編製財務報表的公司，結果都會因此偏高。如果增長率不高於 {rate}%，公允值會是 <b>{held}</b>，而不是 <b>{value}</b>。',
+  'The exchange quotes this share in {quoted}, a hundredth of 1 {shown}. The prices and values on this page are in {shown}.':
+    '交易所以 {quoted} 為這隻股票報價，即 1 {shown} 的百分之一。本頁的股價和估值以 {shown} 計算。',
 
   'Why our value differs from the price': '為何我們的估值與股價不同',
   '= adjusted value': '= 調整後價值',

@@ -418,6 +418,86 @@ describe('ModelsTab', () => {
     expect(text).toContain('539.04');
   });
 
+  it('shows a withheld DCF as a notice, with the way to get a figure', async () => {
+    // Not the error banner: nothing failed, and a rate of the reader's own runs.
+    const message = 'The WACC (2.94%) is only 0.44 percentage points above the 2.50% growth.';
+    const { container } = await mount({
+      analysisBody: analysis({ dcf: { error: message, withheld: 'narrow_spread' } }),
+    });
+    const panel = container.querySelector('.dcf-panel');
+    expect(panel.querySelector('.notice-banner').textContent).toBe(message);
+    expect(panel.querySelector('.error-banner')).toBeNull();
+    expect(panel.textContent).toContain('Type a WACC or a terminal growth rate above');
+    expect(panel.querySelector('.dcf-result')).toBeNull();
+  });
+
+  it('does not tell a bank whose value is withheld that no model fits it', async () => {
+    const { container } = await mount({
+      analysisBody: analysis({
+        excess_return: { error: 'The cost of equity (3.49%) is too close.', withheld: 'narrow_spread' },
+      }),
+    });
+    const panel = container.querySelector('.intrinsic-panel');
+    expect(panel.textContent).toContain('Type a cost of equity or a terminal growth rate below');
+    expect(panel.textContent).not.toContain('does not apply to this company type');
+    expect(panel.querySelectorAll('input').length).toBe(3);
+  });
+
+  it('warns under the headline of either model when the rate is below growth', async () => {
+    const low = {
+      reporting_currency: 'CNY', terminal_growth_alternative: {
+        ceiling: 'risk_free_rate', rate: 0.0092, fair_value_per_share: 140.15, upside_pct: 170.3,
+      },
+    };
+    const { container } = await mount({
+      analysisBody: analysis({
+        dcf: dcf({ assumptions: { ...low, wacc: 0.0905 } }),
+        excess_return: {
+          ...EXCESS_RETURN,
+          assumptions: { ...EXCESS_RETURN.assumptions, ...low, cost_of_equity: 0.0877 },
+        },
+      }),
+    });
+    const bank = container.querySelector('.intrinsic-panel .notice-banner').textContent;
+    expect(bank).toContain('The Excess return fair value is likely too high.');
+    expect(bank).toContain('it would be 140.15 and not 330.52.');
+    expect(container.querySelector('.dcf-panel .low-rate-note').textContent)
+      .toContain('The DCF fair value is likely too high.');
+  });
+
+  it('leaves that warning off a DCF that does not apply to the company', async () => {
+    const { container } = await mount({
+      scoreBody: card({ dcf_applicable: false, classification: 'financials_bank' }),
+      analysisBody: analysis({
+        dcf: dcf({
+          assumptions: {
+            wacc: 0.0905, reporting_currency: 'CNY',
+            terminal_growth_alternative: { rate: 0.0092, fair_value_per_share: 805.93 },
+          },
+        }),
+      }),
+    });
+    const panel = container.querySelector('.dcf-panel');
+    expect(panel.textContent).toContain('does not apply to a financials bank');
+    expect(panel.querySelector('.low-rate-note')).toBeNull();
+  });
+
+  it('drops that warning once the reader types a discount rate, and not before', async () => {
+    // Recalculate always sends the WACC box, which holds the platform's own rate
+    // to one decimal, so a small difference is rounding and not a choice.
+    const at = (used) => dcf({
+      assumptions: {
+        wacc: 0.0664, wacc_used: used, reporting_currency: 'CNY',
+        terminal_growth_alternative: { rate: 0.0092, fair_value_per_share: 587.08 },
+      },
+    });
+    const rounded = await mount({ analysisBody: analysis({ dcf: at(0.066) }) });
+    expect(rounded.container.querySelector('.dcf-panel .notice-banner')).not.toBeNull();
+    rounded.unmount();
+    const typed = await mount({ analysisBody: analysis({ dcf: at(0.1) }) });
+    expect(typed.container.querySelector('.dcf-panel .notice-banner')).toBeNull();
+  });
+
   it('names the unit on a bridge whose figures were converted', async () => {
     // The one fx_basis no fixture exercised. The bridge figures are converted at
     // the output boundary — the excess return model did not do that until P5a

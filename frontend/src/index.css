@@ -917,6 +917,11 @@ nav button.active {
 /* The demo banner's install-guide links, 2026-12-12. Nothing else in the app
    styles a plain `a`, and the browser default (#0000ee) is unreadable on this
    background. The accent is the selection colour, which a link is. */
+/* Directly under the football field's axis labels or a row of headline figures. */
+.low-rate-note {
+  margin-top: 12px;
+}
+
 .notice-banner a {
   color: var(--accent);
 }

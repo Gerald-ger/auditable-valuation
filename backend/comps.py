@@ -944,6 +944,44 @@ def _dividend_discount_band(valuation: dict) -> tuple[float, float, str] | None:
     return round(low, 2), round(high, 2), basis
 
 
+def _withheld_row(method: str, valuation: dict | None) -> dict | None:
+    """The row for a model that fits the company and gave no figure, or None.
+
+    Only for a discount rate too close to terminal growth
+    (`financial_models._spread_refusal`). That one needs saying here: the company
+    has the cash flow or the book value the model wants, so a missing bar would
+    read as data that failed to load.
+    """
+    if not valuation or not valuation.get("withheld"):
+        return None
+    return {"method": method, "not_applicable": True, "withheld": True,
+            "reason": valuation["error"]}
+
+
+def low_rate_note(valuation: dict | None) -> dict | None:
+    """What the page needs to say that a fair value is likely too high, or None.
+
+    Where the risk-free rate sits below the growth a model assumes for ever,
+    which since 2026-08-19 is every company that reports in renminbi. The second
+    figure is `terminal_growth_alternative`, already worked out by each model.
+
+    Measured live 2026-12-13, the 26 such companies with a fair value came out at
+    a median 3.7 times their price, against 0.75 times for 58 that report in US
+    dollars, and the discount rate their prices imply had a median of 14.1%
+    against the 4.7% used. A sentence and not a correction: no rate tried brought
+    the two together, so there is nothing defensible to correct it to.
+    """
+    assumptions = (valuation or {}).get("assumptions") or {}
+    alternative = assumptions.get("terminal_growth_alternative")
+    if not alternative:
+        return None
+    return {"risk_free_rate": alternative["rate"],
+            "terminal_growth": assumptions["terminal_growth"],
+            "currency": assumptions.get("reporting_currency"),
+            "fair_value": valuation.get("fair_value_per_share"),
+            "fair_value_at_rate": alternative["fair_value_per_share"]}
+
+
 def football_field(target_fund: dict, dcf: dict, comps: dict,
                    classification: str | None = None,
                    excess_return: dict | None = None,
@@ -982,14 +1020,24 @@ def football_field(target_fund: dict, dcf: dict, comps: dict,
         elif dd_band:
             reason += " The dividend discount bar values it instead."
         ranges.append({"method": "DCF", "not_applicable": True, "reason": reason})
+    elif _withheld_row("DCF", dcf):
+        ranges.append(_withheld_row("DCF", dcf))
     elif dcf and not dcf.get("error"):
         band = _dcf_band(dcf)
         if band:
             low, high, basis = band
             ranges.append({"method": f"DCF ({basis})", "low": low, "high": high,
                            "mid": _clamped_mid(dcf.get("fair_value_per_share"), low, high),
+                           "low_rate": low_rate_note(dcf),
                            "independent": dcf.get("assumptions", {}).get("growth_source")
                            != "analyst_consensus_fwd"})
+
+    for name, fits, valuation in (("Excess return", model == "excess_return", excess_return),
+                                  ("Dividend discount", model == "dividend_discount",
+                                   dividend_discount)):
+        row = _withheld_row(name, valuation) if fits else None
+        if row:
+            ranges.append(row)
 
     if er_band:
         low, high, basis = er_band
@@ -1002,6 +1050,7 @@ def football_field(target_fund: dict, dcf: dict, comps: dict,
         ranges.append({
             "method": f"Excess return ({basis})", "low": low, "high": high,
             "mid": _clamped_mid(excess_return.get("fair_value_per_share"), low, high),
+            "low_rate": low_rate_note(excess_return),
             "independent": True,
         })
 
@@ -1014,6 +1063,7 @@ def football_field(target_fund: dict, dcf: dict, comps: dict,
         ranges.append({
             "method": f"Dividend discount ({basis})", "low": low, "high": high,
             "mid": _clamped_mid(dividend_discount.get("fair_value_per_share"), low, high),
+            "low_rate": low_rate_note(dividend_discount),
             "independent": True,
         })
 

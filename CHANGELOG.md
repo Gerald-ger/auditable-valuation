@@ -17,6 +17,68 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-13 (m) - No fair value where a small error decides it, and London in one unit
+
+The two faults (k) left open, and the numbers behind the first.
+
+**No fair value within 1.5 points of terminal growth.** The three models divide by the discount
+rate less terminal growth. At the platform's own rates that gap has to be more than 1.5 points now,
+or the page says why there is no figure. 1.5 is where the models' own sensitivity table runs out of
+answers: a rate one point lower with growth half a point higher. A rate the reader types is run as
+typed, and the refusal says so. This replaces the decision of 2026-08-26 to publish the gap without
+a line, which was made because no line had evidence behind it.
+
+Measured live on 97 companies with a fair value, London aside:
+
+| | valued | withheld now | of those, over 7 times the price |
+|---|---|---|---|
+| report in renminbi | 26 | 10 | 9 |
+| report in Hong Kong dollars | 10 | 3 | 0 |
+| report in US dollars or others | 61 | 0 | 0 |
+
+- 0939.HK had read 153.32 against 9.82, 1398.HK 118.86 against 7.52, 0857.HK 130.19 against 9.16.
+- **The cost:** 0006.HK and 1038.HK lose a figure at 0.73 and 0.79 of their price, which was
+  plausible. 0002.HK loses one at 2.19 and `JD` one at 0.36.
+- **Scores:** 0857.HK 77 -> 76, 1088.HK 69 -> 66, 0386.HK 66 -> 65, 0002.HK 68 -> 66, 0006.HK
+  65 -> 67, 1038.HK 60 -> 61, `JD` 57 -> 62. The other six did not move and no tier changed.
+- **On the fixtures** only 0002_HK moves, 68 -> 67, so the demo shows no DCF for it.
+
+**A note on the rest of the companies that report in renminbi.** Where the risk-free rate is below
+terminal growth, both tabs say the fair value is likely too high and give the figure with growth
+held at that rate. It had been one line in the DCF's audit row and nowhere for a bank, an insurer
+or the Scorecard. No rate tried makes these companies come out near their price, so the headline is
+left as it is; the figures are in `docs/limitations.md`.
+
+**London, Johannesburg and Tel Aviv prices are restated on the way in.** Yahoo quotes the price,
+the analysts' targets, the averages, the 52-week range and the dividends paid in pence, cents and
+agorot, and market cap, EPS and book value in pounds, rand and shekels. Checked on 26 listings.
+Every comparison across the two was out by 100: fair value, the earnings yield, the peers' implied
+price, the dividend yield, and a London holding in the Portfolio's total, where 100 BP.L came to
+HK$547,579 and is HK$5,476. The Tracker, the chart, alerts and a holding's cost stay in pence.
+
+| | score before | after | fair value vs price, before | after |
+|---|---|---|---|---|
+| BP.L | 63 | 75 | -98.7% | +26.7% |
+| HSBA.L | 50 | 63 | -98.6% | +39.8% |
+| SHEL.L | 69 | 83 | -98.5% | +54.7% |
+| VOD.L | 47 | 58 | -96.4% | +255.2% |
+| AZN.L | 70 | 76 | -98.8% | +21.7% |
+| ULVR.L | 54 | 62 | -97.9% | +110.2% |
+
+**Scores already saved** for these listings keep their value and a price in pence, so their history
+shows a step.
+
+**Changed for callers:** `info` has a 53rd key, `quoteCurrency`, `null` in the fixtures. A refusal
+of this kind carries `withheld` beside `error`.
+
+**Found, not fixed,** both in `TODOLIST.md`: KMB's forecast growth is a merger's, read as its own;
+and DUK is shown a fair value below zero.
+
+**Tests:** 12 backend, 8 frontend, 3 `network`-marked. Fourteen ways of undoing the change each
+failed a test. Looked at in a browser, in both languages, at 1280 and 390 px.
+
+**Suites:** backend **955** (12 new), frontend **417** (8 new).
+
 ## 2026-12-13 (l) - Peer multiples fell each time a page was opened
 
 Found while measuring (k): 0700.HK's share count had not changed and its peer-implied price had.

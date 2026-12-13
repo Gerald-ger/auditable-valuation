@@ -107,6 +107,46 @@ def _filing_title(report_type: str, row) -> str:
     return f"Form {report_type} insider transaction"
 
 
+# Exchanges that quote shares in a hundredth of their currency, as Yahoo spells it.
+# The *quote* is in the small unit and everything else Yahoo sends is not: measured
+# 2026-12-13 on 17 London, 5 Johannesburg and 4 Tel Aviv listings, the price, the
+# analysts' targets, the averages, the 52-week range and the dividends paid are in
+# pence, cents and agorot, while market cap, EPS and book value are in pounds, rand
+# and shekels. `price / (trailingEps * trailingPE)` was 100.0 wherever there is a P/E.
+MINOR_UNITS = {"GBp": ("GBP", 100), "ZAc": ("ZAR", 100), "ILA": ("ILS", 100)}
+
+# The `info` fields that follow the quote rather than the currency.
+QUOTED_FIELDS = ("currentPrice", "regularMarketPrice",
+                 "targetMeanPrice", "targetLowPrice", "targetHighPrice",
+                 "twoHundredDayAverage", "fiftyTwoWeekLow", "fiftyTwoWeekHigh")
+
+
+def major_unit(currency: str | None) -> tuple[str | None, int]:
+    """`(currency, how many of the quoted unit make one)`: GBp is `("GBP", 100)`."""
+    return MINOR_UNITS.get(currency, (currency, 1))
+
+
+def in_major_units(info: dict) -> dict:
+    """`info` with its quoted fields restated in the currency itself, as a copy.
+
+    Done once, where the data comes in, because the two units meet everywhere
+    after that: fair value against the price, EPS over the price, a peer's P/E
+    times our EPS. Until 2026-12-13 each of those was out by 100 on a London
+    listing, and BP.L's fair value of 6.86 pounds was read against 541.30 pence.
+
+    `quoteCurrency` keeps what the exchange quotes in. `with_fresh_price` needs
+    it, because `live_price` stays in the quoted unit: the Tracker, the chart and
+    an alert's level are all in pence, as London's own prices are.
+    """
+    currency, per = major_unit(info.get("currency"))
+    out = {**info, "currency": currency, "quoteCurrency": info.get("currency")}
+    if per != 1:
+        for key in QUOTED_FIELDS:
+            if isinstance(out.get(key), (int, float)):
+                out[key] = round(out[key] / per, 6)  # 541.3 / 100 is 5.412999999999999
+    return out
+
+
 def _clean(value):
     """Replace NaN/inf with None so JSON serialization never breaks."""
     if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
@@ -720,6 +760,11 @@ def fx_rate(from_ccy: str | None, to_ccy: str | None) -> float | None:
     currency pair. Callers suppress the comparison instead of printing a number
     built on a guess.
 
+    A quoted unit such as GBp is a hundredth of its currency and is converted as
+    one. Yahoo reads `GBpHKD=X` as `GBPHKD=X`, so asking it directly gave the rate
+    for a pound: until 2026-12-13 a London holding counted 100 times over in the
+    portfolio's total. `ZAcHKD=X` and `ILAHKD=X` it does not have at all.
+
     yfinance rather than `obb.currency`: it is already this app's data source,
     the `CNYHKD=X` pair is served on the same client we already construct, and it
     costs no second provider on the valuation path. Cached per calendar day, and
@@ -729,6 +774,10 @@ def fx_rate(from_ccy: str | None, to_ccy: str | None) -> float | None:
         return None
     if from_ccy == to_ccy:
         return 1.0
+    (from_ccy, from_per), (to_ccy, to_per) = major_unit(from_ccy), major_unit(to_ccy)
+    if (from_per, to_per) != (1, 1):
+        rate = fx_rate(from_ccy, to_ccy)
+        return None if rate is None else rate * to_per / from_per
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     key = (from_ccy, to_ccy)
     hit = _FX_CACHE.get(key)
@@ -814,6 +863,9 @@ def with_fresh_price(f: dict) -> dict:
     if fresh is None:
         return f
     price, as_of = fresh
+    per = major_unit(f["info"].get("quoteCurrency"))[1]
+    if per != 1:
+        price = round(price / per, 6)
     info = {**f["info"], "currentPrice": price, "regularMarketPrice": price}
     if as_of is not None:
         info["regularMarketTime"] = as_of
@@ -838,6 +890,9 @@ INFO_KEYS = (
     # field the app cannot tell that the cash flows it discounts and
     # the price it compares them against are different units.
     "longName", "sector", "industry", "currency", "financialCurrency",
+    # The one name here that is not Yahoo's: what the exchange quotes in, where
+    # that is not `currency`. Set by `in_major_units`.
+    "quoteCurrency",
     "marketCap",
     # `sharesOutstanding` counts the listed class alone; the implied one counts
     # every class. `financial_models.share_count` says which is used and why.
@@ -941,8 +996,9 @@ def peer_snapshot_fields(ticker: str, info: dict) -> dict:
         "market_cap": _clean(info.get("marketCap")),
         # market_cap is in the trading currency and total_debt in the
         # reporting one, so resolve_beta needs both labels to put a peer's
-        # D/E on one basis. Free — same info call.
-        "currency": info.get("currency"),
+        # D/E on one basis. Free — same info call. In the currency and not the
+        # quoted unit, because that is what Yahoo's market cap is in.
+        "currency": major_unit(info.get("currency"))[0],
         "financial_currency": info.get("financialCurrency"),
         # Yahoo's own classification, carried so peer *discovery* can filter
         # on the same labels the target is classified by. Free — same info
@@ -1171,7 +1227,7 @@ class YFinanceProvider:
 
         return {
             "ticker": ticker.upper(),
-            "info": {k: _clean(info.get(k)) for k in INFO_KEYS},
+            "info": in_major_units({k: _clean(info.get(k)) for k in INFO_KEYS}),
             "estimates": estimates,
             "income_statement": frame_to_dict(t.income_stmt),
             "balance_sheet": frame_to_dict(t.balance_sheet),
@@ -1189,6 +1245,10 @@ class YFinanceProvider:
         payment reads 0.201, unconverted. `info`'s trailing fields mix the two —
         `trailingAnnualDividendRate` gave HSBC 0.75 against a share price of
         123.4 — so the panel reads the payments and nothing derived from them.
+
+        In the *quoted* unit, so London's are in pence: TSCO.L's 5.05 is a
+        dividend of 5.05p. `currency` says which, and `dividends.summarise`
+        restates them beside a price in pounds.
 
         The series index is midnight at the exchange on the ex-date, so the day
         is read in the exchange's own zone.
@@ -1313,7 +1373,7 @@ class FixtureProvider:
         """`quote_fields` over the fixture's `info`, the same mapping live uses.
 
         Four fields come back `None` where live has values: `previous_close`,
-        `day_high`, `day_low` and `exchange` are not in the 52-key `INFO_KEYS`
+        `day_high`, `day_low` and `exchange` are not in the 53-key `INFO_KEYS`
         whitelist, so the capture never carried them. Left as `None` rather than
         filled from `currentPrice`, which would put a fabricated day's range on
         screen. Only the Tracker reads them, and demo mode withholds it.

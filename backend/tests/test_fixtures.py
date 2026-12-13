@@ -164,3 +164,55 @@ def test_the_fixture_set_still_covers_a_non_usd_reporting_dcf():
     # A DCF also needs positive free cash flow to run at all — 0066.HK (MTR) is
     # HKD-reporting and DCF-eligible by classification, and still fails here.
     assert fcf is not None and fcf[1] > 0
+
+
+# ── shares quoted in a hundredth of their currency (2026-12-13) ──────
+
+BP_L = {"longName": "BP p.l.c.", "currency": "GBp", "financialCurrency": "USD",
+        "currentPrice": 541.3, "regularMarketPrice": 541.3, "targetMeanPrice": 676.5344,
+        "targetLowPrice": 553.23724, "targetHighPrice": 788.1826,
+        "twoHundredDayAverage": 550.202, "fiftyTwoWeekLow": 400.0, "fiftyTwoWeekHigh": 638.538,
+        "trailingEps": 0.25, "trailingPE": 21.652, "bookValue": 2.9841275,
+        "priceToBook": 1.8139305, "marketCap": 8.4e10}
+
+
+def test_the_prices_of_a_london_listing_are_restated_in_pounds():
+    """Yahoo's price is in pence and its EPS, book value and market cap are not."""
+    out = data_provider.in_major_units(BP_L)
+    assert (out["currency"], out["quoteCurrency"]) == ("GBP", "GBp")
+    assert out["currentPrice"] == 5.413
+    for key in data_provider.QUOTED_FIELDS:
+        assert out[key] == pytest.approx(BP_L[key] / 100), key
+    for key in ("trailingEps", "bookValue", "marketCap", "trailingPE", "financialCurrency"):
+        assert out[key] == BP_L[key], key
+    # The two now agree with the ratios the vendor divided for itself.
+    assert out["currentPrice"] / out["trailingEps"] == pytest.approx(out["trailingPE"])
+    assert out["currentPrice"] / out["bookValue"] == pytest.approx(out["priceToBook"], rel=1e-4)
+    assert BP_L["currentPrice"] == 541.3 and "quoteCurrency" not in BP_L
+
+    us = {"currency": "USD", "currentPrice": 338.65, "targetMeanPrice": None}
+    assert data_provider.in_major_units(us) == {**us, "quoteCurrency": "USD"}
+
+
+def test_the_provider_hands_out_pounds_and_the_quote_stays_in_pence(monkeypatch):
+    class Ticker:
+        info = BP_L
+        revenue_estimate = growth_estimates = None
+        income_stmt = balance_sheet = cash_flow = None
+
+        def __init__(self, ticker):
+            pass
+    monkeypatch.setattr(data_provider.yf, "Ticker", Ticker)
+    monkeypatch.setattr(data_provider, "_cache", {})
+    provider = data_provider.YFinanceProvider()
+    f = provider.get_fundamentals("BP.L")
+    assert set(f["info"]) == set(INFO_KEYS)
+    assert (f["info"]["currency"], f["info"]["currentPrice"]) == ("GBP", 5.413)
+    # The market cap beside it is in pounds, so the label has to be.
+    assert provider.get_peer_snapshot("BP.L")["currency"] == "GBP"
+    quote = provider.get_quote("BP.L")
+    assert (quote["currency"], quote["price"]) == ("GBp", 541.3)
+
+    # The refreshed price comes from the quote, so it is restated as well.
+    monkeypatch.setattr(data_provider, "live_price", lambda ticker: (550.0, 1234))
+    assert data_provider.with_fresh_price(f)["info"]["currentPrice"] == 5.5

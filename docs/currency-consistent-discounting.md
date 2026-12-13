@@ -56,6 +56,12 @@ reporter, net of the HKD sovereign default spread, as `hkgb_10y_less_spread`. **
 below that shows `usd_proxy` for an HKD issuer, and every sentence that defends the peg, is left
 as written and is wrong as of this date.**
 
+**Amended 2026-12-13: matching the currency is right and not enough.** At a 0.92% CNY rate with
+2.5% terminal growth the gap the models divide by was under one point for nine mainland state
+companies, which were shown 7.5 to 29 times their price. The platform gives no fair value now
+where that gap is 1.5 points or less, and marks the rest as likely too high. The measurements are
+in [limitations.md](limitations.md).
+
 **The second question this document ended on — the terminal-growth ceiling — was answered by
 choosing to let it bind.** A 1.09% CNY risk-free asserts 1.09% perpetual growth for Tencent, and
 that is a consequence of a market observable rather than a forecast anyone here made. The

@@ -944,6 +944,7 @@
   "fiftyTwoWeekHigh": 79.1,
   "fiftyTwoWeekLow": 64.0,
   "financialCurrency": "HKD",
+  "quoteCurrency": null,
   "forwardEps": 4.94505,
   "forwardPE": 15.803683,
   "freeCashflow": 2096000000,

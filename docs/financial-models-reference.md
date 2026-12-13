@@ -184,6 +184,7 @@ TV_n = FCFF_{n+1} / (WACC - g_terminal) = FCFF_n * (1 + g) / (WACC - g)
 ```
 
 - `g_terminal` must be ≤ long-run nominal GDP growth (2–3% mature markets). `g >= WACC` is invalid.
+- *The engine is stricter than that since 2026-12-13: at its own rates it gives no fair value unless WACC, or the cost of equity in the two equity models, is more than 1.5 points above `g`. That is where the corner of the §1.1.4 grid, WACC −1.0% with growth +0.5%, has no answer. A rate the reader types is not held to it. See `TERMINAL_SPREAD_MIN`.*
 - Check: implied exit multiple `TV_n / EBITDA_n` should be plausible vs today's trading multiples.
 
 **Method B — Exit Multiple:**
@@ -197,7 +198,7 @@ TV_n = Exit Multiple * EBITDA_n   (or EBIT_n / Revenue_n)
 
 **Rule:** compute BOTH, present the range. If they disagree by >30%, flag which assumption drives the gap.
 
-**Warning:** if terminal value > **75%** of total EV, the model is essentially a multiple bet dressed as a DCF — lengthen the explicit period or flag low conviction. *(This read 80% until 2026-08-26. The engine has flagged at 75% — the conventional line — since the check was written, so the figure here was the one that was wrong, and the correction moves the threshold in the stricter direction. `financial_models` raises `terminal_value_high` at that boundary; the fixtures run 55.2–77.3%, and `0002_HK` at 77.3% is the one that trips it.)*
+**Warning:** if terminal value > **75%** of total EV, the model is essentially a multiple bet dressed as a DCF — lengthen the explicit period or flag low conviction. *(This read 80% until 2026-08-26. The engine has flagged at 75% — the conventional line — since the check was written, so the figure here was the one that was wrong, and the correction moves the threshold in the stricter direction. `financial_models` raises `terminal_value_high` at that boundary. The fixtures ran 55.2–77.3% then; they run 55.0–73.5% since 2026-12-13, when `0002_HK`, the one that tripped it, stopped being given a fair value. See the gap rule in §1.1.3.)*
 
 ### 1.1.4 Sensitivity tables (mandatory output)
 

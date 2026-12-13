@@ -305,3 +305,18 @@ def test_the_quote_dates_are_none_when_the_vendor_sends_nothing_usable():
     for key in ("ex_dividend_date", "dividend_payment_date", "earnings_date",
                 "earnings_date_end", "earnings_date_estimated"):
         assert q[key] is None, key
+
+
+def test_a_london_dividend_in_pence_is_shown_in_pounds():
+    """TSCO.L, 2026-12-13: 9.7p and 5.05p paid against a price of 5.444 pounds."""
+    f = load_fundamentals("AAPL")
+    f["info"].update(currency="GBP", quoteCurrency="GBp", currentPrice=5.444)
+    raw = {"currency": "GBp", "country": "United Kingdom", "vendor_yield": 0.0271,
+           "payments": [{"ex_date": "2026-05-14", "amount": 9.7},
+                        {"ex_date": "2026-10-15", "amount": 5.05}]}
+    out = dividends.summarise(f, raw, date(2026, 12, 13))
+    assert out["currency"] == "GBP"
+    assert out["history"]["trailing"]["amount"] == pytest.approx(0.1475)
+    assert out["history"]["trailing_yield"] == pytest.approx(0.0271, abs=1e-4)
+    assert out["history"]["yields_disagree"] is False
+    assert raw["payments"][0]["amount"] == 9.7     # the provider's copy is shared

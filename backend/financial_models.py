@@ -33,6 +33,17 @@ EQUITY_RISK_PREMIUM = 0.05
 TERMINAL_GROWTH = 0.025
 DEFAULT_TAX_RATE = 0.21
 
+# How far above terminal growth the model's own discount rate has to sit before a
+# fair value is given. All three models divide by that gap, and each shows a table
+# that moves the rate by up to a point and, in two of them, growth by up to half a
+# point. At 1.5 points or less the far corner of that table has no answer, so the
+# line is where the table already drew it and not a number chosen here.
+#
+# Measured live 2026-12-13 on about 100 companies: nine of the valued ones sat
+# under 1.0, all of them mainland state companies, at 7.5 to 29 times their price.
+# The next was at 1.29. See docs/limitations.md for what the line also costs.
+TERMINAL_SPREAD_MIN = 0.015
+
 # Long-run nominal GDP growth (~2% real + ~2% inflation), the line the
 # market-implied terminal growth is read against — reference doc §1.1.4: the
 # growth implied by an exit multiple should be below GDP growth, because nothing
@@ -244,7 +255,8 @@ def statement_to_market_fx(trading_currency, reporting_currency):
 
     Statements are denominated in `financialCurrency` and the shares trade in
     `currency`, and for a China-domiciled Hong Kong listing those differ — 0700.HK
-    reports CNY and trades HKD. Measured live 2026-08-10 against the quarterly
+    reports CNY and trades HKD. London's pence are already pounds by here; see
+    `data_provider.in_major_units`. Measured live 2026-08-10 against the quarterly
     statements, the split inside yfinance's `info` is:
 
         reporting currency   totalDebt, totalCash, totalRevenue, ebitda,
@@ -827,6 +839,32 @@ def _risk_free_ceiling_reading(revalue, rf_cap: float, anchor: float) -> dict | 
     # refusals that discarded the alternative entirely.
 
 
+def _spread_refusal(rate: float, growth: float, label: str) -> dict | None:
+    """The refusal for a discount rate too close to terminal growth, or None.
+
+    For the platform's own rates only. A caller who names a discount rate or a
+    terminal growth rate is asking what that rate gives, and
+    `solve_for_fair_value` sweeps terminal growth to half a point under the WACC
+    on purpose; both keep the plain `rate <= growth` check and nothing more.
+
+    `withheld` tells this refusal from the others: the model fits the company,
+    so the chart names it as not shown where a company without free cash flow
+    simply has no bar.
+    """
+    gap = round(rate - growth, 6)
+    if gap > TERMINAL_SPREAD_MIN:
+        return None
+    where = (f"only {gap * 100:.2f} percentage points above" if gap > 0 else "not above")
+    return {
+        "error": f"The {label} ({rate:.2%}) is {where} the {growth:.2%} growth this "
+                 "model assumes for ever. The model divides by that gap. With a rate "
+                 "one point lower and growth half a point higher there is no answer, "
+                 "and a small change in either moves the result a great deal, so no "
+                 "fair value is given.",
+        "withheld": "narrow_spread",
+    }
+
+
 def dcf_valuation(f: dict, growth_rate: float | None = None,
                   terminal_growth: float | None = None,
                   wacc_override: float | None = None,
@@ -939,6 +977,10 @@ def dcf_valuation(f: dict, growth_rate: float | None = None,
         # applied — see `_risk_free_ceiling_reading`.
         terminal_growth = min(TERMINAL_GROWTH, NOMINAL_GDP_GROWTH)
         terminal_growth_source = "platform_default"
+        if wacc_override is None:
+            refusal = _spread_refusal(wacc, terminal_growth, "WACC")
+            if refusal:
+                return refusal
         terminal_growth_alternative = _risk_free_ceiling_reading(
             lambda g: dcf_valuation(f, growth_rate, g, wacc_override,
                                               tax_rate, peers, market_bars),
@@ -1206,13 +1248,13 @@ def dcf_valuation(f: dict, growth_rate: float | None = None,
             # WACC error as the reciprocal *squared* — which is why a spread
             # deserves to be read, not just the share above it.
             #
-            # Published rather than thresholded, the same choice made for the
-            # beta regression's R² and interval on 2026-08-17 (e): a reader can
-            # weigh a narrow spread, and no cutoff between "fine" and "fragile"
-            # has any evidence behind it. Measured on `0002_HK` 2026-08-26,
-            # 2.76% at the US proxy rate against 1.12% at Hong Kong's own — a
-            # 50bp WACC error is worth 21% of the share price at the first and
-            # 55% at the second.
+            # Published for every company that gets a value. Until 2026-12-13
+            # there was no cutoff either, because none had evidence behind it;
+            # `TERMINAL_SPREAD_MIN` says what that evidence turned out to be and
+            # the platform's own rates are now refused below it. Measured on
+            # `0002_HK` 2026-08-26, 2.76% at the US proxy rate against 1.12% at
+            # Hong Kong's own — a 50bp WACC error is worth 21% of the share
+            # price at the first and 55% at the second.
             "terminal_spread": round(wacc - terminal_growth, 4),
             # Equity priced below debt, which cannot be true of the same
             # company: a lender is senior to a shareholder, so a share cannot
@@ -1532,6 +1574,10 @@ def excess_returns_valuation(f: dict, roe: float | None = None,
         # applied — see `_risk_free_ceiling_reading`.
         terminal_growth = min(TERMINAL_GROWTH, NOMINAL_GDP_GROWTH)
         terminal_growth_source = "platform_default"
+        if cost_of_equity_override is None:
+            refusal = _spread_refusal(ke, terminal_growth, "cost of equity")
+            if refusal:
+                return refusal
         terminal_growth_alternative = _risk_free_ceiling_reading(
             lambda g: excess_returns_valuation(f, roe, g, cost_of_equity_override,
                                                          tax_rate, peers, market_bars),
@@ -1915,6 +1961,10 @@ def dividend_discount_valuation(f: dict, growth_rate: float | None = None,
         # applied — see `_risk_free_ceiling_reading`.
         terminal_growth = min(TERMINAL_GROWTH, NOMINAL_GDP_GROWTH)
         terminal_growth_source = "platform_default"
+        if cost_of_equity_override is None:
+            refusal = _spread_refusal(ke, terminal_growth, "cost of equity")
+            if refusal:
+                return refusal
         terminal_growth_alternative = _risk_free_ceiling_reading(
             lambda g: dividend_discount_valuation(f, growth_rate, g,
                                                             cost_of_equity_override,

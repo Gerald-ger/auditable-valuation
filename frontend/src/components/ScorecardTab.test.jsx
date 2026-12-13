@@ -262,6 +262,56 @@ describe('ScorecardTab', () => {
     expect(container.querySelector('.ff-axis')).toBeNull();
   });
 
+  it('says a withheld fair value is not shown, which is not the same as not applicable', async () => {
+    const { container } = await mount({
+      compsBody: comps({
+        football_field: [
+          { method: 'DCF', not_applicable: true, reason: 'Does not apply to a financials bank.' },
+          {
+            method: 'Excess return', not_applicable: true, withheld: true,
+            reason: 'The cost of equity (3.49%) is only 0.99 percentage points above the growth.',
+          },
+        ],
+      }),
+    });
+    const notes = [...container.querySelectorAll('.ff-skipped')].map((el) => el.textContent);
+    expect(notes[0]).toContain('DCF: not applicable.');
+    expect(notes[1]).toContain('Excess return: not shown. The cost of equity (3.49%)');
+  });
+
+  it('says a fair value is likely too high where the risk-free rate is below growth', async () => {
+    // 0700.HK live on 2026-12-13. The row's method carries its basis in brackets,
+    // which belongs on the bar and not in a sentence.
+    const lowRate = {
+      risk_free_rate: 0.0092, terminal_growth: 0.025, currency: 'CNY',
+      fair_value: 755.61, fair_value_at_rate: 587.08,
+    };
+    const bar = { method: 'DCF (sensitivity 25th–75th + growth)', low: 600, high: 900, mid: 755 };
+    const { container, unmount } = await mount({
+      compsBody: comps({ football_field: [{ ...bar, low_rate: lowRate }] }),
+    });
+    const note = container.querySelector('.notice-banner').textContent;
+    expect(note).toContain('The DCF fair value is likely too high.');
+    expect(note).toContain('is 0.92%, below the 2.50%');
+    expect(note).toContain('it would be 587.08 and not 755.61.');
+    unmount();
+
+    const without = await mount({
+      compsBody: comps({ football_field: [{ ...bar, low_rate: null }] }),
+    });
+    expect(without.container.querySelector('.notice-banner')).toBeNull();
+  });
+
+  it('says which unit it is in when the exchange quotes in pence', async () => {
+    const { container, unmount } = await mount({
+      compsBody: comps({ price_unit: { quoted: 'GBp', shown: 'GBP' } }),
+    });
+    expect(container.textContent).toContain('quotes this share in GBp, a hundredth of 1 GBP.');
+    unmount();
+    const without = await mount({ compsBody: comps({ price_unit: null }) });
+    expect(without.container.textContent).not.toContain('a hundredth of');
+  });
+
   it('names the two methods that actually disagreed, rather than assuming a DCF', async () => {
     // The note under a LOW verdict used to read "A discounted cash flow and
     // trading comps measure different things". That was safe while a DCF was
@@ -495,9 +545,17 @@ describe('the scorecard in Chinese', () => {
     }),
     compsBody: comps({
       peers: [{ ticker: 'MSFT' }], failed_tickers: ['XYZ'],
+      price_unit: { quoted: 'GBp', shown: 'GBP' },
       football_field: [
-        { method: DCF, low: 104, high: 143, mid: 122, independent: false, degenerate: false },
+        {
+          method: DCF, low: 104, high: 143, mid: 122, independent: false, degenerate: false,
+          low_rate: {
+            risk_free_rate: 0.0092, terminal_growth: 0.025, currency: 'CNY',
+            fair_value: 122, fair_value_at_rate: 101,
+          },
+        },
         { method: 'Excess return (ROE x cost of equity, 25th-75th)', not_applicable: true, reason: '\u00a7' },
+        { method: 'Dividend discount', not_applicable: true, withheld: true, reason: '\u00a7' },
         {
           method: PEERS, low: 240, high: 260, mid: 250, envelope_low: 200, envelope_high: 300,
           peers_used: 6, peers_min: 2, multiples_used: 4, equity_basis_note: '\u00a7',
