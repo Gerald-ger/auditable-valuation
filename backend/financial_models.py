@@ -2431,6 +2431,11 @@ def solve_for_fair_value(f: dict, target_value: float, param: str,
     Returns None when the target lies outside what `param` can reach inside
     `[lo, hi]`. That is a result, not a failure: "no rate in this band gets you
     there" is exactly what makes a gap irreconcilable rather than merely large.
+
+    `peers` and `market_bars` have to be the ones the headline was built with.
+    They set the beta, so leaving one out solves a different valuation from the
+    one on the page: until 2026-12-13 both callers left out the bars, and 0700.HK
+    was solved from 1,777.69 where its fair value read 755.61.
     """
     def fair_value(x: float):
         out = dcf_valuation(f, peers=peers, market_bars=market_bars, **{param: x})
@@ -2470,7 +2475,8 @@ RECONCILED_UPSIDE_TOLERANCE = 0.10
 GROWTH_PLAUSIBILITY_FACTOR = 1.5
 
 
-def reconcile_to_price(f: dict, dcf: dict, peers: list[dict] | None = None) -> dict:
+def reconcile_to_price(f: dict, dcf: dict, peers: list[dict] | None = None,
+                       market_bars: tuple[list[dict], list[dict]] | None = None) -> dict:
     """Which single assumption, moved alone, would make the DCF equal the price.
 
     Measured across eighteen large caps 2026-08-13, a DCF far below the market
@@ -2521,10 +2527,11 @@ def reconcile_to_price(f: dict, dcf: dict, peers: list[dict] | None = None) -> d
 
     wacc = a["wacc_used"]
     out["required_terminal_growth"] = solve_for_fair_value(
-        f, price, "terminal_growth", -0.02, wacc - 0.005, peers, rising=True)
+        f, price, "terminal_growth", -0.02, wacc - 0.005, peers, rising=True,
+        market_bars=market_bars)
     out["required_growth_rate"] = solve_for_fair_value(
         f, price, "growth_rate", GROWTH_VALIDITY_RANGE[0], GROWTH_VALIDITY_RANGE[1],
-        peers, rising=True)
+        peers, rising=True, market_bars=market_bars)
 
     tg, g1 = out["required_terminal_growth"], out["required_growth_rate"]
     raw = used

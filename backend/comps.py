@@ -1281,7 +1281,9 @@ def price_gap_bridge(dcf: dict, price: float | None) -> dict | None:
 
 
 def reconciling_growth(target_fund: dict, target_value: float,
-                       peers: list[dict] | None = None) -> float | None:
+                       peers: list[dict] | None = None,
+                       market_bars: tuple[list[dict], list[dict]] | None = None
+                       ) -> float | None:
     """The growth rate at which the DCF would agree with `target_value`.
 
     This is the answer to "the methods disagree, now what". The reference doc
@@ -1305,4 +1307,5 @@ def reconciling_growth(target_fund: dict, target_value: float,
     """
     return fm.solve_for_fair_value(
         target_fund, target_value, "growth_rate",
-        fm.GROWTH_VALIDITY_RANGE[0], fm.GROWTH_VALIDITY_RANGE[1], peers, rising=True)
+        fm.GROWTH_VALIDITY_RANGE[0], fm.GROWTH_VALIDITY_RANGE[1], peers, rising=True,
+        market_bars=market_bars)

@@ -1244,3 +1244,30 @@ def test_the_endpoint_says_when_the_price_is_restated(wired_endpoint, monkeypatc
     monkeypatch.setattr(main, "_market_bars", lambda ticker: None)
     result = wired_endpoint("BP.L", peer_list="MSFT")
     assert result["price_unit"] == {"quoted": "GBp", "shown": "GBP"}
+
+
+def test_the_rates_that_close_the_gap_are_solved_on_the_headlines_own_beta(
+        wired_endpoint, monkeypatch):
+    """Put back into the model the page shows, each has to give what it claims.
+
+    The solver was not given the price history, so it fell back to the vendor's
+    beta: 0700.HK's page said growth of -27.0% would close its gap, and at that
+    rate the DCF on the same page came nowhere near the price (2026-12-13).
+    """
+    monkeypatch.setattr(comps.provider, "get_peer_snapshot",
+                        # cheap enough that the methods disagree, which is when it is solved
+                        lambda t: snapshot(t, pe_trailing=9.0, pe_forward=8.0,
+                                           price_to_book=1.4, ev_to_ebitda=6.0))
+    f, bars = load_fundamentals("0700_HK"), load_market_bars("0700_HK")
+    result = wired_endpoint("0700.HK", peer_list="A,B,C,D")
+    tri = result["triangulation"]
+
+    def at(growth=None, terminal=None):
+        return fm.dcf_valuation(f, market_bars=bars, growth_rate=growth,
+                                terminal_growth=terminal)["fair_value_per_share"]
+    closing, price = tri["price_reconciliation"], result["current_price"]
+    assert at(closing["required_growth_rate"]) == pytest.approx(price, rel=2e-3)
+    assert at(terminal=closing["required_terminal_growth"]) == pytest.approx(price, rel=2e-3)
+    peer_mid = next(r["mid"] for r in result["football_field"]
+                    if r["method"].startswith("Peer multiples"))
+    assert at(tri["reconciling_growth"]) == pytest.approx(peer_mid, rel=2e-3)

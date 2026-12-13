@@ -17,6 +17,33 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-13 (n) - What closes the gap was solved on another beta
+
+Found while checking (m), and older than it.
+
+**Fixed:** the Scorecard names the growth rate at which the DCF would equal the price, and the one at
+which it would meet the peer multiples. Both were solved without the price history the DCF itself
+uses, so the solver fell back to Yahoo's beta and started from a different fair value than the one on
+the page. `reconcile_to_price` and `reconciling_growth` take the same history now. It matters more
+since (m): on the other beta a company could be refused a fair value while the page shows one.
+
+**Measured** live, 2026-12-13, growth in year one that would close the gap to the price:
+
+| | fair value shown | the solver started from | before | after |
+|---|---|---|---|---|
+| 0700.HK | 755.61 | 1,777.69 | -27.0% | -11.1% |
+| 9999.HK | 550.54 | 881.77 | -34.2% | -26.2% |
+| 0003.HK | 8.68 | 6.63 | 2.6% | -1.5% |
+| KO | 18.62 | 15.94 | 32.9% | 29.6% |
+| AAPL | 154.73 | 155.18 | 28.4% | 28.5% |
+
+No score, fair value or verdict moved on the ten companies read.
+
+**Tests:** 1 backend, through the endpoint: each rate it names is put back into the DCF and has to
+give the price. Leaving the history out in any of the five places fails it.
+
+**Suites:** backend **956** (1 new), frontend **417** (unchanged).
+
 ## 2026-12-13 (m) - No fair value where a small error decides it, and London in one unit
 
 The two faults (k) left open, and the numbers behind the first.

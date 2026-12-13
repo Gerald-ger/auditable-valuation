@@ -772,7 +772,7 @@ def comps_endpoint(ticker: str, peer_list: str = ""):
     # for a bank or a REIT there is no gap to explain, there is no model.
     if result["dcf_applicable"]:
         result["triangulation"]["price_reconciliation"] = \
-            financial_models.reconcile_to_price(f, dcf, peer_betas)
+            financial_models.reconcile_to_price(f, dcf, peer_betas, bars)
         # The same question as arithmetic rather than as a verdict: what our
         # number is, what the one justifiable adjustment does to it, and how
         # much distance is left over. Shown ahead of the conviction grade,
@@ -787,7 +787,7 @@ def comps_endpoint(ticker: str, peer_list: str = ""):
         core = next((r for r in result["football_field"]
                      if r["method"].startswith("Peer multiples")), None)
         tri["reconciling_growth"] = comps.reconciling_growth(
-            f, core["mid"], peer_betas) if core else None
+            f, core["mid"], peer_betas, bars) if core else None
         tri["growth_used"] = dcf.get("assumptions", {}).get("growth_rate_year1")
         tri["growth_source"] = dcf.get("assumptions", {}).get("growth_source")
         # The other half of the explanation: the two anchors disagree partly
