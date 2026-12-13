@@ -1271,3 +1271,10 @@ def test_the_rates_that_close_the_gap_are_solved_on_the_headlines_own_beta(
     peer_mid = next(r["mid"] for r in result["football_field"]
                     if r["method"].startswith("Peer multiples"))
     assert at(tri["reconciling_growth"]) == pytest.approx(peer_mid, rel=2e-3)
+
+
+def test_a_bar_never_runs_below_zero():
+    """ED's sensitivity table goes under zero at its highest rates (2026-12-13)."""
+    grid = {"sensitivity": {"rows": [{"values": [-13.0, -9.0, -5.0, 6.0, 40.0]}]}}
+    assert comps._dcf_band(grid)[:2] == (0.0, 23.0)
+    assert comps._excess_return_band(grid)[:2] == (0.0, 23.0)

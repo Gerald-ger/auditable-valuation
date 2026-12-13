@@ -431,6 +431,31 @@ describe('ModelsTab', () => {
     expect(panel.querySelector('.dcf-result')).toBeNull();
   });
 
+  it('offers no rate to type where the statements predate a merger', async () => {
+    // Any rate would divide one company's cash flow by two companies' shares.
+    const refused = { error: 'There are 1.85 times as many shares now.', withheld: 'shares_issued' };
+    const { container } = await mount({
+      analysisBody: analysis({ dcf: refused, excess_return: refused }),
+    });
+    expect(container.querySelector('.dcf-panel .notice-banner').textContent).toContain('1.85 times');
+    expect(container.querySelector('.intrinsic-panel .notice-banner').textContent).toContain('1.85 times');
+    expect(container.textContent).not.toContain('to see what the model gives');
+    expect(container.textContent).not.toContain('does not apply to this company type');
+  });
+
+  it('prints a cell below zero as nothing left, not as a negative price', async () => {
+    const { container } = await mount({
+      analysisBody: analysis({
+        dcf: dcf({
+          sensitivity: { ...DCF_BASE.sensitivity, rows: [{ wacc: 0.0655, values: [-13.2, 0, 4.1, 9, null] }] },
+        }),
+      }),
+    });
+    const cells = [...container.querySelectorAll('.dcf-panel .sens-table tbody tr')][0];
+    expect([...cells.querySelectorAll('td')].slice(1).map((td) => td.textContent))
+      .toEqual(['≤ 0', '≤ 0', '4.1', '9', '—']);
+  });
+
   it('does not tell a bank whose value is withheld that no model fits it', async () => {
     const { container } = await mount({
       analysisBody: analysis({

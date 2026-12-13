@@ -148,9 +148,16 @@ def extract_metrics(f: dict,
     if fx_mismatch and fx is None:
         flags.append("fx_rate_unavailable")
 
+    # The same rule for a company whose last full-year statements are older than a
+    # large share issue, which is nearly always a merger: one company's cash flow
+    # over two companies' market cap.
+    issued = fm.shares_issued_since_statements(f)
+    if issued:
+        flags.append("shares_issued_since_statements")
+
     def to_market(value):
         """A statement figure expressed in the currency market cap is quoted in."""
-        return value * fx if value is not None and fx is not None else None
+        return value * fx if value is not None and fx is not None and not issued else None
 
     m = {}
     # eps and price are both trading-currency, so this one needs no conversion
@@ -421,6 +428,7 @@ def score_company(f: dict, dcf: dict | None = None,
     pillar_names = {"V": "valuation", "Q": "quality", "H": "health",
                     "G": "growth", "M": "momentum"}
     pillars, missing = {}, []
+    model = {"dcf_upside_pct": dcf, "valuation_upside_pct": valuation}
     for pillar, metric_list in profile["metrics"].items():
         detail, scores = {}, []
         for metric in metric_list:
@@ -439,6 +447,14 @@ def score_company(f: dict, dcf: dict | None = None,
                     and "no_interest_expense" in flags:
                 s = float(max(score for _, score in anchors))
                 note = "no interest expense"
+            # The model found nothing left for shareholders, so there is no
+            # upside to print, and it is the worst answer it can give. Left out,
+            # the metric would lift the score of a company for owing more than
+            # the model says it is worth.
+            if s is None and metric in ("dcf_upside_pct", "valuation_upside_pct") \
+                    and (model.get(metric) or {}).get("withheld") == "below_zero":
+                s = float(min(score for _, score in anchors))
+                note = "nothing left for shareholders"
             if s is None:
                 missing.append(metric)
             else:

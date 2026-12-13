@@ -14,6 +14,7 @@ load does not fan out into peer fetches it did not ask for.
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
 from statistics import median
@@ -839,6 +840,101 @@ def _risk_free_ceiling_reading(revalue, rf_cap: float, anchor: float) -> dict | 
     # refusals that discarded the alternative entirely.
 
 
+# How many more shares than at the last full-year balance sheet before the two are
+# treated as belonging to different companies. 20% is the exchanges' own line: an
+# issue of that size needs a shareholder vote (NYSE Listed Company Manual 312.03(c),
+# Nasdaq Rule 5635(a)). Measured live 2026-12-13, the count had moved by at most 16%
+# on 118 companies apart from KMB at 1.85 times, and seven known share-paid mergers
+# and issues read 1.29 to 2.05.
+SHARES_ISSUED_LINE = 1.20
+# Ten times as many is a different unit and not an issue: Berkshire's statements
+# count A shares and the listing is B.
+SHARES_UNIT_LINE = 10
+
+
+def shares_issued_since_statements(f: dict) -> dict | None:
+    """`{"ratio", "period"}` where a large share issue postdates the statements, or None.
+
+    After a merger paid in shares the statements are the acquirer's alone until
+    the next annual report, while the share count is the combined company's from
+    the day it closes. KMB on 2026-12-13: 331.9m shares in its 2025 statements
+    and 613.7m trading, so a year's cash flow from before was divided by the
+    shares from after. Its growth forecast jumped with it, 70.1% for a year that
+    adds the other company's sales, which is how it read 988.14 against 104.65.
+
+    The *listed* count is compared, not `share_count`. That one also includes
+    partnership units a company may have had all along, and reads CVNA 1.55 and
+    CHTR 1.41 times their statements with nothing having happened.
+
+    None where the comparison cannot be made: a US listing of a company that
+    reports in another currency may trade in receipts worth a fraction of a
+    share, and a split after the balance sheet leaves the filed count on the old
+    basis until the next report (SNDK, 7.8 times on 2026-12-13). A whole multiple
+    is such a receipt too, whatever the currency: Yahoo works its count out from
+    the shares, so NGLOY reads 2.000000, and an issue does not land on one.
+    """
+    info = f.get("info", {}) or {}
+    filed = statements.series(f.get("balance_sheet", {}) or {}, "Ordinary Shares Number")
+    listed = info.get("sharesOutstanding")
+    if not filed or not listed or not filed[-1][1] or filed[-1][1] <= 0:
+        return None
+    if info.get("currency") != info.get("financialCurrency") \
+            and "." not in (f.get("ticker") or ""):
+        return None
+    period, count = filed[-1]
+    split = info.get("lastSplitDate")
+    if split and datetime.fromtimestamp(split, timezone.utc).strftime("%Y-%m-%d") > period:
+        return None
+    ratio = listed / count
+    if not SHARES_ISSUED_LINE <= ratio < SHARES_UNIT_LINE \
+            or abs(ratio - round(ratio)) < 1e-4:
+        return None
+    return {"ratio": round(ratio, 2), "period": period}
+
+
+def _shares_refusal(f: dict) -> dict | None:
+    """The refusal for statements older than a large share issue, or None.
+
+    Whatever rates the reader types: no rate mends a cash flow and a share count
+    that belong to two different companies.
+    """
+    issued = shares_issued_since_statements(f)
+    if not issued:
+        return None
+    return {
+        "error": f"There are {issued['ratio']:.2f} times as many shares now as on the "
+                 f"balance sheet of {issued['period']}, the last full-year statements. A "
+                 "merger paid for in shares does that. The figures this model starts from "
+                 "are from before and the shares are from after, so a value per share "
+                 "would mix two companies. It can be worked out again once the next "
+                 "annual report is in.",
+        "withheld": "shares_issued",
+    }
+
+
+def _below_zero_refusal(per_share: float | None, claims: str) -> dict | None:
+    """The refusal for a value per share of nothing or less, or None.
+
+    A share cannot be worth less than zero, so the figure is a statement about
+    the model and not about the share. DUK read -61.94 on 2026-12-13: a utility
+    that borrows to build, with a free cash flow held down by the building.
+
+    `equity_per_share` still carries the figure, for two readers. The solver
+    crosses zero on its way to a price and needs the number there, and the score
+    has to keep counting the metric: a missing one would raise the score of the
+    company with the most debt.
+    """
+    if per_share is None or per_share > 0:
+        return None
+    return {
+        "error": f"{claims}, so nothing is left for a share. A share cannot be worth "
+                 "less than zero: this says the model does not fit the company at these "
+                 "rates, and no fair value is given.",
+        "withheld": "below_zero",
+        "equity_per_share": round(per_share, 2),
+    }
+
+
 def _spread_refusal(rate: float, growth: float, label: str) -> dict | None:
     """The refusal for a discount rate too close to terminal growth, or None.
 
@@ -847,9 +943,9 @@ def _spread_refusal(rate: float, growth: float, label: str) -> dict | None:
     `solve_for_fair_value` sweeps terminal growth to half a point under the WACC
     on purpose; both keep the plain `rate <= growth` check and nothing more.
 
-    `withheld` tells this refusal from the others: the model fits the company,
-    so the chart names it as not shown where a company without free cash flow
-    simply has no bar.
+    `withheld` tells this refusal and the two above from the rest: the company has
+    what the model needs, so the chart names it as not shown where a company
+    without free cash flow simply has no bar.
     """
     gap = round(rate - growth, 6)
     if gap > TERMINAL_SPREAD_MIN:
@@ -897,6 +993,9 @@ def dcf_valuation(f: dict, growth_rate: float | None = None,
     if not fcf or fcf <= 0:
         return {"error": "No positive free cash flow available — DCF not applicable "
                          "(see reference doc: use relative valuation instead)."}
+    refusal = _shares_refusal(f)
+    if refusal:
+        return refusal
 
     growth_source = "user"
     # What the primary source published, retained so a rejection stays visible:
@@ -1044,6 +1143,13 @@ def dcf_valuation(f: dict, growth_rate: float | None = None,
                 else "converted" if fx is not None else "rate_unavailable")
     conv = fx if fx is not None else 1.0
     fair_value = equity_value * conv / shares if shares else None
+    refusal = _below_zero_refusal(
+        fair_value, f"This model puts the whole business at {ev / 1e9:,.1f}bn "
+                    f"{info.get('financialCurrency') or ''}".rstrip()
+                    + f", less than the {bridge_deduction / 1e9:,.1f}bn of net debt and other "
+                      "claims that come before shareholders")
+    if refusal:
+        return refusal
 
     # Cross-check: what exit multiple does the perpetuity terminal value imply?
     # A perpetuity that only works by exiting far above today's trading multiple
@@ -1531,6 +1637,10 @@ def excess_returns_valuation(f: dict, roe: float | None = None,
                          "issuer is an option on recovering solvency rather than "
                          "a going concern earning a stable spread."}
 
+    refusal = _shares_refusal(f)
+    if refusal:
+        return refusal
+
     book = history[-1]["equity"]
     roes = [h["roe"] for h in history]
     roe_normalised = sum(roes) / len(roes)
@@ -1602,6 +1712,11 @@ def excess_returns_valuation(f: dict, roe: float | None = None,
                 else "converted" if fx is not None else "rate_unavailable")
     conv = fx if fx is not None else 1.0
     fair_value = equity_value * conv / shares if shares else None
+    refusal = _below_zero_refusal(
+        fair_value, "The returns this model expects below the cost of equity use up the "
+                    "whole of the book value")
+    if refusal:
+        return refusal
     comparable = fair_value and price and fx_basis != "rate_unavailable"
 
     def _fair_value_at(r: float, k: float | None = None) -> float | None:
@@ -2439,6 +2554,8 @@ def solve_for_fair_value(f: dict, target_value: float, param: str,
     """
     def fair_value(x: float):
         out = dcf_valuation(f, peers=peers, market_bars=market_bars, **{param: x})
+        if out.get("withheld") == "below_zero":
+            return out["equity_per_share"]
         return None if out.get("error") else out.get("fair_value_per_share")
 
     f_lo, f_hi = fair_value(lo), fair_value(hi)

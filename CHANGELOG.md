@@ -17,6 +17,48 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-14 - A merger's shares, and a value below zero
+
+The two faults (m) found and left. The first turned out to be wider than the growth rate.
+
+**No fair value where the share count has outrun the statements.** KMB read 988.14 against 104.65.
+Its forecast revenue growth of 70.1% is a merger's, but so is its share count: 613.7m trading,
+331.9m on the balance sheet the model starts from. Taking out the growth alone would have left one
+company's cash flow divided by two companies' shares, which is what every other recent share-paid
+merger was getting, in the opposite direction. The DCF and the excess return model now refuse where
+the listed count is 1.2 times the last full-year balance sheet's, or more. That is the size of issue
+NYSE and Nasdaq put to a vote. The dividend model reads the filed count on both sides and is not
+affected.
+
+| live, 2026-12-13 | shares now / filed | fair value before | price | score |
+|---|---|---|---|---|
+| KMB | 1.85 | 988.14 | 104.65 | 66 -> 67 |
+| SM | 2.05 | 13.92 | 27.08 | 64 -> 73 |
+| PNFP | 1.95 | 40.20 | 84.65 | 66 -> 73 |
+| FITB | 1.37 | 34.52 | 46.32 | 66 -> 71 |
+| HBAN | 1.29 | 13.33 | 12.64 | 68 -> 71 |
+| DVN | 1.83 | none | 40.91 | 62 -> 70 |
+
+- **The scores rise because the free-cash-flow yield goes too,** for the same reason, as it already
+  did where no exchange rate could be had. The Scorecard carries a flag.
+- **What is not a share issue** was the larger part of the work. On 118 companies ordinary change
+  reached 1.16. Left alone: partnership units a company had all along (CVNA, CHTR), receipts worth a
+  part of a share (SNY, NGLOY), Berkshire's two classes, and a split Yahoo has not yet carried back
+  into the older statements (SNDK, 8 for 1 on 2026-11-20).
+
+**No negative fair value.** DUK read -61.94, -148.8%. The page says the model puts the business below
+its debt. The score does not move: the metric takes the lowest mark, as it did. A cell of a
+sensitivity table at or under zero reads "≤ 0", and no bar on the chart starts below zero.
+
+**Changed for callers:** `withheld` has two new values, `shares_issued` and `below_zero`, and `info` a
+54th key, `lastSplitDate`, `null` in the fixtures.
+
+**Not caught,** and in `docs/limitations.md`: mergers paid in cash, and those under the line.
+
+**Tests:** 13 backend, 2 frontend. Thirteen ways of undoing the change each failed a test.
+
+**Suites:** backend **969** (13 new), frontend **419** (2 new).
+
 ## 2026-12-13 (n) - What closes the gap was solved on another beta
 
 Found while checking (m), and older than it.

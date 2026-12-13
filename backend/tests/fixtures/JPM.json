@@ -665,6 +665,7 @@
   "freeCashflow": null,
   "grossMargins": 0.0,
   "impliedSharesOutstanding": null,
+  "lastSplitDate": null,
   "industry": "Banks - Diversified",
   "longName": "JPMorgan Chase & Co.",
   "marketCap": 954931740672,

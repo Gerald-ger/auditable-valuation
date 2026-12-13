@@ -6,6 +6,9 @@ import { ReadingGuide, Glossary } from './Guide';
 import LowRateNote from './LowRateNote';
 import { MODELS_GUIDE } from '../guide';
 
+/** A cell of a sensitivity table. Below zero the model leaves nothing for a share. */
+const perShare = (v) => (v == null ? '—' : v <= 0 ? '≤ 0' : num(v));
+
 /**
  * What LowRateNote needs from a model's own result, or null where it has nothing to say.
  *
@@ -844,10 +847,14 @@ function BaseYearPanel({ dcf }) {
                   On this company&rsquo;s {b.periods}-year average margin
                   {hasSbc && <>, net of stock comp</>}, at today&rsquo;s revenue
                 </td>
-                <td><b>{num(b.fair_value_normalised)}</b> {ccy}</td>
+                <td><b>{perShare(b.fair_value_normalised)}</b> {ccy}</td>
                 <td>
-                  {b.fair_value_normalised_upside_pct > 0 ? '+' : ''}
-                  {num(b.fair_value_normalised_upside_pct, 1)}%
+                  {b.fair_value_normalised > 0 ? (
+                    <>
+                      {b.fair_value_normalised_upside_pct > 0 ? '+' : ''}
+                      {num(b.fair_value_normalised_upside_pct, 1)}%
+                    </>
+                  ) : '—'}
                 </td>
               </tr>
             </tbody>
@@ -1018,7 +1025,7 @@ function IntrinsicPanel({ analysis, ticker }) {
       <div className="panel intrinsic-panel">
         <div className="panel-title">{title}</div>
         <div className="notice-banner">{v.error}</div>
-        {v.withheld ? (
+        {v.withheld === 'shares_issued' ? null : v.withheld ? (
           <div className="chart-note">
             Type a cost of equity or a terminal growth rate below to see what the model gives
             at a rate of your own.
@@ -1284,7 +1291,7 @@ function IntrinsicPanel({ analysis, ticker }) {
                         : 'cell-down'
                   }
                 >
-                  {cell === null ? '—' : num(cell)}
+                  {perShare(cell)}
                 </td>
               ))}
             </tr>
@@ -1338,7 +1345,7 @@ function IntrinsicPanel({ analysis, ticker }) {
                       cell === null ? '' : cell >= v.current_price ? 'cell-up' : 'cell-down'
                     }
                   >
-                    {cell === null ? '—' : num(cell)}
+                    {perShare(cell)}
                   </td>
                 ))}
               </tr>
@@ -1522,10 +1529,13 @@ export default function ModelsTab({ ticker }) {
         {dcf?.withheld ? (
           <>
             <div className="notice-banner">{dcf.error}</div>
-            <div className="chart-note">
-              Type a WACC or a terminal growth rate above to see what the model gives at a rate
-              of your own.
-            </div>
+            {/* No rate mends statements and shares that belong to two companies. */}
+            {dcf.withheld !== 'shares_issued' && (
+              <div className="chart-note">
+                Type a WACC or a terminal growth rate above to see what the model gives at a rate
+                of your own.
+              </div>
+            )}
           </>
         ) : dcf?.error ? (
           /* An override the model could not run is the user's own input coming
@@ -1596,7 +1606,7 @@ export default function ModelsTab({ ticker }) {
                             v === null ? '' : v >= dcf.current_price ? 'cell-up' : 'cell-down'
                           }
                         >
-                          {v === null ? '—' : num(v)}
+                          {perShare(v)}
                         </td>
                       ))}
                     </tr>
@@ -1689,7 +1699,7 @@ export default function ModelsTab({ ticker }) {
                               v === null ? '' : v >= dcf.current_price ? 'cell-up' : 'cell-down'
                             }
                           >
-                            {v === null ? '—' : num(v)}
+                            {perShare(v)}
                           </td>
                         ))}
                       </tr>

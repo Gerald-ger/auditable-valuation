@@ -31,6 +31,7 @@ export const WORDS = {
   // scoring.extract_metrics and score_company
   flags: [
     msg('fcf_from_info_unverified_period'), msg('fx_rate_unavailable'),
+    msg('shares_issued_since_statements'),
     msg('roe_skipped_negative_equity'), msg('fcf_conversion_period_mismatch'),
     msg('no_interest_expense'), msg('debt_equity_skipped_negative_equity'),
     msg('rel_52w_change_from_vendor_scalars'), msg('ffo_yield_is_proxy'),
@@ -38,7 +39,7 @@ export const WORDS = {
     msg('dupont_leverage_cap_applied'),
   ],
   // scoring.score_company, in place of a ratio that does not exist
-  notes: [msg('no interest expense')],
+  notes: [msg('no interest expense'), msg('nothing left for shareholders')],
   // forensics.py
   bands: [
     msg('safe'), msg('grey'), msg('distress'), msg('strong'), msg('middling'), msg('weak'),

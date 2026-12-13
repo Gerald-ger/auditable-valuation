@@ -127,6 +127,21 @@ it is a bug in this file.
   `JD`, `0002.HK`, `0006.HK` and `1038.HK`. **The last two lose a figure that was plausible**, 0.73
   and 0.79 of their price; a line drawn on the gap cannot tell them apart. Scores moved by up to
   five points and no tier changed. A company near the line can cross it as rates move.
+- **No fair value is given between a share-paid merger and the next annual report** (2026-12-14).
+  The statements are the buyer's alone and the share count is both companies', so a value per share
+  would divide one by the other. The line is 1.2 times the shares on the last full-year balance
+  sheet, the size of issue US exchanges put to a vote. It catches KMB, DVN, SM, PNFP, FITB and HBAN
+  (1.29 to 2.05 times), and a company that issued as much for cash, which reads the same from here.
+  The Scorecard drops its free-cash-flow and FFO yields for them and says so in a flag; the
+  multiples Yahoo works out, and Altman Z, still set a market cap from after against statements
+  from before. **Three cases are missed:** a merger paid in cash (KDP, whose cash flow is from
+  before and whose debt is from after), one under the line (GPN, 1.12), and any company whose
+  shares split after its balance sheet, since Yahoo restates the older count only at the next
+  report.
+- **A value per share below zero is withheld, and still counts against the score** (2026-12-14). It
+  means the model puts the business below its debt, as it does for DUK, whose free cash flow is held
+  down by what it builds. The metric takes the lowest score, as it did when the figure was printed,
+  because leaving it out would raise the score of a company for owing more.
 - **Fair value is likely too high for every company that reports in renminbi, and says so**
   (2026-12-13). China's risk-free rate is 0.92% after its sovereign spread and the models grow at
   2.5% for ever. Of 26 such companies with a fair value, the median came out at 3.7 times the

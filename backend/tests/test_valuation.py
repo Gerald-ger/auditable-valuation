@@ -3060,3 +3060,79 @@ def test_a_rate_the_reader_names_is_never_withheld():
     assert fm.dcf_valuation(f, market_bars=bars, growth_rate=0.03)["withheld"]
     assert fm.dcf_valuation(f, market_bars=bars, wacc_override=0.035)["fair_value_per_share"] > 0
     assert fm.dcf_valuation(f, market_bars=bars, terminal_growth=0.025)["fair_value_per_share"] > 0
+
+
+# ── shares issued after the statements, and a value below zero (2026-12-13) ──
+
+def _issued(stem="AAPL", ratio=1.85, **info):
+    """`stem` with `ratio` times the shares its last balance sheet counts."""
+    f = load_fundamentals(stem)
+    period = max(f["balance_sheet"])
+    filed = f["balance_sheet"][period]["Ordinary Shares Number"]
+    f["info"].update({"sharesOutstanding": filed * ratio, **info})
+    return f, period
+
+
+def test_a_share_issue_after_the_statements_gives_no_value_per_share():
+    """KMB, 2026-12-13: 613.7m shares trading against 331.9m in its 2025 statements,
+    and a fair value of 988.14 against 104.65."""
+    f, period = _issued()
+    assert fm.shares_issued_since_statements(f) == {"ratio": 1.85, "period": period}
+    out = fm.dcf_valuation(f)
+    assert out["withheld"] == "shares_issued"
+    assert f"1.85 times as many shares now as on the balance sheet of {period}" in out["error"]
+    # No rate the reader types makes it one company again.
+    assert fm.dcf_valuation(f, wacc_override=0.09, terminal_growth=0.02) == out
+    bank, _ = _issued("JPM")
+    assert fm.excess_returns_valuation(bank)["withheld"] == "shares_issued"
+    # The dividend model reads the filed count on both sides, so it is not affected.
+    reit, _ = _issued("O")
+    assert fm.dividend_discount_valuation(reit) == fm.dividend_discount_valuation(
+        load_fundamentals("O"))
+
+
+@pytest.mark.parametrize("case", [
+    dict(ratio=1.19),                                       # ordinary drift: 1.16 is the most seen
+    dict(ratio=976.07),                                     # BRK-B counts A shares in its statements
+    dict(ratio=2.0),                                        # a receipt worth half a share
+    dict(ratio=1.988, financialCurrency="EUR"),             # SNY, the same in another currency
+    dict(ratio=7.797, lastSplitDate=4102444800),            # SNDK: split, not yet restated
+    dict(ratio=1.016, impliedSharesOutstanding=2.3e10),     # CVNA: partnership units all along
+])
+def test_what_is_not_a_share_issue(case):
+    f, _ = _issued(**case)
+    assert fm.shares_issued_since_statements(f) is None
+
+
+def test_the_share_issue_line_and_a_split_before_the_statements():
+    assert fm.shares_issued_since_statements(_issued(ratio=1.201)[0])["ratio"] == 1.2
+    assert fm.shares_issued_since_statements(_issued(lastSplitDate=1598832000)[0])
+    # A home listing is in ordinary shares whatever currency the company reports in.
+    f, _ = _issued("0700_HK")
+    f["ticker"] = "0700.HK"
+    assert fm.shares_issued_since_statements(f)["ratio"] == 1.85
+    assert fm.shares_issued_since_statements({"info": {}}) is None
+
+
+def test_a_value_below_zero_is_not_printed_as_one():
+    """DUK, 2026-12-13: -61.94 a share, an upside of -148.8%."""
+    f = load_fundamentals("AAPL")
+    f["info"]["totalDebt"] = 4e12
+    out = fm.dcf_valuation(f, wacc_override=0.09)
+    assert out["withheld"] == "below_zero" and out["equity_per_share"] < 0
+    assert "fair_value_per_share" not in out and "upside_pct" not in out
+    assert "bn USD, less than the 3," in out["error"]
+    bank = fm.excess_returns_valuation(load_fundamentals("JPM"), roe=-0.2)
+    assert bank["withheld"] == "below_zero"
+
+
+def test_the_solver_still_crosses_zero():
+    """It starts from both ends of a range, and for a company with debt the low
+    end is often under zero. A refusal there must not read as no answer."""
+    f = load_fundamentals("AAPL")
+    f["info"]["totalDebt"] = 1.2e12
+    low = fm.dcf_valuation(f, growth_rate=-0.5)
+    assert low["withheld"] == "below_zero"
+    rate = fm.solve_for_fair_value(f, 50.0, "growth_rate", -0.5, 2.0)
+    assert fm.dcf_valuation(f, growth_rate=rate)["fair_value_per_share"] == pytest.approx(
+        50.0, rel=0.01)

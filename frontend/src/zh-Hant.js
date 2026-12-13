@@ -647,9 +647,11 @@ export default {
   'rel 52w change': '52 週相對大市表現',
   'analyst upside': '分析師目標價升幅',
   'no interest expense': '沒有利息支出',
+  'nothing left for shareholders': '股東應佔價值低於零',
 
   'fcf_from_info_unverified_period': '自由現金流取自 Yahoo 摘要，期間未經核實',
   'fx_rate_unavailable': '沒有匯率，不計收益率',
+  'shares_issued_since_statements': '年報後曾大量發行新股，不計收益率',
   'roe_skipped_negative_equity': '股東權益為負，不計 ROE',
   'fcf_conversion_period_mismatch': '沒有同期盈利，不計現金流轉換率',
   'no_interest_expense': '沒有利息支出',

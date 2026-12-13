@@ -897,7 +897,11 @@ INFO_KEYS = (
     # `sharesOutstanding` counts the listed class alone; the implied one counts
     # every class. `financial_models.share_count` says which is used and why.
     "currentPrice", "regularMarketPrice", "sharesOutstanding",
-    "impliedSharesOutstanding", "beta",
+    "impliedSharesOutstanding",
+    # Epoch seconds. After a split Yahoo leaves the filed share counts on the old
+    # basis until the next report, so a count read against them needs this; see
+    # `financial_models.shares_issued_since_statements`.
+    "lastSplitDate", "beta",
     # What the vendor says about its own latency. Forwarded so the
     # price can carry its age like every other model input carries
     # its provenance — it is the denominator of the headline upside
@@ -1373,7 +1377,7 @@ class FixtureProvider:
         """`quote_fields` over the fixture's `info`, the same mapping live uses.
 
         Four fields come back `None` where live has values: `previous_close`,
-        `day_high`, `day_low` and `exchange` are not in the 53-key `INFO_KEYS`
+        `day_high`, `day_low` and `exchange` are not in the 54-key `INFO_KEYS`
         whitelist, so the capture never carried them. Left as `None` rather than
         filled from `currentPrice`, which would put a fabricated day's range on
         screen. Only the Tracker reads them, and demo mode withholds it.

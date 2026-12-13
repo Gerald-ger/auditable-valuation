@@ -736,3 +736,31 @@ def test_the_four_analyst_gate_still_applies_to_the_context_figure():
     ctx = scoring.score_company(f)["analyst_context"]
     assert ctx["upside"] is None, "a 'range' from three analysts is not a range"
     assert ctx["analysts"] == 3, "the count itself must stay on screen"
+
+
+def test_a_value_below_zero_scores_the_least_and_is_not_dropped():
+    """Dropped, the metric would lift the company that owes more than the model
+    says it is worth: DUK 47 to 50, and a tier (2026-12-13)."""
+    f, bars = load_fundamentals("XOM"), load_market_bars("XOM")
+    refused = {"error": "x", "withheld": "below_zero", "equity_per_share": -61.94}
+    cell = scoring.score_company(f, dcf=refused, market_bars=bars)
+    worst = scoring.score_company(f, dcf={"upside_pct": -148.8}, market_bars=bars)
+    assert cell["composite_score"] == worst["composite_score"]
+    metric = cell["pillars"]["valuation"]["metrics"]["dcf_upside_pct"]
+    assert metric["raw"] is None and metric["note"] == "nothing left for shareholders"
+    assert metric["score"] == worst["pillars"]["valuation"]["metrics"]["dcf_upside_pct"]["score"]
+    # Any other refusal is still a gap.
+    other = scoring.score_company(f, dcf={"error": "x", "withheld": "narrow_spread"},
+                                  market_bars=bars)
+    assert "dcf_upside_pct" in other["missing_metrics"]
+
+
+def test_a_merger_drops_the_yields_that_would_mix_two_companies():
+    f, bars = load_fundamentals("XOM"), load_market_bars("XOM")
+    before = scoring.score_company(f, market_bars=bars)
+    assert "fcf_yield" in before["pillars"]["valuation"]["metrics"]
+    filed = f["balance_sheet"][max(f["balance_sheet"])]["Ordinary Shares Number"]
+    f["info"]["sharesOutstanding"] = filed * 1.85
+    after = scoring.score_company(f, market_bars=bars)
+    assert "shares_issued_since_statements" in after["flags"]
+    assert {"fcf_yield", "dcf_upside_pct"} <= set(after["missing_metrics"])

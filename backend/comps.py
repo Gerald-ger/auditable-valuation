@@ -834,7 +834,8 @@ def _dcf_band(dcf: dict) -> tuple[float, float, str] | None:
         if normalised < low or normalised > high:
             basis += " + base year"
         low, high = min(low, normalised), max(high, normalised)
-    return round(low, 2), round(high, 2), basis
+    # A share is worth nothing at worst. ED's grid runs to -13 at its highest WACC.
+    return round(max(low, 0.0), 2), round(max(high, 0.0), 2), basis
 
 
 def _clamped_mid(mid, low: float, high: float):
@@ -871,8 +872,9 @@ def _excess_return_band(valuation: dict) -> tuple[float, float, str] | None:
     if not vals:
         return None
     if len(vals) >= 4:
-        return quantiles(vals, n=4)[0], quantiles(vals, n=4)[2], "ROE x cost of equity, 25th-75th"
-    return min(vals), max(vals), "ROE x cost of equity"
+        low, high = quantiles(vals, n=4)[0], quantiles(vals, n=4)[2]
+        return max(low, 0.0), max(high, 0.0), "ROE x cost of equity, 25th-75th"
+    return max(min(vals), 0.0), max(max(vals), 0.0), "ROE x cost of equity"
 
 
 def _dividend_discount_band(valuation: dict) -> tuple[float, float, str] | None:
@@ -947,10 +949,10 @@ def _dividend_discount_band(valuation: dict) -> tuple[float, float, str] | None:
 def _withheld_row(method: str, valuation: dict | None) -> dict | None:
     """The row for a model that fits the company and gave no figure, or None.
 
-    Only for a discount rate too close to terminal growth
-    (`financial_models._spread_refusal`). That one needs saying here: the company
-    has the cash flow or the book value the model wants, so a missing bar would
-    read as data that failed to load.
+    For the three refusals that carry `withheld`: a discount rate too close to
+    terminal growth, statements older than a large share issue, and a value below
+    zero. They need saying here, because the company has the cash flow or the book
+    value the model wants and a missing bar would read as data that failed to load.
     """
     if not valuation or not valuation.get("withheld"):
         return None
