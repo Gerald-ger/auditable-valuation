@@ -178,7 +178,7 @@ it survived every review until a sweep went looking for this specific coercion.
 
 **This is not the 2026-08-27 audit's entry reopening.** That audit enumerated six `or 0` sites
 "on model inputs" and closed them in `financial_models.py` and `comps.py`; `scoring.py` was
-never in its scope. `comps.py:635-637` has carried the correct guard — and a comment
+never in its scope. `comps.comps_analysis` has carried the correct guard — and a comment
 explaining it — since 2026-08-30. The fix is that guard arriving in the scoring engine.
 
 **No new flag, which was a correction the verification produced.** The first design appended

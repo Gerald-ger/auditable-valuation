@@ -1173,3 +1173,19 @@ def test_ev_implied_divides_by_every_class_of_share(stub):
         assert two[key] == pytest.approx(one[key] / 2, abs=0.01), key
     for key in ("peer_forward_pe", "peer_trailing_pe"):
         assert two[key] == one[key], key
+
+
+def test_comparing_twice_gives_the_same_multiples(stub, monkeypatch):
+    """The provider hands every caller the same cached snapshot.
+
+    The conversion onto one currency used to be written into it, so each call
+    divided by the rate again: 9988.HK read 10.11x, 8.63x, 7.38x on three calls
+    in a row (2026-12-13), and the peer-implied price went down with it.
+    """
+    monkeypatch.setattr(fm, "fx_rate", lambda a, b: 1.17)
+    peers = stub({t: snapshot(t, currency="HKD", financial_currency="CNY")
+                  for t in ("A", "B", "C")})
+    first = comps.comps_analysis(target(), ["A", "B", "C"])
+    assert first["peer_medians"]["ev_to_ebitda"] == pytest.approx(12.0 / 1.17, abs=0.01)
+    assert comps.comps_analysis(target(), ["A", "B", "C"]) == first
+    assert peers.snapshots["A"]["ev_to_ebitda"] == 12.0

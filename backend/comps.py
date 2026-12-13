@@ -596,7 +596,11 @@ def comps_analysis(target_fund: dict, peer_tickers: list[str]) -> dict:
     peers, failed = [], []
     for p in peer_tickers[:8]:
         try:
-            snap = provider.get_peer_snapshot(p)
+            # A copy, because the two multiples below are written back and the
+            # snapshot is the cached object every caller shares. Without it the
+            # conversion was applied again on each call, so a CNY-reporting
+            # peer's multiple fell by the whole rate every time a page opened.
+            snap = dict(provider.get_peer_snapshot(p))
             if snap["market_cap"] is None:
                 failed.append(p)
             else:

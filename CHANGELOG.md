@@ -17,6 +17,33 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-13 (l) - Peer multiples fell each time a page was opened
+
+Found while measuring (k): 0700.HK's share count had not changed and its peer-implied price had.
+
+**Fixed:** a peer that reports in one currency and trades in another has its two EV multiples
+restated onto one, and the result was written into the provider's cached snapshot, the object
+every later request is handed. Each opening of a Scorecard within the 15 minutes of the cache
+divided by the rate again. `comps_analysis` works on a copy now. It had been so since 2026-08-17,
+in v0.1.0 and v0.2.0, and only for peers with two currencies, which is most mainland companies
+listed in Hong Kong.
+
+**Measured** live, 2026-12-13, 0700.HK's comparison asked for five times in a row:
+
+| | 1st | 2nd | 3rd | 4th | 5th |
+|---|---|---|---|---|---|
+| peer EV/EBITDA median, before | 7.21 | 6.16 | 5.26 | 4.49 | 3.84 |
+| price implied, before | 269.23 | 228.62 | 193.82 | 164.04 | 138.90 |
+| price implied, after | 269.23 | 269.23 | 269.23 | 269.23 | 269.23 |
+
+No score moved: the composite does not read the peer multiples. The valuation chart and what the
+Scorecard says about how far the methods agree do.
+
+**Tests:** 1 backend, which fails without the copy. No other place writes into provider output;
+every module was searched for it.
+
+**Suites:** backend **943** (1 new), frontend **409** (unchanged).
+
 ## 2026-12-13 (k) - Fair value per share counted one class of share
 
 Found while checking (j), and older than it: the platform's first DCF did this.

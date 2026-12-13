@@ -237,7 +237,7 @@ def extract_metrics(f: dict,
     m["fcf_conversion"] = _clamp(
         div(fcf, conversion_ni) if conversion_ni and conversion_ni > 0 else None, -5, 5)
 
-    # A missing leg is an unknown, not a zero — the guard `comps.py:635-637`
+    # A missing leg is an unknown, not a zero — the guard `comps.comps_analysis`
     # already applies to these same two fields for the EV bridge, arriving here.
     # This direction is the dangerous one: an absent debt balance collapses net
     # debt to `-cash`, which `max(net_debt, 0)` then clamps to the top anchor.
