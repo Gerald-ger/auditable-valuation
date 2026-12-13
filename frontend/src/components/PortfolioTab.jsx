@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { del, get, post } from '../api';
 import { big, num, profileName, todayIso, TIER_COLORS } from '../format';
 import { rich, t } from '../i18n';
+import { said } from '../sentences';
 import TechnicalScreen from './TechnicalScreen';
 
 /**
@@ -48,7 +49,7 @@ function Earnings({ row, today }) {
 function Income({ row }) {
   if (!row.shares) return '—';
   if (row.annual_income == null) {
-    return <span title={row.dividend_error ?? undefined}>—</span>;
+    return <span title={said(row.dividend_error) ?? undefined}>—</span>;
   }
   if (row.dividend_payments_ttm === 0) return t('none');
   const paid = {
@@ -192,7 +193,7 @@ export default function PortfolioTab({ onPick, onChart, demo }) {
         </form>
       </div>
 
-      {error && <div className="error-banner">{error}</div>}
+      {error && <div className="error-banner">{said(error)}</div>}
 
       {rows.length === 0 ? (
         <div className="empty-state">
@@ -293,7 +294,7 @@ export default function PortfolioTab({ onPick, onChart, demo }) {
                     <tr key={r.ticker} className={r.shares ? '' : 'row-watchlist'}>
                       <td className="screener-ticker" onClick={() => onPick?.(r.ticker)}>
                         {r.ticker}
-                        {r.quote_error && <span className="down" title={r.quote_error}> ⚠</span>}
+                        {r.quote_error && <span className="down" title={said(r.quote_error)}> ⚠</span>}
                       </td>
                       <td>{r.shares || '—'}</td>
                       <td>{num(r.price)}</td>

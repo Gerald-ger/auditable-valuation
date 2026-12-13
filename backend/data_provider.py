@@ -100,10 +100,10 @@ def _filing_title(report_type: str, row) -> str:
         return "10-K annual report"
     if report_type == "10-Q":
         period = str(getattr(row, "report_date", "") or "")[:10]
-        return f"10-Q quarterly report{f' (period {period})' if period else ''}"
+        return f"10-Q quarterly report (period {period})" if period else "10-Q quarterly report"
     if report_type == "8-K":
         items = (getattr(row, "items", "") or "").strip()
-        return f"8-K material event{f' (items {items})' if items else ''}"
+        return f"8-K material event (items {items})" if items else "8-K material event"
     return f"Form {report_type} insider transaction"
 
 

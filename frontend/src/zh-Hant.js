@@ -14,8 +14,9 @@
  * The Scorecard's wording follows README.zh-Hant.md, which had named its parts in
  * Chinese first (公允值, 估值區間圖, 法證檢查).
  *
- * Not translated yet, so shown in English: the Financial Models tab, and the
- * sentences the backend writes. The short words it sends are in names.js.
+ * The short words the backend sends are listed in names.js and its sentences in
+ * sentences.js. Left in English: Yahoo's names for sectors and industries, news
+ * headlines, and what the local AI writes.
  */
 export default {
   // ── the page around the tabs ────────────────────────────────────────
@@ -467,7 +468,7 @@ export default {
   '<b>{method}:</b> {why}': '<b>{method}：</b>{why}',
   '<b>{method}:</b> not used. {why}': '<b>{method}：</b>沒有採用。{why}',
   '<b>The {method} fair value is likely too high.</b> The risk-free rate for {currency} is {rate}%, below the {growth}% the model assumes the company grows for ever, and that raises the result for every company that reports in {currency}. With growth held at {rate}%, it would be <b>{held}</b> and not <b>{value}</b>.':
-    '<b>公允值（{method}）很可能偏高。</b>{currency} 的無風險利率是 {rate}%，低於模型假設公司永久增長的 {growth}%，凡是以 {currency} 編製財務報表的公司，結果都會因此偏高。如果增長率不高於 {rate}%，公允值會是 <b>{held}</b>，而不是 <b>{value}</b>。',
+    '<b>公允值（{method}）很可能偏高。</b>{currency} 的無風險利率是 {rate}%，低於模型假設的永續增長率 {growth}%，凡是以 {currency} 編製財務報表的公司，結果都會因此偏高。如果增長率不高於 {rate}%，公允值會是 <b>{held}</b>，而不是 <b>{value}</b>。',
   'The exchange quotes this share in {quoted}, a hundredth of 1 {shown}. The prices and values on this page are in {shown}.':
     '交易所以 {quoted} 為這隻股票報價，即 1 {shown} 的百分之一。本頁的股價和估值以 {shown} 計算。',
 
@@ -816,4 +817,424 @@ export default {
     '股本成本和稅後債務成本，按市值和負債加權平均。',
   'Yield on cost': '成本息率',
   'Dividends per share over the last 12 months, divided by the price you paid per share.': '過去 12 個月的每股股息，除以你的每股買入價。',
+
+  // ── Financial Models (phase 3.5, part 3) ────────────────────────────
+  'Enter a ticker above to run the models.': '請在上方輸入股票代號，開始計算。',
+  'Pulling financial reports and running models…': '正在讀取財務報表並計算模型…',
+  'Mkt cap {amount} {currency}': '市值 {amount} {currency}',
+  'Analyst target {target} ({n} analysts, {rating})': '分析師目標價 {target}（{n} 名分析師，{rating}）',
+
+  'Fair value / share {currency}': '每股公允值 {currency}',
+  'Fair value range / share {currency}': '每股公允值區間 {currency}',
+  'Range: {basis}, as on the Scorecard': '區間：{basis}，與評分卡相同',
+  'central estimate {value}': '中間估計 {value}',
+  'Upside to central estimate': '與中間估計的差距',
+  'Upside': '升幅空間',
+  'Current price {currency}': '現價 {currency}',
+  '{explicit} explicit year + {fade}-year fade to terminal': '{explicit} 年預測期 + {fade} 年逐步降至永續增長率',
+  '{explicit} explicit years + {fade}-year fade to terminal': '{explicit} 年預測期 + {fade} 年逐步降至永續增長率',
+  'Growth yr-1 %': '第 1 年增長率 %',
+  'Terminal growth %': '永續增長率 %',
+  'Return on equity %': '股本回報率 %',
+  'Dividend growth %': '股息增長率 %',
+  'Cost of equity %': '股本成本 %',
+  'Calculating…': '計算中…',
+  'Recalculate': '重新計算',
+  'Type a WACC or a terminal growth rate above to see what the model gives at a rate of your own.':
+    '你可以在上方輸入自己的 WACC 或永續增長率，看看模型得出甚麼結果。',
+  'Type a cost of equity or a terminal growth rate below to see what the model gives at a rate of your own.':
+    '你可以在下方輸入自己的股本成本或永續增長率，看看模型得出甚麼結果。',
+
+  // the DCF's inputs
+  'DCF valuation: two-stage FCFF': 'DCF 估值：兩階段公司自由現金流（FCFF）',
+  'A discounted-cash-flow valuation does not apply to a {type}: free cash flow here is operating cash flow less capital expenditure, and for a REIT that capex is property acquisition rather than maintenance. The Scorecard leaves it out of the valuation pillar for the same reason. Read the peer multiples and the football field instead.':
+    '現金流折現（DCF）不適用於{type}類公司：這裡的自由現金流是經營現金流減資本開支，而 REIT 的資本開支是收購物業，不是維修保養。評分卡的估值支柱也因此不計入 DCF。請改看同業倍數和估值區間圖。',
+  'A discounted-cash-flow valuation does not apply to a {type}: free cash flow here is not a meaningful quantity for this balance sheet. The Scorecard leaves it out of the valuation pillar for the same reason. Read the peer multiples and the football field instead.':
+    '現金流折現（DCF）不適用於{type}類公司：以這類公司的資產負債表來說，自由現金流沒有意義。評分卡的估值支柱也因此不計入 DCF。請改看同業倍數和估值區間圖。',
+  'Inputs used': '採用的數據',
+  'beta <b>{value}</b>': '貝塔系數 <b>{value}</b>',
+  '(vendor {beta}, not credible)': '（Yahoo 的數字是 {beta}，不可信）',
+  '(vendor {beta})': '（Yahoo 的數字是 {beta}）',
+  "The index explains {pct}% of this company's week-to-week movement. The range is the 95% confidence interval for the slope — the wider it is, the less the exact figure should be leaned on.":
+    '指數能解釋這間公司每週股價變動的 {pct}%。區間是這個系數的 95% 置信區間：區間越闊，越不應該依賴確切的數字。',
+  '— regressed {raw}, held at the {used} band': '— 回歸結果是 {raw}，按界線採用 {used}',
+  'risk-free <b>{rate}</b>': '無風險利率 <b>{rate}</b>',
+  'equity premium <b>{rate}</b>': '股票風險溢價 <b>{rate}</b>',
+  'credit spread <b>{rate}</b>': '信貸息差 <b>{rate}</b>',
+  '(coverage {n}× in {period})': '（{period} 的利息保障倍數是 {n}×）',
+  '(coverage {n}×)': '（利息保障倍數 {n}×）',
+  'tax <b>{rate}</b>': '稅率 <b>{rate}</b>',
+  'FCF <b>{amount}</b>': '自由現金流 <b>{amount}</b>',
+  'info, period unverified': '來自 Yahoo 概覽，期間未經核實',
+  'less <b>{amount}</b> stock comp': '已減去股份薪酬 <b>{amount}</b>',
+  'forecast <b>{first}+{fade}y</b>': '預測期 <b>{first}+{fade} 年</b>',
+  'statements in <b>{from}</b>, converted to <b>{to}</b> at {rate}':
+    '財務報表以 <b>{from}</b> 計算，按 {rate} 兌換為 <b>{to}</b>',
+  'price feed delayed {minutes} min': '股價延遲 {minutes} 分鐘',
+  'price as of <b>{time}</b> {zone}, feed delayed {minutes} min': '股價時間 <b>{time}</b> {zone}，延遲 {minutes} 分鐘',
+  'price as of <b>{time}</b> {zone}': '股價時間 <b>{time}</b> {zone}',
+  '(multiples below are as of {period})': '（下面的倍數截至 {period}）',
+  '(set by you, ceilings not applied)': '（由你設定，不受上限限制）',
+  'anchor <b>{anchor}</b>, held under long-run nominal GDP <b>{gdp}</b> (nothing outgrows its economy forever). The risk-free rate <b>{rate}</b> is Damodaran’s second cap — the ten-year as a market read of long-run nominal growth — and it is reported here rather than applied, because a policy-set curve reads as policy, not growth':
+    '基準是 <b>{anchor}</b>，不超過長期名義 GDP 增長率 <b>{gdp}</b>（沒有公司能永遠增長得比經濟快）。無風險利率 <b>{rate}</b> 是 Damodaran 的第二個上限，即以十年期國債孳息作為市場對長期名義增長的看法；這裡只列出而不採用，因為受政策左右的孳息反映的是政策，不是增長',
+  'at that {rate} ceiling, fair value would be <b>{value}</b>': '如果採用 {rate} 這個上限，公允值會是 <b>{value}</b>',
+
+  // trust checks
+  'Trust checks': '可信度檢查',
+  '{a} and {b}': '{a}和{b}',
+  '{legs} not reported, assumed zero in the equity bridge — and total debt is the WACC debt weight, so the discount rate moved too':
+    '沒有{legs}數據，拆解表當作零；總負債也是 WACC 的負債權重，所以折現率也受影響',
+  '{legs} not reported, assumed zero in the equity bridge': '沒有{legs}數據，拆解表當作零',
+  'no {from}/{to} rate: upside withheld, fair value is in {from}': '沒有 {from}/{to} 匯率：不計升幅空間，公允值以 {from} 計算',
+  'terminal value {share} of EV': '終值佔企業價值 {share}',
+  'above 75%: the perpetuity assumption, not the forecast, is driving this':
+    '高於 75%：結果主要取決於永續增長的假設，而不是預測',
+  "Terminal value is 1/(WACC − g) times the final year's cash flow, so it is {times}× here, and its sensitivity to a WACC error goes as the square of that. A narrow spread does not make the valuation wrong; it makes every input behind it matter more.":
+    '終值是最後一年現金流的 1/(WACC − g) 倍，這裡即 {times} 倍，而 WACC 誤差的影響會按它的平方放大。差距窄不代表估值錯誤，只代表背後每項數據都更加重要。',
+  'Cost of equity {equity} is below the pre-tax cost of debt {debt}, which cannot be true of one company: debt ranks ahead of equity. It happens here because beta × ERP is smaller than the credit spread. The figures are shown as computed rather than reordered.':
+    '股本成本 {equity} 低於稅前債務成本 {debt}，同一間公司不可能如此，因為債權人的索償權優先於股東。這裡出現這個情況，是因為貝塔系數 × 股票風險溢價小於信貸息差。數字按計算結果列出，沒有調整。',
+  'cost of equity below cost of debt': '股本成本低於債務成本',
+  'implied exit {n}× EV/EBITDA': '終值相當於 {n}× EV/EBITDA',
+  'vs {n}× today': '現時是 {n}×',
+  'vs {n}× today (assumes compression of {pct}%)': '現時是 {n}×（即假設倍數收縮 {pct}%）',
+  'vs {n}× today (assumes expansion of {pct}%)': '現時是 {n}×（即假設倍數擴張 {pct}%）',
+  'today’s price implies {rate} perpetual growth': '現價意味永續增長率是 {rate}',
+  ', which is above {gdp} long-run nominal GDP, so the market is pricing growth above the economy forever':
+    '，高於長期名義 GDP 增長率 {gdp}，即市場認為公司會永遠增長得比經濟快',
+  ', which is below {gdp} long-run nominal GDP, so the price needs nothing unusual':
+    '，低於長期名義 GDP 增長率 {gdp}，所以現價不需要特別的條件來支持',
+  'Jump to Trust checks, which names each one and why it fired.': '跳到「可信度檢查」，查看每一項和觸發原因。',
+  '{n} trust checks flagged': '{n} 項可信度檢查有警示',
+  '{n} trust check flagged': '{n} 項可信度檢查有警示',
+  'Sensitivity: fair value across WACC (rows) × terminal growth (columns)': '敏感度：不同 WACC（橫行）和永續增長率（直行）下的公允值',
+  'Sensitivity: fair value across the starting growth rate (the grid above holds it at {rate}%)':
+    '敏感度：不同首年增長率下的公允值（上表固定為 {rate}%）',
+  'This sweep moves the starting rate by up to 4 points each way whatever the forecast is, so a company expected to shrink is stressed on both sides as well.':
+    '不論預測是多少，這個測試都會把首年增長率上下調整最多 4 個百分點，所以預期收縮的公司也會同時測試兩個方向。',
+
+  // the bridge
+  'Bridge: from enterprise value to a value per share': '拆解：由企業價值到每股價值',
+  '— balance-sheet terms as of {period}': '— 資產負債表項目截至 {period}',
+  'Equity bridge: enterprise value less net debt. As of <b>{period}</b> this company reports no minority interest, preferred equity or investments held outside the operating business, so there is nothing further to bridge.':
+    '拆解：企業價值減淨負債。截至 <b>{period}</b>，這間公司沒有公布少數股東權益、優先股或營運業務以外的投資，所以沒有其他項目需要調整。',
+  'Enterprise value less net debt': '企業價值減淨負債',
+  'Minority interest': '少數股東權益',
+  'a claim on the business held by someone else': '由其他人持有的公司權益',
+  'Preferred equity': '優先股',
+  'ranks ahead of the ordinary shares': '索償權優先於普通股',
+  'Investment securities': '投資證券',
+  'already carried at fair value in the {period} filing, so no mark is being invented — but a mark is a statement about that day, not today':
+    '在 {period} 的報表中已按公允值入賬，不是我們自行估算；但那只反映當日的價值，不是今日的',
+  '= <b>Fair value / share</b> — the central estimate above': '= <b>每股公允值</b>，即上面的中間估計',
+  '{item} was reported in an earlier year and is absent from {period}: read as nil rather than carried forward':
+    '較早年度有公布{item}，但 {period} 沒有：當作零，不會沿用舊數字',
+  'Associates and joint ventures, <b>held at cost</b>': '聯營公司和合營企業，<b>按成本入賬</b>',
+  'This last line is <b>not</b> in the fair value above. The stakes are carried at what they cost, and cost is neither a market value nor a floor — a long-held stake is usually worth more than it cost, an impaired one less, and the filing does not say which. Marking them would be a judgement about assets we cannot see, so the figure is shown and left out of the number. The rows above it are different in kind: the securities are already carried at fair value in the filing, and the deductions are claims on the business that are not the shareholders’.':
+    '最後一行<b>沒有</b>計入上面的公允值。這些權益按成本入賬，而成本既不是市值，也不是下限：長期持有的權益通常比成本值錢，已減值的則較低，報表不會說明屬於哪一種。替它們估值，等於判斷我們看不到的資產，所以只列出數字，不計入結果。上面各行性質不同：投資證券在報表中已按公允值入賬，扣除的項目則是不屬於股東的權益。',
+  'Enterprise value belongs to everyone with a claim on the business, so the deductions above remove the claims that are not the ordinary shareholders’, and the additions bring in what the cash-flow forecast never counted. A discounted cash flow values the operating business; an asset parked beside it earns nothing in that forecast and has to be added separately or it is valued at zero.':
+    '企業價值屬於所有對公司有索償權的人，所以上面扣除不屬於普通股股東的部分，再加回現金流預測沒有計算的資產。DCF 只評估營運業務的價值；營運以外的資產在預測中沒有收入，如果不另外加回，就等於當作零。',
+
+  // the base year
+  'Base year: is {period} representative?': '基準年：{period} 是否具代表性？',
+  'Operating cash / revenue': '經營現金流/收入',
+  'Capex / revenue': '資本開支/收入',
+  'FCF / revenue': '自由現金流/收入',
+  'Stock comp / revenue': '股份薪酬/收入',
+  '{n}-year average': '{n} 年平均',
+  'The newest year is <b>{ratio}×</b> its own {n}-year average margin.': '最近一年的利潤率是公司 {n} 年平均的 <b>{ratio}×</b>。',
+  'Against that average, operating cash moved <b>{operating}</b> of revenue and capital spending <b>{capital}</b>. More capital spending lowers free cash flow.':
+    '與平均相比，經營現金流佔收入的比例變動了 <b>{operating}</b>，資本開支變動了 <b>{capital}</b>。資本開支越多，自由現金流越低。',
+  '{points}pp': '{points} 個百分點',
+  '<b>Capital spending</b> is the larger of the two.': '兩者之中，<b>資本開支</b>的影響較大。',
+  '<b>Operating cash</b> is the larger of the two.': '兩者之中，<b>經營現金流</b>的影響較大。',
+  'Both legs moved against free cash flow here.': '兩者都令自由現金流減少。',
+  'Both legs moved in free cash flow’s favour.': '兩者都令自由現金流增加。',
+  'Operating cash moved the other way, so this is a business spending more rather than earning less.':
+    '經營現金流的方向相反，所以公司是開支增加，而不是賺少了。',
+  'Lower capital spending more than offset the weaker operating cash.': '資本開支減少，足以抵銷經營現金流轉弱。',
+  'Capital spending rose as well, but the extra operating cash outweighed it.': '資本開支也增加了，但經營現金流的增幅更大。',
+  'Capital spending did not add to it, so the movement is in what the business earned.':
+    '資本開支沒有加劇這個變動，所以變動來自公司賺到的錢。',
+  'The two legs sum exactly to the change; nothing is assumed to attribute it.':
+    '兩者相加正好等於總變動，計算歸因時沒有加入任何假設。',
+  'It is close to its own average, so this choice moves the valuation little.': '它與公司本身的平均相近，所以選用哪一年對估值影響不大。',
+  'The figure below discounts that average <b>net of the average stock-compensation charge</b> — {margin} − {charge} = <b>{net}</b> of revenue — because a normal year carries a normal charge. The central estimate instead nets the base year’s own charge, which is the one it actually reported.':
+    '下面的數字以這個平均<b>減去平均股份薪酬</b>後折現，即收入的 {margin} − {charge} = <b>{net}</b>，因為正常的一年也有正常的薪酬支出。中間估計減去的則是基準年本身的支出，即公司實際公布的數字。',
+  'On the reported year: <b>the central estimate above</b>, ticks to a filing': '按公布的年度：<b>即上面的中間估計</b>，可與報表核對',
+  'On this company’s {n}-year average margin, net of stock comp, at today’s revenue':
+    '按公司 {n} 年平均利潤率（已減股份薪酬）和現時收入計算',
+  'On this company’s {n}-year average margin, at today’s revenue': '按公司 {n} 年平均利潤率和現時收入計算',
+  'We do not choose between these. Which is right depends on whether the movement above persists: a judgement about the future, not a figure in the accounts, so the platform declines to make it for you. Note the adjustment is not one-way: it lowers companies whose newest year ran <i>above</i> their own average and raises those below, which is what separates a correction from a nudge toward the market price.':
+    '我們不會在兩者之間替你選擇。哪一個正確，取決於上面的變動會否持續；那是對未來的判斷，不是賬目上的數字。留意這個調整不是單向的：最近一年<i>高於</i>自身平均的公司會被調低，低於平均的會被調高。這正是修正與遷就股價的分別。',
+  'Base year: cash conversion has broken from this company’s own history': '基準年：現金流轉換率明顯偏離公司過往水平',
+  'Free cash flow was <b>{now}</b> of net income in {period}, against <b>{usual}</b> across the other filed years, a {change} break. The DCF above uses the <b>reported</b> figure. The bridge below shows what a normal working-capital movement would give instead; if the two are close, the break is not working capital and the capital-expenditure line is where to look.':
+    '{period} 的自由現金流是淨利潤的 <b>{now}</b>，其他年度是 <b>{usual}</b>，偏離了 {change}。上面的 DCF 採用<b>公布</b>的數字。下表列出營運資金變動如果正常，結果會是多少；如果兩者相近，原因就不在營運資金，應該查看資本開支。',
+  'Normalised free cash flow': '正常化自由現金流',
+  'Reported, and used above': '公布的數字（上面採用）',
+
+  // excess return and dividend discount
+  'Excess return: residual income on book equity': '超額回報：股東權益賬面值加剩餘收益',
+  'Dividend discount: two-stage, per share': '股息折現：兩階段，以每股計算',
+  'A discounted cash flow does not apply to this company type either, so there is no intrinsic fair value on this tab for it — a refusal is a result here, not a gap waiting to be filled. The inputs below re-run the model on assumptions you supply; what it refuses about arithmetic and seniority it goes on refusing whatever you type.':
+    'DCF 也不適用於這類公司，所以這個分頁沒有它的內在公允值；拒絕估值本身就是結果，不是有待補上的空缺。你可以在下方輸入自己的假設，重新計算；但如果原因是計算上不可能，或者違反債權人優先於股東的原則，無論輸入甚麼，模型都會拒絕。',
+  'A bank’s book equity is regulatory capital rather than an accounting artefact, so what a share is worth is what its return on equity earns above the cost of that equity, compounded. Deposits are raw material; there is no free cash flow here to discount.':
+    '銀行的股東權益賬面值是監管資本，不只是會計數字，所以股份的價值，在於股本回報率超出股本成本的部分不斷累積。存款對銀行來說是原材料，沒有自由現金流可以折現。',
+  'A REIT distributes by statute rather than by choice, so the dividend is the cash flow rather than a residual left after one. Per share throughout — REITs fund acquisitions by issuing equity, and the aggregate dividend grows with the share count as well as with the business.':
+    'REIT 按法例規定派息，不是自行決定，所以股息本身就是現金流，不是現金流的剩餘。計算全程以每股為單位，因為 REIT 靠發行新股集資收購，股息總額除了隨業務增長，也會隨股數增加。',
+  'Where the value comes from — {currency}, aggregate': '價值從何而來 — {currency}，總額',
+  'Where the value comes from — {currency} per share': '價值從何而來 — {currency}，每股',
+  'Book value of common equity': '普通股股東權益賬面值',
+  '+ PV of excess returns': '+ 超額回報的現值',
+  '+ PV of terminal excess return': '+ 預測期後超額回報的現值',
+  '= Equity value': '= 股東價值',
+  'Dividend / share, {period}': '每股股息，{period}',
+  'PV of the explicit dividends': '預測期內股息的現值',
+  '+ PV of the terminal dividend': '+ 預測期後股息的現值',
+  '= Value / share': '= 每股價值',
+  'What the model assumes': '模型的假設',
+  'Return on equity': '股本回報率',
+  'mean of {n} reported periods; the newest alone is {latest}, worth {value} a share':
+    '{n} 個年度的平均；只計最近一年是 {latest}，相當於每股 {value}',
+  'Spread over cost of equity': '超出股本成本的部分',
+  'claimed to persist forever — the single largest assumption here, since competition and regulation should erode it':
+    '假設永遠維持；這是最大的一項假設，因為競爭和監管理應令它逐漸收窄',
+  'Book value growth': '賬面值增長率',
+  'return on equity times a retention ratio of {ratio}': '股本回報率乘以盈利保留比率 {ratio}',
+  'Payout the terminal phase needs': '永續期所需的派息比率',
+  'against {payout} paid today — a gap is the model quietly assuming a change of policy':
+    '現時派息比率是 {payout}；兩者有差距，代表模型假設派息政策會改變',
+  'Price to book': '市賬率',
+  'book value per share {value} {currency}': '每股賬面值 {value} {currency}',
+  'book value per share {value} {currency}; {share} of it tangible': '每股賬面值 {value} {currency}，其中 {share} 是有形資產',
+  'Dividend growth': '股息增長率',
+  'compounded across {n} declared dividends; the mean year-on-year reads {mean}': '以 {n} 次已宣派股息計算的複合增長率；按年平均是 {mean}',
+  'Cost of equity vs cost of debt': '股本成本與債務成本',
+  'headroom over a pre-tax cost of debt of {debt}; below zero the model refuses, because a share cannot require less return than the bond above it':
+    '高出稅前債務成本 {debt} 的幅度；如果低於零，模型會拒絕估值，因為股東要求的回報不可能低於優先於他們的債權人',
+  'Cost of equity the price implies': '現價隱含的股本成本',
+  'what the market is charging, against what CAPM says below — the gap, not the fair value, is the claim being made':
+    '這是市場要求的回報，下面是 CAPM 計出的數字；值得留意的是兩者的差距，而不是公允值',
+  'Dividend against FFO': '股息佔 FFO',
+  'net income plus total depreciation — a proxy, not NAREIT FFO, since no gain-on-sale row is published':
+    '淨利潤加全部折舊的近似值，不是 NAREIT 定義的 FFO，因為沒有出售物業收益的數據',
+  'Trailing dividend yield': '往績息率',
+  'share count grew {growth} across the reported periods': '股數在這些年度增加了 {growth}',
+  'supplied': '由你輸入',
+  'Terminal share of the answer': '終值佔結果的比例',
+  '— above the conventional 75% warning line': '— 高於慣用的 75% 警戒線',
+  'Sensitivity: fair value across cost of equity (rows) × return on equity (columns)':
+    '敏感度：不同股本成本（橫行）和股本回報率（直行）下的公允值',
+  'Sensitivity: fair value across cost of equity (rows) × terminal growth (columns)':
+    '敏感度：不同股本成本（橫行）和永續增長率（直行）下的公允值',
+  'The struck-through rows sit below this company’s own pre-tax cost of debt. The model computes them so you can see which way the answer moves, and refuses to report them as a fair value for the reason it gives when you type one in: a lender ranks ahead of a shareholder. Wherever this model draws a football field bar, that bar is built from the remaining rows only — though not from the figures on this screen, which are yours: the Scorecard runs the model on its own measured inputs.':
+    '劃掉的各行低於公司的稅前債務成本。模型仍然計算，是讓你看到結果的變動方向，但不會視為公允值，原因與你自行輸入時看到的相同：債權人的索償權優先於股東。估值區間圖上這個模型的橫條，只用其餘各行計算；不過用的不是這個畫面上由你輸入的數字，因為評分卡會用它自己量度的數據計算。',
+  'Sensitivity: fair value across the dividend growth rate (the grid above holds it at {rate}%)':
+    '敏感度：不同股息增長率下的公允值（上表固定為 {rate}%）',
+  'Growth': '增長率',
+  'Fair value': '公允值',
+  'Every input is empty by default and empty means measured, so recalculating a blank form returns exactly the figures already on screen. Nothing bounds what you may type, and the terminal share above is what says when a figure has stopped meaning anything: a cost of equity near the terminal growth rate puts almost the whole valuation in the perpetuity, and the model flags that past 75% rather than refusing it. An invented ceiling would only have hidden the same arithmetic.':
+    '所有輸入格預設留空，留空代表採用量度所得的數據，所以不輸入任何數字就重新計算，結果會與畫面上完全相同。你可以輸入任何數字，沒有限制；上面的終值比例會告訴你結果何時失去意義：股本成本如果接近永續增長率，幾乎全部價值都來自永續期，超過 75% 時模型會標示，但不會拒絕。硬加一個上限，只會掩蓋同一個計算問題。',
+  'Every figure above is converted from {currency} at {rate}; the ratios are unit-free and are not.':
+    '以上金額由 {currency} 按 {rate} 兌換；比率沒有單位，不需要兌換。',
+  'No rate was available between the reporting and trading currencies, so the comparison with price is withheld rather than made across two units.':
+    '財務報表貨幣與交易貨幣之間沒有匯率，所以不與股價比較，以免混用兩種單位。',
+
+  // the ratios and the revenue chart
+  'Bars show each ratio’s 0–100 quality score from the scorecard’s calibrated ranges for this company type ({type}). A blank bar means the metric is not scored for this type.':
+    '橫條是每個比率的 0–100 質素分數，按評分卡對這類公司（{type}）設定的範圍計算。空白橫條代表這項指標對這類公司不計分。',
+  'Bars show each ratio’s 0–100 quality score from the scorecard’s calibrated ranges for this company type. A blank bar means the metric is not scored for this type.':
+    '橫條是每個比率的 0–100 質素分數，按評分卡對這類公司設定的範圍計算。空白橫條代表這項指標對這類公司不計分。',
+  'Not scored for this company type': '對這類公司不計分',
+  'Quality score {score}/100': '質素分數 {score}/100',
+  'Profitability': '盈利能力',
+  'Gross margin': '毛利率',
+  'Operating margin': '營業利潤率',
+  'Net margin': '淨利潤率',
+  'Valuation multiples': '估值倍數',
+  'P/E (trailing)': '往績市盈率',
+  'P/E (forward)': '預測市盈率',
+  'Dividend yield': '息率',
+  'Liquidity & solvency': '流動性與償債能力',
+  'Current ratio': '流動比率',
+  'Quick ratio': '速動比率',
+  'Debt / equity': '負債對股東權益',
+  'Interest coverage': '利息保障倍數',
+  'Net debt': '淨負債',
+  'DuPont ROE decomposition': '杜邦分析：拆解 ROE',
+  '× Asset turnover': '× 資產周轉率',
+  '× Equity multiplier': '× 權益乘數',
+  '= ROE (composed)': '= ROE（相乘所得）',
+  'Revenue growth': '收入增長率',
+  'Earnings growth': '盈利增長率',
+  'Net margin and asset turnover use {row}.': '淨利潤率和資產周轉率以{row}計算。',
+  'Revenue trend (annual reports)': '收入趨勢（年報）',
+  'No revenue history available.': '沒有收入紀錄。',
+  'Line: revenue level (axis starts near the range, not zero; read its shape, not its height). Bars: year-on-year change, centred on zero.':
+    '線：收入水平（縱軸由數據範圍附近開始，不是由零開始；請看走勢，不要看高度）。橫條：按年變動，以零為中心。',
+  'Plotted from {row}.': '以{row}繪製。',
+
+  // where an input came from (names.js)
+  'US 10Y': '美國 10 年期國債',
+  'China 10Y − default spread': '中國 10 年期國債 − 違約息差',
+  'China 10Y − default spread (last good)': '中國 10 年期國債 − 違約息差（最近一次讀取）',
+  'Hong Kong 10Y − default spread': '香港 10 年期政府債券 − 違約息差',
+  'Hong Kong 10Y − default spread (last good)': '香港 10 年期政府債券 − 違約息差（最近一次讀取）',
+  'USD proxy': '以美元利率代替',
+  'platform default': '本程式預設值',
+  'mature market': '成熟市場',
+  'computed': '自行計算',
+  'reported': 'Yahoo 提供',
+  'peer median': '同業中位數',
+  'neutral default': '預設中性值',
+  'peer median relevered': '同業中位數（已按槓桿調整）',
+  'user': '由你設定',
+  'United States': '美國',
+  'Hong Kong': '香港',
+  'China': '中國',
+  'total debt': '總負債',
+  'total cash': '總現金',
+  'minority interest': '少數股東權益',
+  'preferred': '優先股',
+  'marked securities': '投資證券',
+  'associates at cost': '聯營公司權益',
+
+  // ── sentences the backend writes (sentences.js) ─────────────────────
+  'There are {ratio} times as many shares now as on the balance sheet of {period}, the last full-year statements. A merger paid for in shares does that. The figures this model starts from are from before and the shares are from after, so a value per share would mix two companies. It can be worked out again once the next annual report is in.':
+    '現時的股數是 {period} 資產負債表（最近一份全年報表）的 {ratio} 倍，換股併購就會造成這種情況。模型所用的數字來自併購之前，股數卻來自併購之後，計出來的每股價值會混合兩間公司。下一份年報公布後才能重新計算。',
+  '{claims}, so nothing is left for a share. A share cannot be worth less than zero: this says the model does not fit the company at these rates, and no fair value is given.':
+    '{claims}，所以沒有價值留給股東。股份的價值不可能低於零：這表示在這些比率下，模型並不適合這間公司，因此不提供公允值。',
+  'This model puts the whole business at {value}bn {currency}, less than the {debt}bn of net debt and other claims that come before shareholders':
+    '模型估計整間公司值 {value}B {currency}，少於 {debt}B 的淨負債和其他比股東優先的權益',
+  'The returns this model expects below the cost of equity use up the whole of the book value':
+    '模型預期的回報低於股本成本，足以耗盡全部賬面值',
+  'The {label} ({rate}) is only {gap} percentage points above the {growth} growth this model assumes for ever.':
+    '{label}（{rate}）只比模型假設的永續增長率 {growth} 高 {gap} 個百分點。',
+  'The {label} ({rate}) is not above the {growth} growth this model assumes for ever.':
+    '{label}（{rate}）沒有高於模型假設的永續增長率 {growth}。',
+  'The model divides by that gap. With a rate one point lower and growth half a point higher there is no answer, and a small change in either moves the result a great deal, so no fair value is given.':
+    '模型要除以這個差距。只要折現率低一個百分點、增長率高半個百分點，就計不出答案；兩者稍有改動，結果便會大幅變化，因此不提供公允值。',
+  'No positive free cash flow available — DCF not applicable (see reference doc: use relative valuation instead).':
+    '沒有正數的自由現金流，所以 DCF 不適用（參考文件建議改用相對估值）。',
+  'No market capitalisation reported, so the equity and debt weights cannot be formed and there is no WACC to discount at — DCF not applicable.':
+    '沒有市值數據，計不出股本和負債的權重，也就沒有 WACC 可用來折現，所以 DCF 不適用。',
+  'WACC ({rate}) must exceed terminal growth ({growth}).': 'WACC（{rate}）必須高於永續增長率（{growth}）。',
+  'Cost of equity ({rate}) must exceed terminal growth ({growth}).': '股本成本（{rate}）必須高於永續增長率（{growth}）。',
+  'No period reports positive common equity together with net income, so return on equity cannot be measured — excess return model not applicable. A negative-equity issuer is an option on recovering solvency rather than a going concern earning a stable spread.':
+    '沒有一個年度同時有正數的普通股股東權益和淨利潤，計不出股本回報率，所以超額回報模型不適用。股東權益為負的公司，價值在於能否恢復償債能力，而不是持續賺取穩定的超額回報。',
+  'No period reports a dividend against positive earnings, so the retention ratio that drives book-value growth cannot be measured — excess return model not applicable.':
+    '沒有一個年度在有盈利時派息，計不出帶動賬面值增長的盈利保留比率，所以超額回報模型不適用。',
+  'Retention ratio of {ratio} is outside {low} to {high} — the payout figure is not describing a payout, so the growth it implies cannot be used.':
+    '盈利保留比率 {ratio} 超出 {low} 至 {high} 的範圍：這個派息數字反映的不是真正的派息，所以不能採用由它推算的增長率。',
+  'Fewer than two periods report a dividend against a share count, so a dividend growth rate cannot be measured — dividend discount model not applicable.':
+    '同時有股息和股數的年度不足兩個，計不出股息增長率，所以股息折現模型不適用。',
+  'Measured dividend growth of {growth} is outside {low} to {high} — the dividend series is not describing a growth rate.':
+    '計出的股息增長率 {growth} 超出 {low} 至 {high} 的範圍：這組股息數字反映的不是增長率。',
+  "Cost of equity ({rate}) is below this company's pre-tax cost of debt ({debt}). A lender ranks ahead of a shareholder, so the discount rate this model would apply to every dividend is not one the company could raise equity at — no fair value is reported rather than one built on it.":
+    '股本成本（{rate}）低於公司的稅前債務成本（{debt}）。債權人的索償權優先於股東，所以公司不可能以這個折現率集資；與其用它折現每一筆股息，不如不提供公允值。',
+  'Operating cash flow, as reported': '經營現金流（公司公布）',
+  'Less the reported working-capital movement': '減：公布的營運資金變動',
+  'Plus a normal working-capital movement (median of other years)': '加：正常的營運資金變動（其他年度的中位數）',
+  'Less capital expenditure': '減：資本開支',
+  'The DCF and the market are within 10% of each other.': 'DCF 與股價相差不足 10%。',
+  'The published consensus of {published} fell outside the range this model will accept as data, so it was rejected and {used} used instead.':
+    '公布的分析師共識 {published} 超出模型接受的數據範圍，所以不採用，改用 {used}。',
+  'Neither a consensus nor a trailing figure was available, so an assumed {used} was used.':
+    '沒有分析師共識，也沒有過往數字，所以採用假設的 {used}。',
+  'This DCF is not running on a forecast for this company; read the fair value as indicative only.':
+    '這個 DCF 並非以這間公司的預測計算，公允值只供參考。',
+  'The DCF sits {direction} the price, but only on the terminal assumption: at {growth} terminal growth — below the {gdp} an economy grows — the two agree. This is a disagreement about the forecast, not about the price.':
+    'DCF {direction}股價，但差異只在永續增長率：如果採用 {growth}（低於經濟長期增長的 {gdp}），兩者便一致。分歧在於預測，不在於股價。',
+  'The DCF sits {direction} the price, but {growth} near-term growth closes it, against a {consensus} consensus.':
+    'DCF {direction}股價，但近期增長率如果是 {growth}，差距便會消失；分析師共識是 {consensus}。',
+  'The DCF sits {direction} the price, but {growth} near-term growth closes it.':
+    'DCF {direction}股價，但近期增長率如果是 {growth}，差距便會消失。',
+  'The gap is about how fast this company grows, which is researchable.': '分歧在於公司增長得多快，這一點可以查證。',
+  'Nothing defensible closes this gap: it would take {terminal} — against the {gdp} an economy grows — or {near}. The market is pricing something a perpetuity cannot express, so the DCF and the multiples will not agree here and neither is simply wrong.':
+    '沒有站得住腳的假設可以消除這個差距：要麼是{terminal}（經濟長期增長只有 {gdp}），要麼是{near}。股價反映了永續模型無法表達的因素，所以 DCF 和同業倍數在這裡不會一致，但兩者都不能簡單說是錯。',
+  '{growth} terminal growth': '永續增長率達到 {growth}',
+  'no reachable terminal growth': '永續增長率無論多少都做不到',
+  '{growth} near-term growth against a {consensus} consensus': '近期增長率達到 {growth}，而分析師共識是 {consensus}',
+  'no near-term growth rate this model will accept': '近期增長率在模型接受的範圍內都做不到',
+  '{leg} is not reported, so net debt is unknown — an enterprise value cannot be bridged to an equity one without it, and assuming the missing side is zero would move the result by the whole of it.':
+    '沒有{leg}數據，所以不知道淨負債是多少。沒有淨負債，就不能由企業價值計出股東價值；如果把缺少的一項當作零，結果便會錯足那一項的金額。',
+  'Operating margin {own} against a peer median of {peers} — a revenue multiple does not transfer across that gap.':
+    '營業利潤率是 {own}，同業中位數是 {peers}，相差太遠，不適合套用同業的收入倍數。',
+  'A discounted-cash-flow valuation does not apply to a {type}.': '現金流折現（DCF）不適用於{type}類公司。',
+  'The excess return bar values it instead.': '改由「超額回報」一項估值。',
+  'The dividend discount bar values it instead.': '改由「股息折現」一項估值。',
+  "Converted to equity by subtracting net debt only, because these are the data vendor's multiples and its enterprise value does not deduct non-operating assets. The DCF bar uses a fuller bridge, since it discounts operating cash flows and those assets sit outside them — applying that same bridge here would count them twice.":
+    '這裡只減去淨負債來計出股東價值，因為倍數來自 Yahoo，而它的企業價值沒有扣除非營運資產。DCF 折現的是經營現金流，不包括這些資產，所以採用較完整的拆解；如果在這裡套用同一個拆解，便會重複計算。',
+  'Our DCF fair value, on the reported base year': '我們的 DCF 公允值（以公布的基準年計算）',
+  "If the base year ran at this company's own {years}-year average margin ({ratio}x today)":
+    '如果基準年的利潤率是公司自己的 {years} 年平均水平（現時是平均的 {ratio} 倍）',
+  'This score is a snapshot of current fundamentals, valuation and price momentum against heuristic healthy ranges. It is NOT a prediction or a guarantee of future returns; it does not model catalysts, competitive shifts, or macro regime changes. Coverage and data quality limits apply. Decision support only — not financial advice.':
+    '這個分數是把目前的基本面、估值和股價動力，與經驗上的健康範圍比較得出的快照。它不是預測，也不保證未來回報；它沒有計算催化因素、競爭形勢的轉變或宏觀環境的變化，並受數據的覆蓋範圍和質素所限。只供輔助決策，並非投資建議。',
+  'Z is calibrated on manufacturers; a bank has no working-capital or sales term.':
+    'Z 分數以製造業公司校準；銀行沒有營運資金和銷售額這兩項。',
+  "Z reads the normal shape of an asset-heavy, levered, low-turnover business as distress. Altman's Z'' variant covers these and is not implemented.":
+    "資產重、負債高、周轉慢是這類公司的常態，Z 分數卻會視為財困。Altman 的 Z'' 版本適用於這類公司，但本程式沒有採用。",
+  'No total assets reported.': '沒有總資產數據。',
+  'Statements and shares are in different currencies and no exchange rate was available, so the market-value term cannot be put on one basis.':
+    '財務報表和股份以不同貨幣計算，又沒有匯率，所以市值一項無法換算到同一基礎。',
+  'Missing inputs: {inputs}.': '缺少數據：{inputs}。',
+  'Four of the nine tests need current ratio and gross margin, which a bank does not report.':
+    '九項測試中有四項需要流動比率和毛利率，銀行不會公布這些數字。',
+  'Needs two annual periods; fewer were reported.': '需要兩個年度的數據，但現有的不足兩年。',
+  'Only {n} of 9 tests computable.': '9 項測試中只有 {n} 項可以計算。',
+  'Needs net income and operating cash flow in one period.': '需要同一年度的淨利潤和經營現金流。',
+  'Needs two periods of share count.': '需要兩個年度的股數。',
+  'Computed from the same statements as the score, but deliberately not scored into it — published thresholds are shown so you apply them yourself. See docs/scoring-system-design.md §5.6.':
+    '這些檢查與評分採用同一份財務報表，但刻意不計入分數；這裡列出公開的界線，由你自己判斷。詳見 docs/scoring-system-design.md §5.6。',
+  "A REIT's net income is after depreciation on its property, which is not a cash cost, so paying out more than 100% of it is normal. REITs report funds from operations for this; Yahoo does not carry it.":
+    'REIT 的淨利潤已扣除物業折舊，而折舊不是現金支出，所以派息超過淨利潤的 100% 屬正常。REIT 會為此公布營運所得資金（FFO），但 Yahoo 沒有提供。',
+  'No free cash flow cover for a bank or insurer: its operating cash flow moves with deposits, loans and premiums, so the scorecard leaves free cash flow out for this type too.':
+    '銀行和保險公司不設自由現金流覆蓋率：它們的經營現金流隨存款、貸款和保費變動，所以評分卡對這類公司也不計自由現金流。',
+  'No free cash flow cover: the cash-flow statement has no capital expenditure line, as is usual for many REITs.':
+    '沒有自由現金流覆蓋率：現金流量表沒有資本開支一項，這在不少 REIT 中很常見。',
+  'Yahoo records no dividend for this company.': 'Yahoo 沒有這間公司的股息紀錄。',
+  "The demo's captured data has no dividend history; the app installed on your own computer reads it live.":
+    '示範資料沒有股息紀錄；安裝在你電腦上的版本會即時讀取。',
+  'Dividend history unavailable: {why}': '未能取得股息紀錄：{why}',
+  '10-K annual report': '10-K 年報',
+  '10-Q quarterly report (period {period})': '10-Q 季度報告（截至 {period}）',
+  '10-Q quarterly report': '10-Q 季度報告',
+  '8-K material event (items {items})': '8-K 重大事項（項目 {items}）',
+  '8-K material event': '8-K 重大事項',
+  'Form {form} insider transaction': 'Form {form} 內部人士交易',
+  'Data provider error: {why}': '數據來源出錯：{why}',
+  "No data for ticker '{ticker}'": '沒有代號「{ticker}」的數據',
+  "No price history for '{ticker}'": '沒有「{ticker}」的股價歷史',
+  '{ticker} is not one of the demo tickers': '{ticker} 不在示範股票之列',
+  'No tickers supplied.': '沒有輸入代號。',
+  'Too many tickers ({n}); limit is {max}.': '代號太多（{n} 個），上限是 {max} 個。',
+  'Ticker is required.': '請輸入代號。',
+  'Price alerts are not available in demo mode: its prices are frozen, so an alert could never fire.':
+    '示範模式不提供提示價：它的股價不會變動，提示永遠不會觸發。',
+  "Could not read a price for '{ticker}', so there is no telling which side of the level it is on. Try again in a minute.":
+    '未能讀取「{ticker}」的股價，無法判斷它在提示價之上還是之下。請稍後再試。',
+  '{ticker} is at {level} now, so an alert there has nothing to wait for.': '{ticker} 現價正是 {level}，在這個價位設提示沒有作用。',
+  "Only a horizontal line can carry an alert: a trendline's level changes with every bar.":
+    '只有水平線可以設提示：趨勢線的價位隨每條 K 線改變。',
+  'That line already has an alert.': '這條線已設有提示。',
+  'The level must be a positive price.': '提示價必須大於零。',
+  'Demo mode uses committed fixtures and reaches no vendor, so a key would do nothing — and this may not be your machine.':
+    '示範模式只用預先儲存的資料，不會連接數據商，輸入金鑰沒有作用；而且這部電腦可能不是你的。',
+  'An empty key is not a key. Use the delete path to remove one.': '金鑰不能留空。要移除金鑰，請使用刪除功能。',
+  'OpenBB is not installed in this environment, so a key cannot be verified — and this refuses to store one it could not check.':
+    '這個環境沒有安裝 OpenBB，無法驗證金鑰；未經驗證的金鑰不會儲存。',
+  '{path} exists but could not be read as JSON ({why}). Fix or delete it by hand — refusing to overwrite it, because it may hold credentials for other providers.':
+    '{path} 已存在，但不能以 JSON 格式讀取（{why}）。請自行修正或刪除；程式不會覆寫它，因為裡面可能有其他服務的憑證。',
+  '{path} is valid JSON but not an object.': '{path} 是有效的 JSON，但內容不是物件。',
+  'Local AI unreachable ({why}). Install/start Ollama first (see README).': '連接不到本機 AI（{why}）。請先安裝並啟動 Ollama（見 README）。',
+
+  'cost of equity': '股本成本',
+  'above': '高於',
+  'below': '低於',
+  'Total debt': '總負債',
+  'Cash': '現金',
+  'working_capital_assets': '營運資金/總資產',
+  'retained_earnings_assets': '保留盈利/總資產',
+  'ebit_assets': 'EBIT/總資產',
+  'equity_liabilities': '市值/總負債',
+  'sales_assets': '銷售額/總資產',
 };

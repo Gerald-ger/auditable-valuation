@@ -79,6 +79,38 @@ export const WORDS = {
   ],
 };
 
+/**
+ * Where an input of a model came from, by the key the backend sends. A key that
+ * is not here shows as its own name with the underscores out.
+ */
+export const SOURCES = {
+  // data_provider.risk_free_rate. "last good" is still the right currency's own
+  // curve, read from the copy kept for when the publisher does not answer.
+  us_treasury_10y: msg('US 10Y'),
+  cgb_10y_less_spread: msg('China 10Y − default spread'),
+  cgb_10y_stored_less_spread: msg('China 10Y − default spread (last good)'),
+  hkgb_10y_less_spread: msg('Hong Kong 10Y − default spread'),
+  hkgb_10y_stored_less_spread: msg('Hong Kong 10Y − default spread (last good)'),
+  usd_proxy: msg('USD proxy'),
+  platform_default: msg('platform default'),
+  // financial_models.equity_risk_premium_for
+  mature_market: msg('mature market'),
+  // financial_models.resolve_beta
+  computed: msg('computed'),
+  reported: msg('reported'),
+  peer_median: msg('peer median'),
+  peer_median_relevered: msg('peer median relevered'),
+  default: msg('neutral default'),
+  // the terminal growth rate's
+  user: msg('user'),
+};
+
+// market_risk_premiums.json, and the legs a bridge can be missing
+export const OTHERS = [
+  msg('United States'), msg('Hong Kong'), msg('China'), msg('total debt'), msg('total cash'),
+  msg('minority interest'), msg('preferred'), msg('marked securities'), msg('associates at cost'),
+];
+
 // Yahoo's `recommendationKey`, which no backend file spells out.
 export const RECOMMENDATIONS = [
   msg('strong_buy'), msg('buy'), msg('hold'), msg('underperform'), msg('sell'),
@@ -98,8 +130,13 @@ export const metricName = (key) => term(key.replaceAll('_', ' '));
 export function methodName(method) {
   const [, name, basis] = /^(.*?) \((.*)\)$/.exec(method ?? '') ?? [];
   if (!basis) return term(method);
-  return t('{name} ({basis})', {
-    name: term(name),
-    basis: basis.split(' + ').map(term).join(' + '),
-  });
+  return t('{name} ({basis})', { name: term(name), basis: basisName(basis) });
 }
+
+/** What set the edges of a range: "sensitivity 25th–75th + growth". */
+export function basisName(basis) {
+  return basis.split(' + ').map(term).join(' + ');
+}
+
+/** A key the backend names a source by: `platform_default`. */
+export const sourceName = (key) => term(SOURCES[key] ?? key.replaceAll('_', ' '));

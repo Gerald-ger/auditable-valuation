@@ -101,6 +101,16 @@ listed in [names.js](../frontend/src/names.js) and shown through `term()`. `name
 the Python: adding or renaming one of those words there fails it until the list and the
 translation follow.
 
+A whole **sentence** the backend sends (why a model refuses, a note, an error) stays in English in
+the API. [sentences.js](../frontend/src/sentences.js) lists each one as a template,
+`WACC ({rate}) must exceed terminal growth ({growth}).`, and `said()` recognises it, lifts the
+values out and fills the Chinese. Two things follow when writing one in Python:
+
+- Write it whole. A phrase dropped into the middle of a sentence cannot be translated, so a
+  sentence with two forms is two f-strings. Two sentences one after the other are fine.
+- `backend/tests/test_sentences.py` reads both files. A new or reworded sentence fails it until
+  `sentences.js` follows, and one no page can show goes in that test's `NOT_SHOWN`.
+
 ## Development server
 
 Both modes, not just the one above.

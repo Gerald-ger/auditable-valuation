@@ -950,10 +950,15 @@ def _spread_refusal(rate: float, growth: float, label: str) -> dict | None:
     gap = round(rate - growth, 6)
     if gap > TERMINAL_SPREAD_MIN:
         return None
-    where = (f"only {gap * 100:.2f} percentage points above" if gap > 0 else "not above")
+    # Two whole sentences rather than one with a phrase dropped in: the page
+    # translates by sentence (frontend/src/sentences.js).
+    gap_sentence = (
+        f"The {label} ({rate:.2%}) is only {gap * 100:.2f} percentage points above the "
+        f"{growth:.2%} growth this model assumes for ever." if gap > 0 else
+        f"The {label} ({rate:.2%}) is not above the {growth:.2%} growth this model "
+        "assumes for ever.")
     return {
-        "error": f"The {label} ({rate:.2%}) is {where} the {growth:.2%} growth this "
-                 "model assumes for ever. The model divides by that gap. With a rate "
+        "error": gap_sentence + " The model divides by that gap. With a rate "
                  "one point lower and growth half a point higher there is no answer, "
                  "and a small change in either moves the result a great deal, so no "
                  "fair value is given.",
@@ -1144,10 +1149,11 @@ def dcf_valuation(f: dict, growth_rate: float | None = None,
     conv = fx if fx is not None else 1.0
     fair_value = equity_value * conv / shares if shares else None
     refusal = _below_zero_refusal(
-        fair_value, f"This model puts the whole business at {ev / 1e9:,.1f}bn "
-                    f"{info.get('financialCurrency') or ''}".rstrip()
-                    + f", less than the {bridge_deduction / 1e9:,.1f}bn of net debt and other "
-                      "claims that come before shareholders")
+        fair_value,
+        f"This model puts the whole business at {ev / 1e9:,.1f}bn "
+        f"{info.get('financialCurrency') or info.get('currency') or 'in all'}, less than the "
+        f"{bridge_deduction / 1e9:,.1f}bn of net debt and other claims that come before "
+        "shareholders")
     if refusal:
         return refusal
 
@@ -2672,10 +2678,11 @@ def reconcile_to_price(f: dict, dcf: dict, peers: list[dict] | None = None,
             f"the two agree. This is a disagreement about the forecast, not about the price.")
     elif g1 is not None and _growth_is_plausible(g1, raw):
         out["verdict"] = "reconcilable"
-        against = (f", against a {raw:.1%} consensus" if raw is not None else "")
         out["reason"] = (
-            f"The DCF sits {direction} the price, but {g1:.2%} near-term growth closes it"
-            f"{against}. The gap is about how fast this company grows, which is researchable.")
+            (f"The DCF sits {direction} the price, but {g1:.2%} near-term growth closes it, "
+             f"against a {raw:.1%} consensus." if raw is not None else
+             f"The DCF sits {direction} the price, but {g1:.2%} near-term growth closes it.")
+            + " The gap is about how fast this company grows, which is researchable.")
     else:
         need_tg = f"{tg:.2%} terminal growth" if tg is not None else "no reachable terminal growth"
         need_g1 = (f"{g1:.2%} near-term growth against a {raw:.1%} consensus"

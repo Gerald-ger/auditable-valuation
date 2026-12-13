@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { stream } from '../api';
 import { msg, t } from '../i18n';
+import { said } from '../sentences';
 import AiOffline from './AiOffline';
 
 /**
@@ -58,7 +59,7 @@ export default function Debate({ ticker, aiOnline }) {
           {t('Three passes on a CPU-only 7B model takes several minutes; the text streams in as it is written.')}
         </AiOffline>
       )}
-      {error && <div className="error-banner">{error}</div>}
+      {error && <div className="error-banner">{said(error)}</div>}
 
       {STAGES.map(({ key, label, cls }) =>
         text[key] !== undefined ? (

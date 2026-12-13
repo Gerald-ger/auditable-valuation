@@ -514,9 +514,9 @@ describe('how to read the scorecard', () => {
 /**
  * Phase 3.5, part 2, 2026-12-13. Every branch that writes text is switched on:
  * a pillar with no score and one excluded, flags, a method refused, two methods
- * that disagree, both bridges, the forensic checks and a score history. What the
- * backend wrote is marked \u00a7 here, so anything in English without that mark
- * is a sentence of this tab's that nobody translated.
+ * that disagree, both bridges, the forensic checks and a score history. The
+ * backend's sentences are real ones since part 3, so one that is shown without
+ * going through said() fails here as well.
  */
 describe('the scorecard in Chinese', () => {
   afterEach(() => setLang('en'));
@@ -538,10 +538,10 @@ describe('the scorecard in Chinese', () => {
         altman_z: { applicable: true, value: 2.5, band: 'grey', substitutes: ['Operating Revenue in place of Total Revenue, which is not reported'] },
         piotroski_f: { applicable: true, value: 5, out_of: 9, band: 'middling' },
         accrual_ratio: { applicable: true, value: 0.15, band: 'high' },
-        net_share_issuance: { applicable: false, note: '\u00a7' },
-        note: '\u00a7',
+        net_share_issuance: { applicable: false, note: 'Needs two periods of share count.' },
+        note: 'Computed from the same statements as the score, but deliberately not scored into it — published thresholds are shown so you apply them yourself. See docs/scoring-system-design.md §5.6.',
       },
-      caveat: '\u00a7',
+      caveat: 'This score is a snapshot of current fundamentals, valuation and price momentum against heuristic healthy ranges. It is NOT a prediction or a guarantee of future returns; it does not model catalysts, competitive shifts, or macro regime changes. Coverage and data quality limits apply. Decision support only — not financial advice.',
     }),
     compsBody: comps({
       peers: [{ ticker: 'MSFT' }], failed_tickers: ['XYZ'],
@@ -554,12 +554,12 @@ describe('the scorecard in Chinese', () => {
             fair_value: 122, fair_value_at_rate: 101,
           },
         },
-        { method: 'Excess return (ROE x cost of equity, 25th-75th)', not_applicable: true, reason: '\u00a7' },
-        { method: 'Dividend discount', not_applicable: true, withheld: true, reason: '\u00a7' },
+        { method: 'Excess return (ROE x cost of equity, 25th-75th)', not_applicable: true, reason: 'A discounted-cash-flow valuation does not apply to a financials bank. The excess return bar values it instead.' },
+        { method: 'Dividend discount', not_applicable: true, withheld: true, reason: 'The cost of equity (3.49%) is not above the 3.50% growth this model assumes for ever.' },
         {
           method: PEERS, low: 240, high: 260, mid: 250, envelope_low: 200, envelope_high: 300,
-          peers_used: 6, peers_min: 2, multiples_used: 4, equity_basis_note: '\u00a7',
-          suppressed: { peer_ev_revenue: '\u00a7' },
+          peers_used: 6, peers_min: 2, multiples_used: 4, equity_basis_note: "Converted to equity by subtracting net debt only, because these are the data vendor's multiples and its enterprise value does not deduct non-operating assets. The DCF bar uses a fuller bridge, since it discounts operating cash flows and those assets sit outside them — applying that same bridge here would count them twice.",
+          suppressed: { peer_ev_revenue: 'Operating margin 32.2% against a peer median of 6.8% — a revenue multiple does not transfer across that gap.' },
         },
         { method: 'Analyst targets', low: 215, high: 400, mid: 324, context_only: true, analysts: 41, dispersion: 0.57, dispersion_band: 'wide' },
       ],
@@ -567,11 +567,11 @@ describe('the scorecard in Chinese', () => {
         conviction: 'LOW', midpoint_spread: 1.05, diverged: true, overlap: null,
         anchors: { low_method: DCF, low_mid: 122, high_method: PEERS, high_mid: 250 },
         analyst_dispersion_band: 'wide', analyst_dispersion: 0.57, analysts: 41,
-        price_reconciliation: { verdict: 'reconcilable', reason: '\u00a7' },
+        price_reconciliation: { verdict: 'reconcilable', reason: 'The DCF sits below the price, but 11.20% near-term growth closes it, against a 8.7% consensus. The gap is about how fast this company grows, which is researchable.' },
         growth_used: 0.06, growth_source: 'analyst_consensus_fwd', reconciling_growth: 0.14,
         market_implied_terminal_growth: 0.051, market_implied_growth_high: true, nominal_gdp_growth: 0.04,
         price_gap_bridge: {
-          steps: [{ label: '\u00a7', value: 122, kind: 'start' }], adjusted: 122, price: 311,
+          steps: [{ label: 'Our DCF fair value, on the reported base year', value: 122, kind: 'start' }], adjusted: 122, price: 311,
           residual: 189, residual_pct: 154.9, residual_direction: 'market_above',
         },
       },

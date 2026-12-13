@@ -7,6 +7,7 @@ import ChatBox from './ChatBox';
 import AiOffline from './AiOffline';
 import AlertsPanel from './AlertsPanel';
 import { msg, t } from '../i18n';
+import { said } from '../sentences';
 
 const PERIODS = ['1d', '5d', '1mo', '3mo', '6mo', '1y', '2y', '5y', 'max'];
 const NO_ALERTS = [];
@@ -124,18 +125,18 @@ export default function TrackerTab({
     setOutlook('');
     try {
       await stream(`/ai/predict/${ticker}`, {}, (e) => {
-        if (e.error) setOutlook(`⚠ ${e.message}`);
+        if (e.error) setOutlook(`⚠ ${said(e.message)}`);
         else setOutlook((prev) => (prev ?? '') + e.delta);
       });
     } catch (e) {
-      setOutlook(`⚠ ${e.message}`);
+      setOutlook(`⚠ ${said(e.message)}`);
     } finally {
       setOutlookBusy(false);
     }
   }
 
   if (!ticker) return <div className="empty-state">{t('Enter a ticker above to start tracking.')}</div>;
-  if (error) return <div className="error-banner">{error}</div>;
+  if (error) return <div className="error-banner">{said(error)}</div>;
 
   const change = quote && quote.previous_close ? quote.price - quote.previous_close : null;
   const changePct = change !== null ? (change / quote.previous_close) * 100 : null;
@@ -189,7 +190,7 @@ export default function TrackerTab({
           {Object.entries(unavailable).map(([source, why]) => (
             <div key={source} className="notice-banner events-unavailable">
               {MISSING_MARKERS[source]
-                ? t(MISSING_MARKERS[source]) : t('{source} could not be loaded', { source })}. {why}
+                ? t(MISSING_MARKERS[source]) : t('{source} could not be loaded', { source })}. {said(why)}
             </div>
           ))}
           {/* Swapped for the placeholder only when there is nothing to show yet.
@@ -265,7 +266,7 @@ export default function TrackerTab({
                   <span className={`news-tag ${n.category}`}>
                     {n.category === 'macro' ? t('MACRO') : t('COMPANY')}
                   </span>
-                  <span className="news-row-title">{n.title}</span>
+                  <span className="news-row-title">{said(n.title)}</span>
                   <span className="news-row-pub">{n.publisher}</span>
                 </a>
               ))}

@@ -16,10 +16,11 @@
  * That is the failure `PortfolioTab.test.jsx` exists to prevent a repeat of; the
  * guards here are the same shape and were equally untested.
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import ModelsTab from './ModelsTab';
 import { act } from 'react';
 import { render, flush, click } from '../test-utils';
+import { setLang } from '../i18n';
 
 /**
  * `get` and `post` only. This component's import line is
@@ -995,5 +996,122 @@ describe('how to read the models', () => {
       .toEqual(['How to read this page', 'Glossary']);
     expect(guides.every((d) => !d.open)).toBe(true);
     expect(guides[0].textContent).toContain('central estimate');
+  });
+});
+
+describe('in Chinese', () => {
+  afterEach(() => setLang('en'));
+
+  // Every branch of the DCF panel that has words in it, in as few mounts as they
+  // can share one. The text is checked rather than the calls to t(): those are
+  // i18n.test.js's, and it cannot see a sentence that was never passed to one.
+  const FULL = dcf({
+    fair_value_band: { low: 180, high: 240, basis: 'sensitivity 25th–75th + growth' },
+    assumptions: {
+      beta_reported: 0.17, beta_reported_credible: false, beta_r_squared: 0.03,
+      beta_confidence_interval: [0.08, 0.49], beta_regressed: 0.2888, beta: 0.3,
+      risk_free_source: 'hkgb_10y_less_spread', equity_risk_premium_market: 'Hong Kong',
+      equity_risk_premium_source: 'mature_market',
+      credit_spread: 0.0085, interest_coverage: 9.1, interest_coverage_period: '2023-09-30',
+      fcf_sbc: 1.2e10, sbc_basis: 'statement_sbc', stage1_years: 1, stage2_years: 9,
+      fx_basis: 'converted', reporting_currency: 'CNY', currency: 'HKD', fx_rate_used: 1.17,
+      price_as_of: 1796000000, price_delayed_by_minutes: 15,
+      terminal_growth_anchor: 0.025,
+      terminal_growth_ceilings: { nominal_gdp_growth: 0.04, risk_free_rate: 0.0092 },
+      terminal_growth_alternative: { rate: 0.0092, fair_value_per_share: 140.2 },
+    },
+    diagnostics: {
+      net_debt_assumed_zero: ['total_debt', 'total_cash'], terminal_value_share: 0.81,
+      terminal_value_high: true, terminal_spread: 0.031, cost_of_equity_below_debt: true,
+      cost_of_debt_pre_tax: 0.0384, implied_exit_ev_ebitda: 13.7, current_ev_ebitda: 9.4,
+      market_implied_terminal_growth: 0.07, market_implied_growth_high: true,
+      nominal_gdp_growth: 0.04,
+      equity_bridge: {
+        period: '2025-12-31', disappeared: ['preferred'], fair_value_including_associates: 800.9,
+        per_share: { minority_interest: -11.3, preferred: -2, marked_securities: 82.6, associates_at_cost: 45.3 },
+      },
+      base_year: {
+        periods: 4, ratio_to_mean: 1.2, driver: 'operating_cash', driver_note: 'both_adverse',
+        operating_delta: 0.048, capex_delta: 0.034, mean_fcf_margin: 0.24, mean_sbc_margin: 0.036,
+        fair_value_normalised: 190, fair_value_normalised_upside_pct: -16.5,
+        history: [{ period: '2025-12-31', operating_margin_cash: 0.4, capex_to_revenue: 0.15, fcf_margin: 0.25, sbc_to_revenue: 0.034 }],
+      },
+      base_fcf_quality: {
+        anomalous: true, conversion: 0.4, reference: 1.1, deviation: -0.6, normalised_fcf: 8e10,
+        bridge: [{ label: 'Operating cash flow, as reported', value: 9e10 }],
+      },
+    },
+  });
+
+  /** Text and tooltips with two English words in a row, which no name here has. */
+  function english(container) {
+    const tips = [...container.querySelectorAll('[title], [placeholder]')]
+      .map((el) => el.title || el.placeholder);
+    container.querySelectorAll('.glossary-en, .company-header').forEach((el) => el.remove());
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    const texts = [];
+    while (walker.nextNode()) texts.push(walker.currentNode.data);
+    expect(texts.length).toBeGreaterThan(80);
+    return [...texts, ...tips].filter((s) => /\b[A-Za-z]{2,} [A-Za-z]{2,}\b/.test(s));
+  }
+
+  it('has no English sentence of its own left on the DCF panel', async () => {
+    setLang('zh-Hant');
+    const ratios = {
+      ...analysis().ratios,
+      revenue_substitute: 'Operating Revenue in place of Total Revenue, which is not reported',
+    };
+    const first = await mount({ analysisBody: analysis({ dcf: FULL, ratios }) });
+    expect(first.container.querySelector('.low-rate-note')).not.toBeNull();
+    expect(english(first.container)).toEqual([]);
+    first.unmount();
+
+    // The other side of each either/or above.
+    const other = dcf({
+      fair_value_band: { low: 180, high: 240, basis: 'sensitivity range' },
+      assumptions: {
+        ...FULL.assumptions, fx_basis: 'rate_unavailable', terminal_growth_source: 'user',
+        beta_source: 'peer_median_relevered', beta_reported_credible: true, fcf_period: null,
+        fcf_source: 'info_freecashflow', price_delayed_by_minutes: null, interest_coverage_period: null,
+      },
+      diagnostics: {
+        ...FULL.diagnostics, net_debt_assumed_zero: ['total_cash'], market_implied_growth_high: false,
+        implied_exit_ev_ebitda: 7, cost_of_equity_below_debt: false,
+        equity_bridge: { period: '2025-12-31', per_share: {}, disappeared: [] },
+        base_year: { ...FULL.diagnostics.base_year, ratio_to_mean: 1.01 },
+      },
+    });
+    const second = await mount({
+      analysisBody: analysis({ dcf: other, revenue_trend: [] }),
+      scoreBody: card({ dcf_applicable: false, classification: 'real_estate_reit' }),
+    });
+    expect(english(second.container)).toEqual([]);
+  });
+
+  it('nor on the two models a DCF cannot replace, valued or refused', async () => {
+    setLang('zh-Hant');
+    const bodies = [
+      { excess_return: { ...EXCESS_RETURN, assumptions: { ...EXCESS_RETURN.assumptions, fx_basis: 'converted', reporting_currency: 'CNY', fx_rate_used: 1.17 } } },
+      { dividend_discount: { ...DIVIDEND_DISCOUNT, diagnostics: { ...DIVIDEND_DISCOUNT.diagnostics, terminal_value_high: true }, assumptions: { ...DIVIDEND_DISCOUNT.assumptions, fx_basis: 'rate_unavailable', cost_of_equity_source: 'user' } } },
+      { dividend_discount: REFUSED_DDM, dcf: { error: 'WACC (2.00%) must exceed terminal growth (2.50%).' } },
+      {
+        excess_return: {
+          withheld: 'narrow_spread',
+          error: 'The cost of equity (3.49%) is only 0.99 percentage points above the 2.50% growth this model assumes for ever. The model divides by that gap. With a rate one point lower and growth half a point higher there is no answer, and a small change in either moves the result a great deal, so no fair value is given.',
+        },
+        dcf: {
+          withheld: 'narrow_spread',
+          error: 'The WACC (2.36%) is not above the 2.50% growth this model assumes for ever. The model divides by that gap. With a rate one point lower and growth half a point higher there is no answer, and a small change in either moves the result a great deal, so no fair value is given.',
+        },
+      },
+    ];
+    for (const body of bodies) {
+      const { container, unmount } = await mount({
+        analysisBody: analysis(body),
+        scoreBody: card({ dcf_applicable: false, classification: 'financials_bank' }),
+      });
+      expect(english(container)).toEqual([]);
+      unmount();
+    }
   });
 });

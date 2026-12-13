@@ -23,7 +23,7 @@ const files = readdirSync(SRC, { recursive: true })
 const LITERAL = String.raw`(?:'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")`;
 const CALL = new RegExp(String.raw`(?<![\w.$])(t|rich|msg)\(\s*(${LITERAL}(?:\s*\+\s*${LITERAL})*)?`, 'g');
 // Text marked with msg() where it is written, or checked below, arrives in one of these.
-const VARIABLE = /^(label|title|text|error|term|word|p\.label|preset\.source|(PROFILES|PILLAR_HEADS|MULTIPLE_LABELS|MISSING_MARKERS|EVENT_LABEL)\[)/;
+const VARIABLE = /^(label|title|text|error|term|word|p\.label|preset\.source|form\.template|(PROFILES|PILLAR_HEADS|MULTIPLE_LABELS|MISSING_MARKERS|EVENT_LABEL|DRIVER_NOTES)\[)/;
 
 const used = new Map(); // sentence -> the file it is in
 const unreadable = [];

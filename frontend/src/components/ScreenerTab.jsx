@@ -3,6 +3,7 @@ import { post } from '../api';
 import { PILLARS, profileName, scoreColor, TIER_COLORS } from '../format';
 import { msg, rich, t } from '../i18n';
 import { term } from '../names';
+import { said } from '../sentences';
 import UNIVERSES from '../universes.json';
 
 /**
@@ -114,7 +115,7 @@ export default function ScreenerTab({ onPick }) {
         </div>
       </div>
 
-      {error && <div className="error-banner">{error}</div>}
+      {error && <div className="error-banner">{said(error)}</div>}
       {busy && <div className="empty-state loading">{t('Fetching fundamentals and scoring…')}</div>}
 
       {data && (
@@ -212,7 +213,7 @@ export default function ScreenerTab({ onPick }) {
           </div>
           {data.failed.length > 0 && (
             <div className="chart-note">
-              {t('Failed: {list}', { list: data.failed.map((f) => `${f.ticker} (${f.error})`).join(' · ') })}
+              {t('Failed: {list}', { list: data.failed.map((f) => `${f.ticker} (${said(f.error)})`).join(' · ') })}
             </div>
           )}
         </div>

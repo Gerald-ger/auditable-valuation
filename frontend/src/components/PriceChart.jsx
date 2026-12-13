@@ -15,6 +15,7 @@ import { DrawingsPrimitive, snapToBar } from '../drawingPrimitive';
 import { EARNINGS_COLOR, EarningsPrimitive, earningsPlacement } from '../earningsMarker';
 import { todayIso } from '../format';
 import { dateLocale, getLang, msg, t } from '../i18n';
+import { said } from '../sentences';
 import SearchBar from './SearchBar';
 import { get, post, patch, del } from '../api';
 
@@ -1446,7 +1447,7 @@ export default function PriceChart({
             {hoverEvents.items.slice(0, 3).map((n, i) => (
               <div key={i} className="news-preview-row">
                 <span className="chip-dot" style={{ background: EVENT_COLOR[n.category] }} />
-                {n.title}
+                {said(n.title)}
               </div>
             ))}
             {hoverEvents.items.length > 3 && (
@@ -1479,7 +1480,7 @@ export default function PriceChart({
                       </span>
                       <span title={stamp.title}>{stamp.text}</span> · {n.publisher || t('news')}
                     </span>
-                    {n.title}
+                    {said(n.title)}
                   </a>
                 );
               })}

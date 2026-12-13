@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, expect, afterEach } from 'vitest';
 import { setLang } from './i18n';
-import { methodName, metricName, term, WORDS } from './names';
+import { methodName, metricName, OTHERS, SOURCES, sourceName, term, WORDS } from './names';
 import ZH_HANT from './zh-Hant';
 
 const read = (file) => readFileSync(new URL(`../../backend/${file}`, import.meta.url), 'utf8')
@@ -61,10 +61,28 @@ describe('words the backend sends', () => {
     expect(untranslated(spreads)).toEqual([]);
   });
 
+  it('name every source an input can have, and no other', () => {
+    const provider = read('data_provider.py');
+    const models = read('financial_models.py');
+    // The second value of each `return rate, "source"` in the functions that choose.
+    const body = (source, name) => new RegExp(`def ${name}\\([\\s\\S]*?\\n\\n\\n`).exec(source)[0];
+    const sent = [
+      ...all(body(provider, 'risk_free_rate'), /"(\w+)"/g).filter((s) => /10y|proxy|default/.test(s)),
+      ...all(body(models, 'resolve_beta'), /, "(\w+)"\n/g),
+      ...all(body(models, 'equity_risk_premium_for'), /, "(\w+)", None/g),
+      ...all(models, /terminal_growth_source = "(\w+)"/g),
+    ];
+    expect(new Set(sent).size).toBeGreaterThan(10);
+    expect([...new Set(sent)].sort()).toEqual(Object.keys(SOURCES).sort());
+    const countries = all(read('market_risk_premiums.json'), /"country": "([^"]+)"/g);
+    expect(countries.filter((c) => !OTHERS.includes(c))).toEqual([]);
+  });
+
   it('show as they were sent when no list has them', () => {
     setLang('zh-Hant');
     expect(term('a new band')).toBe('a new band');
     expect(metricName('a_new_metric')).toBe('a new metric');
+    expect(sourceName('a_new_source')).toBe('a new source');
     expect(methodName('A new method (on a new basis)')).toBe('A new method（on a new basis）');
   });
 });

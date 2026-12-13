@@ -17,6 +17,42 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-14 (b) - The interface in Chinese, third of three parts
+
+The Financial Models tab, and the sentences the backend writes: why a model refuses, what separates
+the DCF from the price, the forensic notes, the score's caveat, failed requests, the titles of SEC
+filings. With (g) and (j) of 2026-12-13 that is all six tabs.
+
+**The API did not change.** It answers in English to everyone. `frontend/src/sentences.js` holds each
+of the backend's 88 sentences as a template, and `said()` recognises one by its fixed words, lifts
+the figures out and fills the Chinese. Several sentences sent as one are taken apart; one it does not
+know shows as it was sent, whole.
+
+**What keeps it complete:** `backend/tests/test_sentences.py` reads the Python with `ast` and the
+list, in both directions. A sentence reworded or added in the backend fails it until the page has it
+too. `names.test.js` does the same for where an input came from, and the Financial Models tab is
+rendered in Chinese with every branch on and may show no two English words in a row.
+
+**Still English:** the names Yahoo gives to companies, sectors and industries, news headlines, and
+what the local AI writes.
+
+**The English page** was read before and after on 14 companies, about 9,270 pieces of text, and
+differs in two places, both meant:
+
+- Under the growth sweep it said the growth input "is clamped" to 0-25%. That clamp was removed on
+  2026-08-13. It says what the sweep does now.
+- A company whose cash flow comes from Yahoo's summary (O) ended its price line with "as of )".
+
+Hong Kong's ten-year has a label in the same form as China's, where it had read
+"hkgb 10y less spread".
+
+**313 sentences added, 935 in all.** The wording has had no second reader.
+
+**Tests:** 3 backend, 8 frontend. Seventeen ways of breaking it each failed a test; two of them did
+not at first, because the Scorecard's test had a placeholder where the backend's sentences go.
+
+**Suites:** backend **972** (3 new), frontend **427** (8 new).
+
 ## 2026-12-14 - A merger's shares, and a value below zero
 
 The two faults (m) found and left. The first turned out to be wider than the growth rate.

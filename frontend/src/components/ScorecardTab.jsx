@@ -3,6 +3,7 @@ import { get, post, stream } from '../api';
 import { num, big, pct, scoreColor, profileName, TIER_COLORS } from '../format';
 import { gap, msg, rich, t } from '../i18n';
 import { methodName, metricName, term } from '../names';
+import { said } from '../sentences';
 import ScoreHistory from './ScoreHistory';
 import Debate from './Debate';
 import DividendPanel from './DividendPanel';
@@ -170,7 +171,7 @@ function PriceGapBridge({ bridge }) {
         <tbody>
           {bridge.steps.map((s) => (
             <tr key={s.label} className={s.kind === 'adjustment' ? 'gap-adj' : ''}>
-              <td>{s.kind === 'adjustment' ? '+ ' : ''}{s.label}</td>
+              <td>{s.kind === 'adjustment' ? '+ ' : ''}{said(s.label)}</td>
               <td>{s.kind === 'adjustment' && s.value > 0 ? '+' : ''}{num(s.value)}</td>
             </tr>
           ))}
@@ -461,8 +462,8 @@ function FootballField({ ranges, currentPrice, triangulation: tri, priceUnit }) 
       {skipped.map((r) => (
         <div key={r.method} className="chart-note ff-skipped">
           {r.withheld
-            ? rich('<b>{method}:</b> not shown. {why}', { method: methodName(r.method), why: r.reason })
-            : rich('<b>{method}:</b> not applicable. {why}', { method: methodName(r.method), why: r.reason })}
+            ? rich('<b>{method}:</b> not shown. {why}', { method: methodName(r.method), why: said(r.reason) })
+            : rich('<b>{method}:</b> not applicable. {why}', { method: methodName(r.method), why: said(r.reason) })}
         </div>
       ))}
       {drawn.map((r) => r.low_rate && (
@@ -478,7 +479,7 @@ function FootballField({ ranges, currentPrice, triangulation: tri, priceUnit }) 
           turned out to double-count. */}
       {drawn.map((r) => r.equity_basis_note && (
         <div key={`${r.method}-basis`} className="chart-note">
-          {rich('<b>{method}:</b> {why}', { method: methodName(r.method), why: r.equity_basis_note })}
+          {rich('<b>{method}:</b> {why}', { method: methodName(r.method), why: said(r.equity_basis_note) })}
         </div>
       ))}
 
@@ -490,7 +491,7 @@ function FootballField({ ranges, currentPrice, triangulation: tri, priceUnit }) 
           could tell which multiple was missing or why. */}
       {drawn.flatMap((r) => Object.entries(r.suppressed ?? {}).map(([key, why]) => (
         <div key={`${r.method}-${key}`} className="chart-note ff-skipped">
-          {rich('<b>{method}:</b> not used. {why}', { method: t(MULTIPLE_LABELS[key] ?? key), why })}
+          {rich('<b>{method}:</b> not used. {why}', { method: t(MULTIPLE_LABELS[key] ?? key), why: said(why) })}
         </div>
       )))}
 
@@ -559,7 +560,7 @@ function FootballField({ ranges, currentPrice, triangulation: tri, priceUnit }) 
           there is one, saying which assumption carries it is the useful act. */}
       {tri?.price_reconciliation?.reason && tri.price_reconciliation.verdict !== 'aligned' && (
         <div className={`chart-note ff-divergence ff-recon-${tri.price_reconciliation.verdict}`}>
-          {rich('<b>Why the DCF differs from the price:</b> {why}', { why: tri.price_reconciliation.reason })}
+          {rich('<b>Why the DCF differs from the price:</b> {why}', { why: said(tri.price_reconciliation.reason) })}
         </div>
       )}
 
@@ -691,14 +692,14 @@ function ForensicPanel({ data }) {
                   {c.applicable ? render(c) : <span className="forensic-na">{t('n/a')}</span>}
                 </td>
                 <td className={`forensic-band ${c.applicable ? bandClass(c.band) : 'neutral'}`}>
-                  {c.applicable ? term(c.band) : c.note}
+                  {c.applicable ? term(c.band) : said(c.note)}
                 </td>
               </tr>
             );
           })}
         </tbody>
       </table>
-      <div className="chart-note">{data.note}</div>
+      <div className="chart-note">{said(data.note)}</div>
     </div>
   );
 }
@@ -759,11 +760,11 @@ export default function ScorecardTab({ ticker, aiOnline }) {
     setNarrative('');
     try {
       await stream(`/score/${ticker}/narrative`, {}, (e) => {
-        if (e.error) setNarrative(t('Error: {message}', { message: e.message }));
+        if (e.error) setNarrative(t('Error: {message}', { message: said(e.message) }));
         else setNarrative((prev) => (prev ?? '') + e.delta);
       });
     } catch (e) {
-      setNarrative(t('Error: {message}', { message: e.message }));
+      setNarrative(t('Error: {message}', { message: said(e.message) }));
     } finally {
       setNarrativeBusy(false);
     }
@@ -780,7 +781,7 @@ export default function ScorecardTab({ ticker, aiOnline }) {
 
   if (!ticker) return <div className="empty-state">{t('Enter a ticker above to build a scorecard.')}</div>;
   if (loading) return <div className="empty-state loading">{t('Scoring fundamentals, valuation and momentum…')}</div>;
-  if (error) return <div className="error-banner">{error}</div>;
+  if (error) return <div className="error-banner">{said(error)}</div>;
   if (!card) return null;
 
   return (
@@ -966,7 +967,7 @@ export default function ScorecardTab({ ticker, aiOnline }) {
 
       <Debate ticker={ticker} aiOnline={aiOnline} />
 
-      <div className="caveat">{card.caveat}</div>
+      <div className="caveat">{said(card.caveat)}</div>
 
       <Glossary />
     </div>

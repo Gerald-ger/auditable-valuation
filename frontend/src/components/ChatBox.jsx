@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { stream } from '../api';
 import AiOffline from './AiOffline';
 import { t } from '../i18n';
+import { said } from '../sentences';
 
 export default function ChatBox({ ticker, aiOnline }) {
   const [messages, setMessages] = useState([]);
@@ -27,14 +28,14 @@ export default function ChatBox({ ticker, aiOnline }) {
     try {
       let acc = '';
       await stream('/ai/chat', { messages: next, ticker: ticker || null }, (e) => {
-        if (e.error) replace(`⚠ ${e.message}`);
+        if (e.error) replace(`⚠ ${said(e.message)}`);
         else {
           acc += e.delta;
           replace(acc);
         }
       });
     } catch (e) {
-      replace(`⚠ ${e.message}`);
+      replace(`⚠ ${said(e.message)}`);
     } finally {
       setBusy(false);
     }

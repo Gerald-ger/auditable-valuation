@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { get, post, del } from '../api';
 import { msg, rich, t } from '../i18n';
+import { said } from '../sentences';
 
 /**
  * The one credential this platform reads, and the only place it can be typed.
@@ -133,7 +134,7 @@ export default function SettingsTab() {
               + 'worth trying again later before assuming the key is wrong.')}
           </div>
         )}
-        {error && <div className="error-banner">{t(error)}</div>}
+        {error && <div className="error-banner">{said(t(error))}</div>}
       </div>
 
       <div className="notice-banner">

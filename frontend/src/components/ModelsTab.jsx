@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { get, post } from '../api';
-import { num, big, pct, scoreColor } from '../format';
+import { num, big, pct, profileName, scoreColor } from '../format';
 import { DISPLAY_TZ_LABEL, DISPLAY_TZ_OFFSET_S } from '../charttime';
 import { ReadingGuide, Glossary } from './Guide';
 import LowRateNote from './LowRateNote';
 import { MODELS_GUIDE } from '../guide';
+import { gap, msg, rich, t } from '../i18n';
+import { basisName, sourceName, term } from '../names';
+import { said } from '../sentences';
 
 /** A cell of a sensitivity table. Below zero the model leaves nothing for a share. */
 const perShare = (v) => (v == null ? '—' : v <= 0 ? '≤ 0' : num(v));
@@ -47,19 +50,22 @@ function FairValue({ value, band, ccy }) {
   if (!band) {
     return (
       <div>
-        <span className="dcf-label">Fair value / share {ccy}</span>
+        <span className="dcf-label">{t('Fair value / share {currency}', { currency: ccy ?? '' })}</span>
         <span className="dcf-big">{num(value)}</span>
       </div>
     );
   }
   return (
     <div>
-      <span className="dcf-label">Fair value range / share {ccy}</span>
+      <span className="dcf-label">{t('Fair value range / share {currency}', { currency: ccy ?? '' })}</span>
       <span className="dcf-big">
         {num(band.low)}–{num(band.high)}
       </span>
-      <span className="dcf-sub" title={`Range: ${band.basis}, as on the Scorecard`}>
-        central estimate {num(value)}
+      <span
+        className="dcf-sub"
+        title={t('Range: {basis}, as on the Scorecard', { basis: basisName(band.basis) })}
+      >
+        {t('central estimate {value}', { value: num(value) })}
       </span>
     </div>
   );
@@ -67,7 +73,15 @@ function FairValue({ value, band, ccy }) {
 
 /** The upside is measured to the central estimate, and says so once a range leads. */
 function upsideLabel(band) {
-  return band ? 'Upside to central estimate' : 'Upside';
+  return band ? t('Upside to central estimate') : t('Upside');
+}
+
+/** The forecast's two stages: one year given, nine fading. */
+function stages(a) {
+  const parts = { explicit: a.stage1_years, fade: a.stage2_years };
+  return a.stage1_years === 1
+    ? t('{explicit} explicit year + {fade}-year fade to terminal', parts)
+    : t('{explicit} explicit years + {fade}-year fade to terminal', parts);
 }
 
 /**
@@ -85,22 +99,25 @@ function upsideLabel(band) {
  * of these mean *no rate for this currency was used*, and they get the muted
  * treatment the other `src-tag` fallbacks get. Everything else is a real curve
  * for the currency being discounted and reads as sourced — so a new local curve
- * added here is styled correctly by default rather than mislabelled a fallback,
- * which is what an `=== 'us_treasury_10y'` test did to the CGB rate.
+ * added to `names.SOURCES` is styled correctly by default rather than mislabelled
+ * a fallback, which is what an `=== 'us_treasury_10y'` test did to the CGB rate.
+ *
+ * The stored curves are deliberately not among them. They are still the country's
+ * own, so still the right currency for its cash flows: what is missing is
+ * freshness, and the label says that while the styling does not.
  */
 const RF_STAND_INS = new Set(['usd_proxy', 'platform_default']);
 
-const RF_SOURCE_LABEL = {
-  us_treasury_10y: 'US 10Y',
-  cgb_10y_less_spread: 'China 10Y − default spread',
-  // Deliberately NOT in RF_STAND_INS above. It is still China's own curve and
-  // therefore still the right currency for CNY cash flows — the thing that set
-  // makes muted is "no rate for this currency was used", which is not this. What
-  // is missing is freshness, so the label says so and the styling does not.
-  cgb_10y_stored_less_spread: 'China 10Y − default spread (last good)',
-  usd_proxy: 'USD proxy',
-  platform_default: 'platform default',
-};
+/** How old the price is. */
+function priceAge(a) {
+  const parts = {
+    time: priceClock(a.price_as_of), zone: DISPLAY_TZ_LABEL, minutes: a.price_delayed_by_minutes,
+  };
+  if (!a.price_as_of) return t('price feed delayed {minutes} min', parts);
+  return a.price_delayed_by_minutes
+    ? rich('price as of <b>{time}</b> {zone}, feed delayed {minutes} min', parts)
+    : rich('price as of <b>{time}</b> {zone}', parts);
+}
 
 function priceClock(epochSeconds) {
   if (typeof epochSeconds !== 'number') return null;
@@ -122,20 +139,20 @@ function priceClock(epochSeconds) {
 function RatioCard({ title, rows, scores, note }) {
   return (
     <div className="panel ratio-card">
-      <div className="panel-title">{title}</div>
+      <div className="panel-title">{t(title)}</div>
       <table>
         <tbody>
           {rows.map(([label, value, metric]) => {
             const score = metric ? scores[metric] : undefined;
             return (
               <tr key={label}>
-                <td>{label}</td>
+                <td>{t(label)}</td>
                 <td className="val">{value}</td>
                 <td className="quality">
                   {score === undefined ? (
-                    <span className="quality-na" title="Not scored for this company type" />
+                    <span className="quality-na" title={t('Not scored for this company type')} />
                   ) : (
-                    <span className="quality-track" title={`Quality score ${score}/100`}>
+                    <span className="quality-track" title={t('Quality score {score}/100', { score })}>
                       <span
                         className="quality-fill"
                         style={{ width: `${score}%`, background: scoreColor(score) }}
@@ -168,7 +185,7 @@ function RatioCard({ title, rows, scores, note }) {
  * -16.0%, +1.4%, -4.5% — a decline the old chart hid completely.
  */
 function RevenueTrend({ trend }) {
-  if (!trend.length) return <div className="chart-note">No revenue history available.</div>;
+  if (!trend.length) return <div className="chart-note">{t('No revenue history available.')}</div>;
 
   const values = trend.map((r) => r.revenue);
   const min = Math.min(...values);
@@ -237,11 +254,30 @@ function RevenueTrend({ trend }) {
         </tbody>
       </table>
       <div className="chart-note">
-        Line: revenue level (axis starts near the range, not zero; read its shape, not its
-        height). Bars: year-on-year change, centred on zero.
+        {t('Line: revenue level (axis starts near the range, not zero; read its shape, not its '
+          + 'height). Bars: year-on-year change, centred on zero.')}
       </div>
     </div>
   );
+}
+
+/** Which legs of net debt were not reported, and what reading them as zero moved. */
+function missingLegs(legs) {
+  const names = legs.map((leg) => term(leg.replaceAll('_', ' ')));
+  const parts = { legs: names.length > 1 ? t('{a} and {b}', { a: names[0], b: names[1] }) : names[0] };
+  return legs.includes('total_debt')
+    ? t('{legs} not reported, assumed zero in the equity bridge — and total debt is the WACC debt '
+      + 'weight, so the discount rate moved too', parts)
+    : t('{legs} not reported, assumed zero in the equity bridge', parts);
+}
+
+/** Today's multiple beside the one the terminal value implies. */
+function exitVsToday(today, change) {
+  const parts = { n: num(today, 1), pct: Math.abs((change ?? 0) * 100).toFixed(0) };
+  if (change === null) return t('vs {n}× today', parts);
+  return change < 0
+    ? t('vs {n}× today (assumes compression of {pct}%)', parts)
+    : t('vs {n}× today (assumes expansion of {pct}%)', parts);
 }
 
 /**
@@ -266,10 +302,10 @@ function DcfAudit({ dcf }) {
   return (
     <div className="dcf-audit">
       <div className="dcf-audit-row">
-        <span className="dcf-label">Inputs used</span>
+        <span className="dcf-label">{t('Inputs used')}</span>
         <span>
-          beta <b>{num(a.beta, 2)}</b>
-          <span className={`src-tag ${a.beta_source}`}>{a.beta_source.replace('_', ' ')}</span>
+          {rich('beta <b>{value}</b>', { value: num(a.beta, 2) })}
+          <span className={`src-tag ${a.beta_source}`}>{sourceName(a.beta_source)}</span>
           {/* Two different statements that used to share one sentence. Before a
               measured beta existed, not using the vendor's figure always meant
               it had failed the credibility band. Now it usually means we simply
@@ -277,8 +313,10 @@ function DcfAudit({ dcf }) {
               "not credible" would be an accusation the data does not support. */}
           {a.beta_source !== 'reported' && a.beta_reported != null && (
             <span className="muted-note">
-              {' '}(vendor {num(a.beta_reported, 2)}
-              {a.beta_reported_credible === false && ', not credible'})
+              {' '}
+              {a.beta_reported_credible === false
+                ? t('(vendor {beta}, not credible)', { beta: num(a.beta_reported, 2) })
+                : t('(vendor {beta})', { beta: num(a.beta_reported, 2) })}
             </span>
           )}
           {/* A slope on its own cannot say whether it measured anything. XOM
@@ -291,12 +329,9 @@ function DcfAudit({ dcf }) {
           {a.beta_r_squared != null && (
             <span
               className="muted-note"
-              title={
-                `The index explains ${(a.beta_r_squared * 100).toFixed(0)}% of this ` +
-                `company's week-to-week movement. The range is the 95% confidence ` +
-                `interval for the slope — the wider it is, the less the exact ` +
-                `figure should be leaned on.`
-              }
+              title={t("The index explains {pct}% of this company's week-to-week movement. The "
+                + 'range is the 95% confidence interval for the slope — the wider it is, the less '
+                + 'the exact figure should be leaned on.', { pct: (a.beta_r_squared * 100).toFixed(0) })}
             >
               {' '}(R² {num(a.beta_r_squared, 2)}
               {a.beta_confidence_interval &&
@@ -310,12 +345,13 @@ function DcfAudit({ dcf }) {
               than printing the clamped value as if it were the measurement. */}
           {a.beta_regressed != null && a.beta_regressed !== a.beta && (
             <span className="muted-note">
-              {' '}— regressed {num(a.beta_regressed, 4)}, held at the{' '}
-              {num(a.beta, 2)} band
+              {' '}
+              {t('— regressed {raw}, held at the {used} band',
+                { raw: num(a.beta_regressed, 4), used: num(a.beta, 2) })}
             </span>
           )}
           {' · '}WACC <b>{pct(a.wacc_used)}</b>
-          {' · '}risk-free <b>{pct(a.risk_free_rate)}</b>
+          {' · '}{rich('risk-free <b>{rate}</b>', { rate: pct(a.risk_free_rate) })}
           {/* Tagged for the same reason the premium below is, and it is the
               half that used to hide: an HKD filer is still discounted at the US
               ten-year, so this tag and the market in brackets below can name two
@@ -325,8 +361,7 @@ function DcfAudit({ dcf }) {
           {a.risk_free_source && (
             <span className={`src-tag ${RF_STAND_INS.has(a.risk_free_source)
               ? 'default' : 'reported'}`}>
-              {RF_SOURCE_LABEL[a.risk_free_source]
-                ?? a.risk_free_source.replace(/_/g, ' ')}
+              {sourceName(a.risk_free_source)}
             </span>
           )}
           {/* The ERP was a bare 5% for every market on earth until it was
@@ -335,33 +370,36 @@ function DcfAudit({ dcf }) {
               priced off China's premium, not Hong Kong's. */}
           {a.equity_risk_premium !== undefined && (
             <>
-              {' · '}equity premium <b>{pct(a.equity_risk_premium)}</b>
+              {' · '}{rich('equity premium <b>{rate}</b>', { rate: pct(a.equity_risk_premium) })}
               <span className={`src-tag ${a.equity_risk_premium_source?.startsWith('damodaran')
                 ? 'reported' : 'default'}`}>
                 {a.equity_risk_premium_source?.startsWith('damodaran')
                   ? `Damodaran ${a.equity_risk_premium_source.slice(-10)}`
-                  : a.equity_risk_premium_source?.replace(/_/g, ' ')}
+                  : a.equity_risk_premium_source && sourceName(a.equity_risk_premium_source)}
               </span>
               {a.equity_risk_premium_market && (
-                <span className="muted-note"> ({a.equity_risk_premium_market})</span>
+                <span className="muted-note"> ({term(a.equity_risk_premium_market)})</span>
               )}
             </>
           )}
-          {' · '}credit spread <b>{pct(a.credit_spread)}</b>
+          {' · '}{rich('credit spread <b>{rate}</b>', { rate: pct(a.credit_spread) })}
           {a.interest_coverage !== null && (
             <span className="muted-note">
-              {' '}(coverage {num(a.interest_coverage, 1)}×
+              {' '}
               {/* the period is shown because it is not always the newest one:
                   both legs are pinned to a single year, and for AAPL that is
                   2023 — yfinance stopped reporting interest after it */}
-              {a.interest_coverage_period && ` in ${a.interest_coverage_period}`})
+              {a.interest_coverage_period
+                ? t('(coverage {n}× in {period})',
+                  { n: num(a.interest_coverage, 1), period: a.interest_coverage_period })
+                : t('(coverage {n}×)', { n: num(a.interest_coverage, 1) })}
             </span>
           )}
-          {' · '}tax <b>{pct(a.tax_rate)}</b>
-          {' · '}FCF <b>{big(a.base_fcf)}</b>
+          {' · '}{rich('tax <b>{rate}</b>', { rate: pct(a.tax_rate) })}
+          {' · '}{rich('FCF <b>{amount}</b>', { amount: big(a.base_fcf) })}
           <span className="muted-note">
             {' '}
-            ({a.fcf_source === 'cash_flow_statement' ? a.fcf_period : 'info, period unverified'})
+            ({a.fcf_source === 'cash_flow_statement' ? a.fcf_period : t('info, period unverified')})
           </span>
           {/* The figure above is no longer the statement's own: operating cash
               flow adds stock compensation back as non-cash, and the reference
@@ -373,17 +411,19 @@ function DcfAudit({ dcf }) {
               `not_reported` rather than zero. */}
           {a.sbc_basis === 'statement_sbc' && (
             <span className="muted-note">
-              {' '}less <b>{big(a.fcf_sbc)}</b> stock comp
+              {' '}{rich('less <b>{amount}</b> stock comp', { amount: big(a.fcf_sbc) })}
             </span>
           )}
-          {' · '}forecast <b>{a.stage1_years}+{a.stage2_years}y</b>
+          {' · '}
+          {rich('forecast <b>{first}+{fade}y</b>', { first: a.stage1_years, fade: a.stage2_years })}
           {/* Only shown when the two currencies actually differ, which is the
               China-domiciled HK listings: 0700.HK reports CNY and trades HKD.
               Without conversion its upside read +30.5% against +44.5% correct. */}
           {a.fx_basis === 'converted' && (
             <span className="muted-note">
-              {' '}· statements in <b>{a.reporting_currency}</b>, converted to{' '}
-              <b>{a.currency}</b> at {num(a.fx_rate_used, 4)}
+              {' '}·{' '}
+              {rich('statements in <b>{from}</b>, converted to <b>{to}</b> at {rate}',
+                { from: a.reporting_currency, to: a.currency, rate: num(a.fx_rate_used, 4) })}
             </span>
           )}
           {/* The price is the denominator of the upside above and was the only
@@ -393,12 +433,12 @@ function DcfAudit({ dcf }) {
               it, so the note says which figures moved and which did not. */}
           {(a.price_as_of || a.price_delayed_by_minutes) && (
             <span className="muted-note">
-              {' '}· price{' '}
-              {a.price_as_of && <>as of <b>{priceClock(a.price_as_of)}</b> {DISPLAY_TZ_LABEL}</>}
-              {a.price_delayed_by_minutes
-                ? `, feed delayed ${a.price_delayed_by_minutes} min`
-                : ''}
-              {' '}(multiples below are as of {a.fcf_period})
+              {' '}·{' '}
+              {priceAge(a)}
+              {/* No period when the cash flow came from Yahoo's summary, as O's does. */}
+              {a.fcf_period && (
+                <>{gap()}{t('(multiples below are as of {period})', { period: a.fcf_period })}</>
+              )}
             </span>
           )}
         </span>
@@ -410,30 +450,33 @@ function DcfAudit({ dcf }) {
           bind: a reader cannot tell a limit was respected unless it is there. */}
       {a.terminal_growth_ceilings && (
         <div className="dcf-audit-row">
-          <span className="dcf-label">Terminal growth</span>
+          <span className="dcf-label">{t('Terminal growth')}</span>
           <span>
             <b>{pct(a.terminal_growth)}</b>
             {a.terminal_growth_source === 'user' ? (
-              <span className="muted-note"> (set by you, ceilings not applied)</span>
+              <span className="muted-note"> {t('(set by you, ceilings not applied)')}</span>
             ) : (
               <>
                 <span className="muted-note">
-                  {' '}· anchor <b>{pct(a.terminal_growth_anchor)}</b>, held under
-                  long-run nominal GDP{' '}
-                  <b>{pct(a.terminal_growth_ceilings.nominal_gdp_growth)}</b> (nothing
-                  outgrows its economy forever). The risk-free rate{' '}
-                  <b>{pct(a.terminal_growth_ceilings.risk_free_rate)}</b> is
-                  Damodaran&rsquo;s second cap — the ten-year as a market read of
-                  long-run nominal growth — and it is reported here rather than
-                  applied, because a policy-set curve reads as policy, not growth
+                  {' '}·{' '}
+                  {rich('anchor <b>{anchor}</b>, held under long-run nominal GDP <b>{gdp}</b> '
+                    + '(nothing outgrows its economy forever). The risk-free rate <b>{rate}</b> is '
+                    + 'Damodaran’s second cap — the ten-year as a market read of long-run nominal '
+                    + 'growth — and it is reported here rather than applied, because a policy-set '
+                    + 'curve reads as policy, not growth', {
+                    anchor: pct(a.terminal_growth_anchor),
+                    gdp: pct(a.terminal_growth_ceilings.nominal_gdp_growth),
+                    rate: pct(a.terminal_growth_ceilings.risk_free_rate),
+                  })}
                 </span>
                 {a.terminal_growth_alternative && (
                   <>
                     {' '}
                     <span className="warn-chip">
-                      at that {pct(a.terminal_growth_alternative.rate)} ceiling, fair
-                      value would be{' '}
-                      <b>{num(a.terminal_growth_alternative.fair_value_per_share)}</b>
+                      {rich('at that {rate} ceiling, fair value would be <b>{value}</b>', {
+                        rate: pct(a.terminal_growth_alternative.rate),
+                        value: num(a.terminal_growth_alternative.fair_value_per_share),
+                      })}
                     </span>
                   </>
                 )}
@@ -446,7 +489,7 @@ function DcfAudit({ dcf }) {
       {/* Named so the headline badge can jump here. The row is the only place
           that says which check failed and why; the badge only says how many. */}
       <div className="dcf-audit-row" id="trust-checks">
-        <span className="dcf-label">Trust checks</span>
+        <span className="dcf-label">{t('Trust checks')}</span>
         <span>
           {/* A bridge leg the provider did not report is assumed zero so the
               model still runs, which makes a company look debt-free rather than
@@ -463,10 +506,7 @@ function DcfAudit({ dcf }) {
           {d.net_debt_assumed_zero?.length > 0 && (
             <>
               <span className="warn-chip">
-                {d.net_debt_assumed_zero.map((leg) => leg.replace('_', ' ')).join(' and ')} not
-                reported, assumed zero in the equity bridge
-                {d.net_debt_assumed_zero.includes('total_debt')
-                  && ' — and total debt is the WACC debt weight, so the discount rate moved too'}
+                {missingLegs(d.net_debt_assumed_zero)}
               </span>{' '}
             </>
           )}
@@ -475,18 +515,19 @@ function DcfAudit({ dcf }) {
           {a.fx_basis === 'rate_unavailable' && (
             <>
               <span className="warn-chip">
-                no {a.reporting_currency}/{a.currency} rate: upside withheld, fair value is
-                in {a.reporting_currency}
+                {t('no {from}/{to} rate: upside withheld, fair value is in {from}',
+                  { from: a.reporting_currency, to: a.currency })}
               </span>{' '}
             </>
           )}
           <span className={d.terminal_value_high ? 'warn-chip' : 'ok-chip'}>
-            terminal value {termPct === null ? '—' : `${termPct.toFixed(0)}%`} of EV
+            {t('terminal value {share} of EV',
+              { share: termPct === null ? '—' : `${termPct.toFixed(0)}%` })}
           </span>
           {d.terminal_value_high && (
             <span className="muted-note">
               {' '}
-              above 75%: the perpetuity assumption, not the forecast, is driving this
+              {t('above 75%: the perpetuity assumption, not the forecast, is driving this')}
             </span>
           )}
           {/* How much room the perpetuity has. A plain number and not a chip: the
@@ -498,12 +539,10 @@ function DcfAudit({ dcf }) {
           {d.terminal_spread != null && (
             <span
               className="muted-note"
-              title={
-                `Terminal value is 1/(WACC − g) times the final year's cash flow, so it is `
-                + `${(1 / d.terminal_spread).toFixed(0)}× here, and its sensitivity to a WACC `
-                + `error goes as the square of that. A narrow spread does not make the `
-                + `valuation wrong; it makes every input behind it matter more.`
-              }
+              title={t("Terminal value is 1/(WACC − g) times the final year's cash flow, so it is "
+                + '{times}× here, and its sensitivity to a WACC error goes as the square of that. '
+                + 'A narrow spread does not make the valuation wrong; it makes every input behind '
+                + 'it matter more.', { times: (1 / d.terminal_spread).toFixed(0) })}
             >
               {' · '}WACC − g <b>{pct(d.terminal_spread)}</b>
             </span>
@@ -518,17 +557,16 @@ function DcfAudit({ dcf }) {
               {' '}
               <span
                 className="alert-chip"
-                title={
-                  // Two decimals, not the usual one: the gap is often a few
-                  // basis points — 3.76% against 3.84% on 0002.HK — and at one
-                  // decimal the sentence reads "3.8% is below 3.8%".
-                  `Cost of equity ${pct(a.cost_of_equity, 2)} is below the pre-tax cost of `
-                  + `debt ${pct(d.cost_of_debt_pre_tax, 2)}, which cannot be true of one company: debt `
-                  + `ranks ahead of equity. It happens here because beta × ERP is smaller than `
-                  + `the credit spread. The figures are shown as computed rather than reordered.`
-                }
+                // Two decimals, not the usual one: the gap is often a few
+                // basis points — 3.76% against 3.84% on 0002.HK — and at one
+                // decimal the sentence reads "3.8% is below 3.8%".
+                title={t('Cost of equity {equity} is below the pre-tax cost of debt {debt}, which '
+                  + 'cannot be true of one company: debt ranks ahead of equity. It happens here '
+                  + 'because beta × ERP is smaller than the credit spread. The figures are shown '
+                  + 'as computed rather than reordered.',
+                { equity: pct(a.cost_of_equity, 2), debt: pct(d.cost_of_debt_pre_tax, 2) })}
               >
-                cost of equity below cost of debt
+                {t('cost of equity below cost of debt')}
               </span>
             </>
           )}
@@ -536,16 +574,12 @@ function DcfAudit({ dcf }) {
             <>
               {' '}
               <span className="ok-chip">
-                implied exit {num(d.implied_exit_ev_ebitda, 1)}× EV/EBITDA
+                {t('implied exit {n}× EV/EBITDA', { n: num(d.implied_exit_ev_ebitda, 1) })}
               </span>
               {d.current_ev_ebitda !== null && (
                 <span className="muted-note">
                   {' '}
-                  vs {num(d.current_ev_ebitda, 1)}× today
-                  {exitVsNow !== null &&
-                    ` (assumes ${exitVsNow < 0 ? 'compression' : 'expansion'} of ${Math.abs(
-                      exitVsNow * 100,
-                    ).toFixed(0)}%)`}
+                  {exitVsToday(d.current_ev_ebitda, exitVsNow)}
                 </span>
               )}
             </>
@@ -561,14 +595,15 @@ function DcfAudit({ dcf }) {
             <>
               {' '}
               <span className={d.market_implied_growth_high ? 'warn-chip' : 'ok-chip'}>
-                today&rsquo;s price implies {pct(d.market_implied_terminal_growth)} perpetual growth
+                {t('today’s price implies {rate} perpetual growth',
+                  { rate: pct(d.market_implied_terminal_growth) })}
               </span>
               <span className="muted-note">
                 {d.market_implied_growth_high
-                  ? `, which is above ${pct(d.nominal_gdp_growth)} long-run nominal GDP, so the market is
-                     pricing growth above the economy forever`
-                  : `, which is below ${pct(d.nominal_gdp_growth)} long-run nominal GDP, so the price needs
-                     nothing unusual`}
+                  ? t(', which is above {gdp} long-run nominal GDP, so the market is pricing growth '
+                    + 'above the economy forever', { gdp: pct(d.nominal_gdp_growth) })
+                  : t(', which is below {gdp} long-run nominal GDP, so the price needs nothing unusual',
+                    { gdp: pct(d.nominal_gdp_growth) })}
               </span>
             </>
           )}
@@ -599,22 +634,22 @@ function DcfAudit({ dcf }) {
  * "spending more" in the same breath as naming operating cash the larger leg.
  */
 const DRIVER_NOTES = {
-  both_adverse: 'Both legs moved against free cash flow here.',
-  both_favourable: 'Both legs moved in free cash flow’s favour.',
+  both_adverse: msg('Both legs moved against free cash flow here.'),
+  both_favourable: msg('Both legs moved in free cash flow’s favour.'),
   spending_more_not_earning_less:
-    'Operating cash moved the other way, so this is a business spending more rather than earning less.',
+    msg('Operating cash moved the other way, so this is a business spending more rather than earning less.'),
   spending_less_offset_weaker_earnings:
-    'Lower capital spending more than offset the weaker operating cash.',
+    msg('Lower capital spending more than offset the weaker operating cash.'),
   earning_more_despite_spending_more:
-    'Capital spending rose as well, but the extra operating cash outweighed it.',
+    msg('Capital spending rose as well, but the extra operating cash outweighed it.'),
   earning_less_not_spending_more:
-    'Capital spending did not add to it, so the movement is in what the business earned.',
+    msg('Capital spending did not add to it, so the movement is in what the business earned.'),
 };
 
 /** A signed movement in percentage points — the sign is the whole message. */
 function signedPp(v) {
   if (v === null || v === undefined) return '—';
-  return `${v > 0 ? '+' : ''}${(v * 100).toFixed(1)}pp`;
+  return t('{points}pp', { points: `${v > 0 ? '+' : ''}${(v * 100).toFixed(1)}` });
 }
 
 // Named so the rows read as a bridge rather than a list of balance-sheet trivia.
@@ -625,12 +660,12 @@ function signedPp(v) {
 // mark is a statement about a day. The other two are claims rather than marks
 // and age less, but they are dated in the heading all the same.
 const BRIDGE_ROWS = [
-  ['minority_interest', 'Minority interest',
-   () => 'a claim on the business held by someone else'],
-  ['preferred', 'Preferred equity', () => 'ranks ahead of the ordinary shares'],
-  ['marked_securities', 'Investment securities',
-   (period) => `already carried at fair value in the ${period} filing, so no mark `
-     + 'is being invented — but a mark is a statement about that day, not today'],
+  ['minority_interest', msg('Minority interest'),
+   () => t('a claim on the business held by someone else')],
+  ['preferred', msg('Preferred equity'), () => t('ranks ahead of the ordinary shares')],
+  ['marked_securities', msg('Investment securities'),
+   (period) => t('already carried at fair value in the {period} filing, so no mark is being '
+     + 'invented — but a mark is a statement about that day, not today', { period })],
 ];
 
 function EquityBridgePanel({ dcf }) {
@@ -647,10 +682,9 @@ function EquityBridgePanel({ dcf }) {
   if (!rows.length && !assoc && !b.disappeared?.length) {
     return (
       <div className="chart-note">
-        Equity bridge: enterprise value less net debt. As of{' '}
-        <b>{b.period}</b> this company reports no minority interest, preferred
-        equity or investments held outside the operating business, so there is
-        nothing further to bridge.
+        {rich('Equity bridge: enterprise value less net debt. As of <b>{period}</b> this company '
+          + 'reports no minority interest, preferred equity or investments held outside the '
+          + 'operating business, so there is nothing further to bridge.', { period: b.period })}
       </div>
     );
   }
@@ -658,28 +692,30 @@ function EquityBridgePanel({ dcf }) {
   // The starting point, backed out rather than passed down: the headline already
   // has every row applied, so subtracting them recovers what the bridge was
   // before. Keeps one number authoritative instead of two that can drift.
-  const base = dcf.fair_value_per_share - rows.reduce((t, [k]) => t + ps[k], 0);
+  const base = dcf.fair_value_per_share - rows.reduce((sum, [k]) => sum + ps[k], 0);
 
   return (
     <>
       <div className="sens-title">
-        Bridge: from enterprise value to a value per share
+        {t('Bridge: from enterprise value to a value per share')}
         {/* One date for all three rows, because `equity_bridge` is period-pinned
             by design and refuses a cross-year fallback — so they cannot come
             from different balance sheets. */}
-        <span className="muted-note"> — balance-sheet terms as of {b.period}</span>
+        <span className="muted-note">
+          {' '}{t('— balance-sheet terms as of {period}', { period: b.period })}
+        </span>
       </div>
       <table className="sens-table">
         <tbody>
           <tr>
-            <td style={{ textAlign: 'left' }}>Enterprise value less net debt</td>
+            <td style={{ textAlign: 'left' }}>{t('Enterprise value less net debt')}</td>
             <td />
             <td>{num(base)}</td>
           </tr>
           {rows.map(([key, label, why]) => (
             <tr key={key}>
               <td style={{ textAlign: 'left' }}>
-                {ps[key] < 0 ? '−' : '+'} {label}
+                {ps[key] < 0 ? '−' : '+'} {t(label)}
                 <span className="muted-note"> — {why(b.period)}</span>
               </td>
               <td />
@@ -688,7 +724,7 @@ function EquityBridgePanel({ dcf }) {
           ))}
           <tr>
             <td style={{ textAlign: 'left' }}>
-              = <b>Fair value / share</b> — the central estimate above
+              {rich('= <b>Fair value / share</b> — the central estimate above')}
             </td>
             <td />
             <td><b>{num(dcf.fair_value_per_share)}</b> {ccy}</td>
@@ -698,8 +734,9 @@ function EquityBridgePanel({ dcf }) {
 
       {b.disappeared?.map((key) => (
         <span className="warn-chip" key={key}>
-          {key.replaceAll('_', ' ')} was reported in an earlier year and is absent from{' '}
-          {b.period}: read as nil rather than carried forward
+          {t('{item} was reported in an earlier year and is absent from {period}: read as nil '
+            + 'rather than carried forward',
+          { item: term(key.replaceAll('_', ' ')), period: b.period })}
         </span>
       ))}
 
@@ -709,7 +746,7 @@ function EquityBridgePanel({ dcf }) {
             <tbody>
               <tr>
                 <td style={{ textAlign: 'left' }}>
-                  Associates and joint ventures, <b>held at cost</b>
+                  {rich('Associates and joint ventures, <b>held at cost</b>')}
                 </td>
                 <td>+{num(assoc)}</td>
                 <td>
@@ -719,24 +756,23 @@ function EquityBridgePanel({ dcf }) {
             </tbody>
           </table>
           <div className="chart-note">
-            This last line is <b>not</b> in the fair value above. The stakes are carried at
-            what they cost, and cost is neither a market value nor a floor — a
-            long-held stake is usually worth more than it cost, an impaired one
-            less, and the filing does not say which. Marking them would be a
-            judgement about assets we cannot see, so the figure is shown and left
-            out of the number. The rows above it are different in kind: the
-            securities are already carried at fair value in the filing, and the
-            deductions are claims on the business that are not the shareholders&rsquo;.
+            {rich('This last line is <b>not</b> in the fair value above. The stakes are carried at '
+              + 'what they cost, and cost is neither a market value nor a floor — a long-held '
+              + 'stake is usually worth more than it cost, an impaired one less, and the filing '
+              + 'does not say which. Marking them would be a judgement about assets we cannot '
+              + 'see, so the figure is shown and left out of the number. The rows above it are '
+              + 'different in kind: the securities are already carried at fair value in the '
+              + 'filing, and the deductions are claims on the business that are not the '
+              + 'shareholders’.')}
           </div>
         </>
       ) : (
         <div className="chart-note">
-          Enterprise value belongs to everyone with a claim on the business, so
-          the deductions above remove the claims that are not the ordinary
-          shareholders&rsquo;, and the additions bring in what the cash-flow forecast
-          never counted. A discounted cash flow values the operating business; an
-          asset parked beside it earns nothing in that forecast and has to be
-          added separately or it is valued at zero.
+          {t('Enterprise value belongs to everyone with a claim on the business, so the deductions '
+            + 'above remove the claims that are not the ordinary shareholders’, and the additions '
+            + 'bring in what the cash-flow forecast never counted. A discounted cash flow values '
+            + 'the operating business; an asset parked beside it earns nothing in that forecast '
+            + 'and has to be added separately or it is valued at zero.')}
         </div>
       )}
     </>
@@ -760,16 +796,16 @@ function BaseYearPanel({ dcf }) {
   return (
     <>
       <div className="sens-title">
-        Base year: is {dcf.assumptions.fcf_period} representative?
+        {t('Base year: is {period} representative?', { period: dcf.assumptions.fcf_period })}
       </div>
       <table className="sens-table base-year-table">
         <thead>
           <tr>
-            <th>Year</th>
-            <th>Operating cash / revenue</th>
-            <th>Capex / revenue</th>
-            <th>FCF / revenue</th>
-            {hasSbc && <th>Stock comp / revenue</th>}
+            <th>{t('Year')}</th>
+            <th>{t('Operating cash / revenue')}</th>
+            <th>{t('Capex / revenue')}</th>
+            <th>{t('FCF / revenue')}</th>
+            {hasSbc && <th>{t('Stock comp / revenue')}</th>}
           </tr>
         </thead>
         <tbody>
@@ -783,7 +819,7 @@ function BaseYearPanel({ dcf }) {
             </tr>
           ))}
           <tr className="base-year-mean">
-            <td style={{ textAlign: 'left' }}>{b.periods}-year average</td>
+            <td style={{ textAlign: 'left' }}>{t('{n}-year average', { n: b.periods })}</td>
             <td />
             <td />
             <td><b>{pct(b.mean_fcf_margin)}</b></td>
@@ -794,34 +830,34 @@ function BaseYearPanel({ dcf }) {
 
       <div className="chart-note">
         {known && (
-          <>The newest year is <b>{num(b.ratio_to_mean, 2)}×</b> its own {b.periods}-year
-            average margin.{' '}</>
+          <>{rich('The newest year is <b>{ratio}×</b> its own {n}-year average margin.',
+            { ratio: num(b.ratio_to_mean, 2), n: b.periods })}{gap()}</>
         )}
         {known && off ? (
           <>
-            Against that average, operating cash moved{' '}
-            <b>{signedPp(b.operating_delta)}</b> of revenue and capital spending{' '}
-            <b>{signedPp(b.capex_delta)}</b>. More capital spending lowers free
-            cash flow.{' '}
-            <b>
-              {b.driver === 'capital_spending' ? 'Capital spending' : 'Operating cash'}
-            </b>{' '}
-            is the larger of the two.{' '}
-            {DRIVER_NOTES[b.driver_note]}
-            {' '}The two legs sum exactly to the change; nothing is assumed to
-            attribute it.
+            {rich('Against that average, operating cash moved <b>{operating}</b> of revenue and '
+              + 'capital spending <b>{capital}</b>. More capital spending lowers free cash flow.',
+            { operating: signedPp(b.operating_delta), capital: signedPp(b.capex_delta) })}{gap()}
+            {b.driver === 'capital_spending'
+              ? rich('<b>Capital spending</b> is the larger of the two.')
+              : rich('<b>Operating cash</b> is the larger of the two.')}{gap()}
+            {b.driver_note && <>{t(DRIVER_NOTES[b.driver_note])}{gap()}</>}
+            {t('The two legs sum exactly to the change; nothing is assumed to attribute it.')}
           </>
         ) : (
-          known && 'It is close to its own average, so this choice moves the valuation little.'
+          known && t('It is close to its own average, so this choice moves the valuation little.')
         )}
         {hasSbc && (
           <>
-            {' '}The figure below discounts that average <b>net of the average
-            stock-compensation charge</b> — {pct(b.mean_fcf_margin, 2)} −{' '}
-            {pct(b.mean_sbc_margin, 2)} ={' '}
-            <b>{pct(b.mean_fcf_margin - b.mean_sbc_margin, 2)}</b> of revenue — because a
-            normal year carries a normal charge. The central estimate instead nets the base
-            year&rsquo;s own charge, which is the one it actually reported.
+            {gap()}
+            {rich('The figure below discounts that average <b>net of the average '
+              + 'stock-compensation charge</b> — {margin} − {charge} = <b>{net}</b> of revenue — '
+              + 'because a normal year carries a normal charge. The central estimate instead nets '
+              + 'the base year’s own charge, which is the one it actually reported.', {
+              margin: pct(b.mean_fcf_margin, 2),
+              charge: pct(b.mean_sbc_margin, 2),
+              net: pct(b.mean_fcf_margin - b.mean_sbc_margin, 2),
+            })}
             {/* Two decimals, where the table above uses one: these three numbers are
                 a subtraction the reader can check, and at one decimal MSFT printed
                 26.0 − 4.2 = 21.7 because each term rounded on its own. The stored
@@ -837,15 +873,18 @@ function BaseYearPanel({ dcf }) {
             <tbody>
               <tr>
                 <td style={{ textAlign: 'left' }}>
-                  On the reported year: <b>the central estimate above</b>, ticks to a filing
+                  {rich('On the reported year: <b>the central estimate above</b>, ticks to a filing')}
                 </td>
                 <td><b>{num(dcf.fair_value_per_share)}</b> {ccy}</td>
                 <td>{dcf.upside_pct > 0 ? '+' : ''}{num(dcf.upside_pct, 1)}%</td>
               </tr>
               <tr>
                 <td style={{ textAlign: 'left' }}>
-                  On this company&rsquo;s {b.periods}-year average margin
-                  {hasSbc && <>, net of stock comp</>}, at today&rsquo;s revenue
+                  {hasSbc
+                    ? t('On this company’s {n}-year average margin, net of stock comp, at today’s '
+                      + 'revenue', { n: b.periods })
+                    : t('On this company’s {n}-year average margin, at today’s revenue',
+                      { n: b.periods })}
                 </td>
                 <td><b>{perShare(b.fair_value_normalised)}</b> {ccy}</td>
                 <td>
@@ -860,12 +899,12 @@ function BaseYearPanel({ dcf }) {
             </tbody>
           </table>
           <div className="chart-note">
-            We do not choose between these. Which is right depends on whether the
-            movement above persists: a judgement about the future, not a figure in
-            the accounts, so the platform declines to make it for you. Note the
-            adjustment is not one-way: it lowers companies whose newest year ran
-            <i> above</i> their own average and raises those below, which is what
-            separates a correction from a nudge toward the market price.
+            {rich('We do not choose between these. Which is right depends on whether the movement '
+              + 'above persists: a judgement about the future, not a figure in the accounts, so '
+              + 'the platform declines to make it for you. Note the adjustment is not one-way: it '
+              + 'lowers companies whose newest year ran <i>above</i> their own average and raises '
+              + 'those below, which is what separates a correction from a nudge toward the market '
+              + 'price.', { i: (words) => <i>{words}</i> })}
           </div>
         </>
       )}
@@ -897,12 +936,14 @@ function TrustFlagBadge({ dcf }) {
     <button
       type="button"
       className={`dcf-flags ${d.cost_of_equity_below_debt ? 'alert' : ''}`}
-      title="Jump to Trust checks, which names each one and why it fired."
+      title={t('Jump to Trust checks, which names each one and why it fired.')}
       onClick={() =>
         document.getElementById('trust-checks')?.scrollIntoView({ block: 'center' })
       }
     >
-      {flags} trust check{flags > 1 ? 's' : ''} flagged
+      {flags > 1
+        ? t('{n} trust checks flagged', { n: flags })
+        : t('{n} trust check flagged', { n: flags })}
     </button>
   );
 }
@@ -957,8 +998,8 @@ function IntrinsicPanel({ analysis, ticker }) {
   // valuation you can read and one you can argue with.
   const v = override ?? analysis[model];
   const title = bank
-    ? 'Excess return: residual income on book equity'
-    : 'Dividend discount: two-stage, per share';
+    ? t('Excess return: residual income on book equity')
+    : t('Dividend discount: two-stage, per share');
 
   async function recalc() {
     setBusy(true);
@@ -986,7 +1027,7 @@ function IntrinsicPanel({ analysis, ticker }) {
   const controls = (
     <div className="dcf-controls">
       <label>
-        {bank ? 'Return on equity %' : 'Dividend growth %'}
+        {bank ? t('Return on equity %') : t('Dividend growth %')}
         <input
           value={driver}
           placeholder={v.assumptions
@@ -997,7 +1038,7 @@ function IntrinsicPanel({ analysis, ticker }) {
         />
       </label>
       <label>
-        Terminal growth %
+        {t('Terminal growth %')}
         <input
           value={termGrowth}
           placeholder={v.assumptions ? (v.assumptions.terminal_growth * 100).toFixed(2) : ''}
@@ -1005,7 +1046,7 @@ function IntrinsicPanel({ analysis, ticker }) {
         />
       </label>
       <label>
-        Cost of equity %
+        {t('Cost of equity %')}
         <input
           value={ke}
           placeholder={v.assumptions
@@ -1015,7 +1056,7 @@ function IntrinsicPanel({ analysis, ticker }) {
         />
       </label>
       <button className="primary" onClick={recalc} disabled={busy}>
-        {busy ? 'Calculating…' : 'Recalculate'}
+        {busy ? t('Calculating…') : t('Recalculate')}
       </button>
     </div>
   );
@@ -1024,19 +1065,19 @@ function IntrinsicPanel({ analysis, ticker }) {
     return (
       <div className="panel intrinsic-panel">
         <div className="panel-title">{title}</div>
-        <div className="notice-banner">{v.error}</div>
+        <div className="notice-banner">{said(v.error)}</div>
         {v.withheld === 'shares_issued' ? null : v.withheld ? (
           <div className="chart-note">
-            Type a cost of equity or a terminal growth rate below to see what the model gives
-            at a rate of your own.
+            {t('Type a cost of equity or a terminal growth rate below to see what the model gives '
+              + 'at a rate of your own.')}
           </div>
         ) : (
           <div className="chart-note">
-            A discounted cash flow does not apply to this company type either, so there is
-            no intrinsic fair value on this tab for it — a refusal is a result here, not a
-            gap waiting to be filled. The inputs below re-run the model on assumptions you
-            supply; what it refuses about arithmetic and seniority it goes on refusing
-            whatever you type.
+            {t('A discounted cash flow does not apply to this company type either, so there is no '
+              + 'intrinsic fair value on this tab for it — a refusal is a result here, not a gap '
+              + 'waiting to be filled. The inputs below re-run the model on assumptions you '
+              + 'supply; what it refuses about arithmetic and seniority it goes on refusing '
+              + 'whatever you type.')}
           </div>
         )}
         {controls}
@@ -1062,15 +1103,20 @@ function IntrinsicPanel({ analysis, ticker }) {
       <div className="panel-title">
         {title}
         <span className="title-note">
-          {a.stage1_years} explicit year{a.stage1_years === 1 ? '' : 's'} +{' '}
-          {a.stage2_years}-year fade to terminal
+          {stages(a)}
         </span>
       </div>
 
       <div className="chart-note">
         {bank
-          ? 'A bank’s book equity is regulatory capital rather than an accounting artefact, so what a share is worth is what its return on equity earns above the cost of that equity, compounded. Deposits are raw material; there is no free cash flow here to discount.'
-          : 'A REIT distributes by statute rather than by choice, so the dividend is the cash flow rather than a residual left after one. Per share throughout — REITs fund acquisitions by issuing equity, and the aggregate dividend grows with the share count as well as with the business.'}
+          ? t('A bank’s book equity is regulatory capital rather than an accounting artefact, so '
+            + 'what a share is worth is what its return on equity earns above the cost of that '
+            + 'equity, compounded. Deposits are raw material; there is no free cash flow here to '
+            + 'discount.')
+          : t('A REIT distributes by statute rather than by choice, so the dividend is the cash '
+            + 'flow rather than a residual left after one. Per share throughout — REITs fund '
+            + 'acquisitions by issuing equity, and the aggregate dividend grows with the share '
+            + 'count as well as with the business.')}
       </div>
 
       {controls}
@@ -1078,7 +1124,7 @@ function IntrinsicPanel({ analysis, ticker }) {
       <div className="dcf-result">
         <FairValue value={v.fair_value_per_share} band={v.fair_value_band} ccy={ccy} />
         <div>
-          <span className="dcf-label">Current price {ccy}</span>
+          <span className="dcf-label">{t('Current price {currency}', { currency: ccy })}</span>
           <span className="dcf-big">{num(v.current_price)}</span>
         </div>
         <div>
@@ -1105,22 +1151,23 @@ function IntrinsicPanel({ analysis, ticker }) {
           figures are converted at the output boundary, so on a cross-listed
           issuer they are not the currency the statements were filed in. */}
       <div className="sens-title">
-        Where the value comes from &mdash; {ccy}
-        {bank ? ', aggregate' : ' per share'}
+        {bank
+          ? t('Where the value comes from — {currency}, aggregate', { currency: ccy })
+          : t('Where the value comes from — {currency} per share', { currency: ccy })}
       </div>
       <div className="dcf-audit dcf-audit-intrinsic">
         {(bank
           ? [
-              ['Book value of common equity', big(v.book_value_of_equity)],
-              ['+ PV of excess returns', big(v.excess_return_pv)],
-              ['+ PV of terminal excess return', big(v.terminal_value_pv)],
-              ['= Equity value', big(v.equity_value)],
+              [t('Book value of common equity'), big(v.book_value_of_equity)],
+              [t('+ PV of excess returns'), big(v.excess_return_pv)],
+              [t('+ PV of terminal excess return'), big(v.terminal_value_pv)],
+              [t('= Equity value'), big(v.equity_value)],
             ]
           : [
-              [`Dividend / share, ${a.dividend_period}`, big(a.dividend_per_share)],
-              ['PV of the explicit dividends', big(v.dividend_pv)],
-              ['+ PV of the terminal dividend', big(v.terminal_value_pv)],
-              ['= Value / share', big(v.fair_value_per_share)],
+              [t('Dividend / share, {period}', { period: a.dividend_period }), big(a.dividend_per_share)],
+              [t('PV of the explicit dividends'), big(v.dividend_pv)],
+              [t('+ PV of the terminal dividend'), big(v.terminal_value_pv)],
+              [t('= Value / share'), big(v.fair_value_per_share)],
             ]
         ).map(([label, value]) => (
           <div className="dcf-audit-row" key={label}>
@@ -1130,65 +1177,71 @@ function IntrinsicPanel({ analysis, ticker }) {
         ))}
       </div>
 
-      <div className="sens-title">What the model assumes</div>
+      <div className="sens-title">{t('What the model assumes')}</div>
       <div className="dcf-audit dcf-audit-intrinsic">
         {(bank
           ? [
               [
-                'Return on equity',
+                t('Return on equity'),
                 pct(a.roe, 2),
-                `mean of ${a.roe_periods} reported periods; the newest alone is ${pct(a.roe_latest, 2)}, worth ${num(d.fair_value_latest_roe)} a share`,
+                t('mean of {n} reported periods; the newest alone is {latest}, worth {value} a share',
+                  { n: a.roe_periods, latest: pct(a.roe_latest, 2), value: num(d.fair_value_latest_roe) }),
               ],
               [
-                'Spread over cost of equity',
+                t('Spread over cost of equity'),
                 pct(d.excess_spread, 2),
-                'claimed to persist forever — the single largest assumption here, since competition and regulation should erode it',
+                t('claimed to persist forever — the single largest assumption here, since competition and regulation should erode it'),
               ],
               [
-                'Book value growth',
+                t('Book value growth'),
                 pct(a.growth_rate_explicit, 2),
-                `return on equity times a retention ratio of ${pct(a.retention_ratio, 1)}`,
+                t('return on equity times a retention ratio of {ratio}', { ratio: pct(a.retention_ratio, 1) }),
               ],
               [
-                'Payout the terminal phase needs',
+                t('Payout the terminal phase needs'),
                 pct(d.implied_terminal_payout, 1),
-                `against ${pct(d.current_payout, 1)} paid today — a gap is the model quietly assuming a change of policy`,
+                t('against {payout} paid today — a gap is the model quietly assuming a change of policy',
+                  { payout: pct(d.current_payout, 1) }),
               ],
               [
-                'Price to book',
+                t('Price to book'),
                 num(d.price_to_book, 3),
-                `book value per share ${num(d.book_value_per_share)} ${ccy}${
-                  d.tangible_share_of_book == null
-                    ? ''
-                    : `; ${pct(d.tangible_share_of_book, 1)} of it tangible`
-                }`,
+                d.tangible_share_of_book == null
+                  ? t('book value per share {value} {currency}',
+                    { value: num(d.book_value_per_share), currency: ccy })
+                  : t('book value per share {value} {currency}; {share} of it tangible', {
+                    value: num(d.book_value_per_share), currency: ccy,
+                    share: pct(d.tangible_share_of_book, 1),
+                  }),
               ],
             ]
           : [
               [
-                'Dividend growth',
+                t('Dividend growth'),
                 pct(a.growth_rate_explicit, 2),
-                `compounded across ${a.growth_periods + 1} declared dividends; the mean year-on-year reads ${pct(d.growth_mean_yoy, 2)}`,
+                t('compounded across {n} declared dividends; the mean year-on-year reads {mean}',
+                  { n: a.growth_periods + 1, mean: pct(d.growth_mean_yoy, 2) }),
               ],
               [
-                'Cost of equity vs cost of debt',
+                t('Cost of equity vs cost of debt'),
                 pct(d.cost_of_equity_headroom, 2),
-                `headroom over a pre-tax cost of debt of ${pct(d.cost_of_debt_pre_tax, 2)}; below zero the model refuses, because a share cannot require less return than the bond above it`,
+                t('headroom over a pre-tax cost of debt of {debt}; below zero the model refuses, because a share cannot require less return than the bond above it',
+                  { debt: pct(d.cost_of_debt_pre_tax, 2) }),
               ],
               [
-                'Cost of equity the price implies',
+                t('Cost of equity the price implies'),
                 pct(d.implied_cost_of_equity, 2),
-                'what the market is charging, against what CAPM says below — the gap, not the fair value, is the claim being made',
+                t('what the market is charging, against what CAPM says below — the gap, not the fair value, is the claim being made'),
               ],
               [
-                'Dividend against FFO',
+                t('Dividend against FFO'),
                 pct(ffoLatest, 1),
-                'net income plus total depreciation — a proxy, not NAREIT FFO, since no gain-on-sale row is published',
+                t('net income plus total depreciation — a proxy, not NAREIT FFO, since no gain-on-sale row is published'),
               ],
               [
-                'Trailing dividend yield',
+                t('Trailing dividend yield'),
                 pct(d.trailing_dividend_yield, 2),
-                `share count grew ${pct(d.share_count_growth, 1)} across the reported periods`,
+                t('share count grew {growth} across the reported periods', { growth: pct(d.share_count_growth, 1) }),
               ],
             ]
         ).map(([label, value, note]) => (
@@ -1223,25 +1276,25 @@ function IntrinsicPanel({ analysis, ticker }) {
         ))}
         {/* The same split as the mapped rows above, for the same reason. */}
         <div className="dcf-audit-row">
-          <span className="dcf-label">Cost of equity</span>
+          <span className="dcf-label">{t('Cost of equity')}</span>
           <span>
             {pct(a.cost_of_equity_used, 2)}
             <em className="muted-note">
-              {' '}— {a.cost_of_equity_source === 'capm' ? 'CAPM' : 'supplied'}
+              {' '}— {a.cost_of_equity_source === 'capm' ? 'CAPM' : t('supplied')}
             </em>
           </span>
         </div>
         <div className="dcf-audit-row">
-          <span className="dcf-label">Terminal growth</span>
+          <span className="dcf-label">{t('Terminal growth')}</span>
           <span>
             {pct(a.terminal_growth, 2)}
             <em className="muted-note">
-              {' '}— {a.terminal_growth_source.replaceAll('_', ' ')}
+              {' '}— {sourceName(a.terminal_growth_source)}
             </em>
           </span>
         </div>
         <div className="dcf-audit-row">
-          <span className="dcf-label">Terminal share of the answer</span>
+          <span className="dcf-label">{t('Terminal share of the answer')}</span>
           {/* The flag colours the figure, and only the figure: the sentence
               after it is the explanation, which reads as muted prose here the
               way it does in Trust checks. */}
@@ -1250,15 +1303,16 @@ function IntrinsicPanel({ analysis, ticker }) {
               {pct(d.terminal_value_share, 1)}
             </span>
             {d.terminal_value_high && (
-              <em className="muted-note"> — above the conventional 75% warning line</em>
+              <em className="muted-note"> {t('— above the conventional 75% warning line')}</em>
             )}
           </span>
         </div>
       </div>
 
       <div className="sens-title">
-        Sensitivity: fair value across cost of equity (rows) ×{' '}
-        {bank ? 'return on equity' : 'terminal growth'} (columns)
+        {bank
+          ? t('Sensitivity: fair value across cost of equity (rows) × return on equity (columns)')
+          : t('Sensitivity: fair value across cost of equity (rows) × terminal growth (columns)')}
       </div>
       <table className="sens-table">
         <thead>
@@ -1301,13 +1355,12 @@ function IntrinsicPanel({ analysis, ticker }) {
 
       {v.sensitivity.rows.some((row) => row.below_cost_of_debt) && (
         <div className="chart-note">
-          The struck-through rows sit below this company&rsquo;s own pre-tax cost of debt.
-          The model computes them so you can see which way the answer moves, and refuses
-          to report them as a fair value for the reason it gives when you type one in:
-          a lender ranks ahead of a shareholder. Wherever this model draws a football
-          field bar, that bar is built from the remaining rows only &mdash; though not from
-          the figures on this screen, which are yours: the Scorecard runs the model on
-          its own measured inputs.
+          {t('The struck-through rows sit below this company’s own pre-tax cost of debt. The model '
+            + 'computes them so you can see which way the answer moves, and refuses to report them '
+            + 'as a fair value for the reason it gives when you type one in: a lender ranks ahead '
+            + 'of a shareholder. Wherever this model draws a football field bar, that bar is built '
+            + 'from the remaining rows only — though not from the figures on this screen, which '
+            + 'are yours: the Scorecard runs the model on its own measured inputs.')}
         </div>
       )}
 
@@ -1323,13 +1376,13 @@ function IntrinsicPanel({ analysis, ticker }) {
       {v.growth_sensitivity && (
         <>
           <div className="sens-title">
-            Sensitivity: fair value across the dividend growth rate (the grid above holds
-            it at {(a.growth_rate_explicit * 100).toFixed(2)}%)
+            {t('Sensitivity: fair value across the dividend growth rate (the grid above holds it '
+              + 'at {rate}%)', { rate: (a.growth_rate_explicit * 100).toFixed(2) })}
           </div>
           <table className="sens-table">
             <thead>
               <tr>
-                <th>Growth</th>
+                <th>{t('Growth')}</th>
                 {v.growth_sensitivity.growth_rates.map((g, i) => (
                   <th key={i}>{(g * 100).toFixed(2)}%</th>
                 ))}
@@ -1337,7 +1390,7 @@ function IntrinsicPanel({ analysis, ticker }) {
             </thead>
             <tbody>
               <tr>
-                <td>Fair value</td>
+                <td>{t('Fair value')}</td>
                 {v.growth_sensitivity.values.map((cell, i) => (
                   <td
                     key={i}
@@ -1355,22 +1408,24 @@ function IntrinsicPanel({ analysis, ticker }) {
       )}
 
       <div className="chart-note">
-        Every input is empty by default and empty means measured, so recalculating a blank
-        form returns exactly the figures already on screen. Nothing bounds what you may
-        type, and the terminal share above is what says when a figure has stopped meaning
-        anything: a cost of equity near the terminal growth rate puts almost the whole
-        valuation in the perpetuity, and the model flags that past 75% rather than
-        refusing it. An invented ceiling would only have hidden the same arithmetic.
+        {t('Every input is empty by default and empty means measured, so recalculating a blank '
+          + 'form returns exactly the figures already on screen. Nothing bounds what you may type, '
+          + 'and the terminal share above is what says when a figure has stopped meaning anything: '
+          + 'a cost of equity near the terminal growth rate puts almost the whole valuation in the '
+          + 'perpetuity, and the model flags that past 75% rather than refusing it. An invented '
+          + 'ceiling would only have hidden the same arithmetic.')}
         {a.fx_basis === 'converted' && (
           <>
-            {' '}Every figure above is converted from {a.reporting_currency} at{' '}
-            {num(a.fx_rate_used, 4)}; the ratios are unit-free and are not.
+            {gap()}
+            {t('Every figure above is converted from {currency} at {rate}; the ratios are unit-free '
+              + 'and are not.', { currency: a.reporting_currency, rate: num(a.fx_rate_used, 4) })}
           </>
         )}
         {a.fx_basis === 'rate_unavailable' && (
           <>
-            {' '}No rate was available between the reporting and trading currencies, so the
-            comparison with price is withheld rather than made across two units.
+            {gap()}
+            {t('No rate was available between the reporting and trading currencies, so the '
+              + 'comparison with price is withheld rather than made across two units.')}
           </>
         )}
       </div>
@@ -1445,9 +1500,9 @@ export default function ModelsTab({ ticker }) {
     }
   }
 
-  if (!ticker) return <div className="empty-state">Enter a ticker above to run the models.</div>;
-  if (loading) return <div className="empty-state loading">Pulling financial reports and running models…</div>;
-  if (error) return <div className="error-banner">{error}</div>;
+  if (!ticker) return <div className="empty-state">{t('Enter a ticker above to run the models.')}</div>;
+  if (loading) return <div className="empty-state loading">{t('Pulling financial reports and running models…')}</div>;
+  if (error) return <div className="error-banner">{said(error)}</div>;
   if (!analysis) return null;
 
   const { company, ratios, revenue_trend } = analysis;
@@ -1458,12 +1513,17 @@ export default function ModelsTab({ ticker }) {
       <div className="panel company-header">
         <div className="panel-title">{company.longName}</div>
         <div className="company-meta">
-          {company.sector} · {company.industry} · Mkt cap {big(company.marketCap)}{' '}
-          {company.currency}
+          {/* Yahoo's own names for the sector and industry, in both languages. */}
+          {company.sector} · {company.industry} ·{' '}
+          {t('Mkt cap {amount} {currency}',
+            { amount: big(company.marketCap), currency: company.currency })}
           {company.targetMeanPrice && (
             <>
-              {' '}· Analyst target {num(company.targetMeanPrice)} (
-              {company.numberOfAnalystOpinions} analysts, {company.recommendationKey})
+              {' '}·{' '}
+              {t('Analyst target {target} ({n} analysts, {rating})', {
+                target: num(company.targetMeanPrice), n: company.numberOfAnalystOpinions,
+                rating: term(company.recommendationKey),
+              })}
             </>
           )}
         </div>
@@ -1476,11 +1536,10 @@ export default function ModelsTab({ ticker }) {
 
       <div className="panel dcf-panel">
         <div className="panel-title">
-          DCF valuation: two-stage FCFF
+          {t('DCF valuation: two-stage FCFF')}
           {dcf?.assumptions && (
             <span className="title-note">
-              {dcf.assumptions.stage1_years} explicit year{dcf.assumptions.stage1_years === 1 ? '' : 's'} +{' '}
-              {dcf.assumptions.stage2_years}-year fade to terminal
+              {stages(dcf.assumptions)}
             </span>
           )}
         </div>
@@ -1494,22 +1553,25 @@ export default function ModelsTab({ ticker }) {
             the sensitivity grid — but it is not presented as an answer. */}
         {card && card.dcf_applicable === false && (
           <div className="notice-banner">
-            A discounted-cash-flow valuation does not apply to a{' '}
-            {card.classification.replaceAll('_', ' ')}: free cash flow here is{' '}
             {card.classification === 'real_estate_reit'
-              ? 'operating cash flow less capital expenditure, and for a REIT that capex is property acquisition rather than maintenance'
-              : 'not a meaningful quantity for this balance sheet'}
-            . The Scorecard leaves it out of the valuation pillar for the same reason. Read
-            the peer multiples and the football field instead.
+              ? t('A discounted-cash-flow valuation does not apply to a {type}: free cash flow here '
+                + 'is operating cash flow less capital expenditure, and for a REIT that capex is '
+                + 'property acquisition rather than maintenance. The Scorecard leaves it out of the '
+                + 'valuation pillar for the same reason. Read the peer multiples and the football '
+                + 'field instead.', { type: profileName(card.classification) })
+              : t('A discounted-cash-flow valuation does not apply to a {type}: free cash flow here '
+                + 'is not a meaningful quantity for this balance sheet. The Scorecard leaves it out '
+                + 'of the valuation pillar for the same reason. Read the peer multiples and the '
+                + 'football field instead.', { type: profileName(card.classification) })}
           </div>
         )}
         <div className="dcf-controls">
           <label>
-            Growth yr-1 %
+            {t('Growth yr-1 %')}
             <input value={growth} onChange={(e) => setGrowth(e.target.value)} />
           </label>
           <label>
-            Terminal growth %
+            {t('Terminal growth %')}
             <input
               value={termGrowth}
               placeholder={dcf?.assumptions
@@ -1523,17 +1585,17 @@ export default function ModelsTab({ ticker }) {
             <input value={wacc} onChange={(e) => setWacc(e.target.value)} />
           </label>
           <button className="primary" onClick={recalc} disabled={dcfBusy}>
-            {dcfBusy ? 'Calculating…' : 'Recalculate'}
+            {dcfBusy ? t('Calculating…') : t('Recalculate')}
           </button>
         </div>
         {dcf?.withheld ? (
           <>
-            <div className="notice-banner">{dcf.error}</div>
+            <div className="notice-banner">{said(dcf.error)}</div>
             {/* No rate mends statements and shares that belong to two companies. */}
             {dcf.withheld !== 'shares_issued' && (
               <div className="chart-note">
-                Type a WACC or a terminal growth rate above to see what the model gives at a rate
-                of your own.
+                {t('Type a WACC or a terminal growth rate above to see what the model gives at a '
+                  + 'rate of your own.')}
               </div>
             )}
           </>
@@ -1541,7 +1603,7 @@ export default function ModelsTab({ ticker }) {
           /* An override the model could not run is the user's own input coming
              back at them. It wore the AI-outage banner, which said the wrong
              thing about whose problem it was. */
-          <div className="error-banner">{dcf.error}</div>
+          <div className="error-banner">{said(dcf.error)}</div>
         ) : (
           dcf && (
             <>
@@ -1557,7 +1619,7 @@ export default function ModelsTab({ ticker }) {
                 />
                 <div>
                   <span className="dcf-label">
-                    Current price {dcf.assumptions?.currency}
+                    {t('Current price {currency}', { currency: dcf.assumptions?.currency ?? '' })}
                   </span>
                   <span className="dcf-big">{num(dcf.current_price)}</span>
                 </div>
@@ -1574,7 +1636,7 @@ export default function ModelsTab({ ticker }) {
                   <TrustFlagBadge dcf={dcf} />
                 </div>
                 <div>
-                  <span className="dcf-label">Enterprise value</span>
+                  <span className="dcf-label">{t('Enterprise value')}</span>
                   <span className="dcf-big">{big(dcf.enterprise_value)}</span>
                 </div>
               </div>
@@ -1584,7 +1646,7 @@ export default function ModelsTab({ ticker }) {
               )}
               <DcfAudit dcf={dcf} />
               <div className="sens-title">
-                Sensitivity: fair value across WACC (rows) × terminal growth (columns)
+                {t('Sensitivity: fair value across WACC (rows) × terminal growth (columns)')}
               </div>
               <table className="sens-table">
                 <thead>
@@ -1638,33 +1700,36 @@ export default function ModelsTab({ ticker }) {
               {dcf.diagnostics.base_fcf_quality?.anomalous && (
                 <>
                   <div className="sens-title">
-                    Base year: cash conversion has broken from this company&rsquo;s own history
+                    {t('Base year: cash conversion has broken from this company’s own history')}
                   </div>
                   <div className="chart-note">
-                    Free cash flow was{' '}
-                    <b>{pct(dcf.diagnostics.base_fcf_quality.conversion)}</b> of net income in{' '}
-                    {dcf.assumptions.fcf_period}, against{' '}
-                    <b>{pct(dcf.diagnostics.base_fcf_quality.reference)}</b> across the other
-                    filed years, a {pct(Math.abs(dcf.diagnostics.base_fcf_quality.deviation))} break.
-                    The DCF above uses the <b>reported</b> figure. The bridge below shows what a
-                    normal working-capital movement would give instead; if the two are close, the
-                    break is not working capital and the capital-expenditure line is where to look.
+                    {rich('Free cash flow was <b>{now}</b> of net income in {period}, against '
+                      + '<b>{usual}</b> across the other filed years, a {change} break. The DCF '
+                      + 'above uses the <b>reported</b> figure. The bridge below shows what a normal '
+                      + 'working-capital movement would give instead; if the two are close, the '
+                      + 'break is not working capital and the capital-expenditure line is where to '
+                      + 'look.', {
+                      now: pct(dcf.diagnostics.base_fcf_quality.conversion),
+                      period: dcf.assumptions.fcf_period,
+                      usual: pct(dcf.diagnostics.base_fcf_quality.reference),
+                      change: pct(Math.abs(dcf.diagnostics.base_fcf_quality.deviation)),
+                    })}
                   </div>
                   {dcf.diagnostics.base_fcf_quality.bridge && (
                     <table className="sens-table">
                       <tbody>
                         {dcf.diagnostics.base_fcf_quality.bridge.map((r) => (
                           <tr key={r.label}>
-                            <td style={{ textAlign: 'left' }}>{r.label}</td>
+                            <td style={{ textAlign: 'left' }}>{said(r.label)}</td>
                             <td>{big(r.value)}</td>
                           </tr>
                         ))}
                         <tr>
-                          <td style={{ textAlign: 'left' }}><b>Normalised free cash flow</b></td>
+                          <td style={{ textAlign: 'left' }}><b>{t('Normalised free cash flow')}</b></td>
                           <td><b>{big(dcf.diagnostics.base_fcf_quality.normalised_fcf)}</b></td>
                         </tr>
                         <tr>
-                          <td style={{ textAlign: 'left' }}>Reported, and used above</td>
+                          <td style={{ textAlign: 'left' }}>{t('Reported, and used above')}</td>
                           <td>{big(dcf.assumptions.base_fcf)}</td>
                         </tr>
                       </tbody>
@@ -1676,14 +1741,14 @@ export default function ModelsTab({ ticker }) {
               {dcf.growth_sensitivity && (
                 <>
                   <div className="sens-title">
-                    Sensitivity: fair value across the starting growth rate
-                    (the grid above holds it at{' '}
-                    {(dcf.assumptions.growth_rate_year1 * 100).toFixed(2)}%)
+                    {t('Sensitivity: fair value across the starting growth rate (the grid above '
+                      + 'holds it at {rate}%)',
+                    { rate: (dcf.assumptions.growth_rate_year1 * 100).toFixed(2) })}
                   </div>
                   <table className="sens-table">
                     <thead>
                       <tr>
-                        <th>Growth</th>
+                        <th>{t('Growth')}</th>
                         {dcf.growth_sensitivity.growth_rates.map((g, i) => (
                           <th key={i}>{(g * 100).toFixed(2)}%</th>
                         ))}
@@ -1691,7 +1756,7 @@ export default function ModelsTab({ ticker }) {
                     </thead>
                     <tbody>
                       <tr>
-                        <td>Fair value</td>
+                        <td>{t('Fair value')}</td>
                         {dcf.growth_sensitivity.values.map((v, i) => (
                           <td
                             key={i}
@@ -1706,10 +1771,9 @@ export default function ModelsTab({ ticker }) {
                     </tbody>
                   </table>
                   <div className="chart-note">
-                    This sweep deliberately ranges outside the 0-25% band the growth
-                    <em> input</em> is clamped to. That clamp filters a noisy vendor field;
-                    bounding a stress test by it made the band one-sided: a company at 0%
-                    growth got upside and no downside, and one at 25% the reverse.
+                    {t('This sweep moves the starting rate by up to 4 points each way whatever the '
+                      + 'forecast is, so a company expected to shrink is stressed on both sides as '
+                      + 'well.')}
                   </div>
                 </>
               )}
@@ -1719,46 +1783,48 @@ export default function ModelsTab({ ticker }) {
       </div>
 
       <div className="ratio-legend">
-        Bars show each ratio&rsquo;s 0&ndash;100 quality score from the scorecard&rsquo;s calibrated
-        ranges for this company type
-        {card?.classification && <> ({card.classification.replaceAll('_', ' ')})</>}. A blank bar
-        means the metric is not scored for this type.
+        {card?.classification
+          ? t('Bars show each ratio’s 0–100 quality score from the scorecard’s calibrated ranges '
+            + 'for this company type ({type}). A blank bar means the metric is not scored for this '
+            + 'type.', { type: profileName(card.classification) })
+          : t('Bars show each ratio’s 0–100 quality score from the scorecard’s calibrated ranges '
+            + 'for this company type. A blank bar means the metric is not scored for this type.')}
       </div>
 
       <div className="ratio-grid">
         <RatioCard
-          title="Profitability"
+          title={msg('Profitability')}
           scores={scores}
           rows={[
-            ['Gross margin', pct(ratios.profitability.gross_margin), 'gross_margin'],
-            ['Operating margin', pct(ratios.profitability.operating_margin), 'operating_margin'],
-            ['Net margin', pct(ratios.profitability.net_margin)],
+            [msg('Gross margin'), pct(ratios.profitability.gross_margin), 'gross_margin'],
+            [msg('Operating margin'), pct(ratios.profitability.operating_margin), 'operating_margin'],
+            [msg('Net margin'), pct(ratios.profitability.net_margin)],
             ['ROE', pct(ratios.profitability.roe), 'roe'],
             ['ROA', pct(ratios.profitability.roa), 'roa'],
           ]}
         />
         <RatioCard
-          title="Valuation multiples"
+          title={msg('Valuation multiples')}
           scores={scores}
           rows={[
-            ['P/E (trailing)', num(ratios.market.pe_trailing, 1)],
-            ['P/E (forward)', num(ratios.market.pe_forward, 1), 'earnings_yield_fwd'],
-            ['P/B', num(ratios.market.price_to_book, 1), 'p_b'],
+            [msg('P/E (trailing)'), num(ratios.market.pe_trailing, 1)],
+            [msg('P/E (forward)'), num(ratios.market.pe_forward, 1), 'earnings_yield_fwd'],
+            [msg('P/B'), num(ratios.market.price_to_book, 1), 'p_b'],
             ['EV/EBITDA', num(ratios.market.ev_to_ebitda, 1), 'ev_ebitda'],
-            ['EV/Revenue', num(ratios.market.ev_to_revenue, 1), 'ev_sales'],
+            [msg('EV/Revenue'), num(ratios.market.ev_to_revenue, 1), 'ev_sales'],
             ['PEG', num(ratios.market.peg_ratio, 2)],
-            ['Dividend yield', pct(ratios.market.dividend_yield), 'dividend_yield'],
+            [msg('Dividend yield'), pct(ratios.market.dividend_yield), 'dividend_yield'],
           ]}
         />
         <RatioCard
-          title="Liquidity & solvency"
+          title={msg('Liquidity & solvency')}
           scores={scores}
           rows={[
-            ['Current ratio', num(ratios.liquidity.current_ratio, 2), 'current_ratio'],
-            ['Quick ratio', num(ratios.liquidity.quick_ratio, 2)],
-            ['Debt / equity', num(ratios.solvency.debt_to_equity, 2), 'debt_equity'],
+            [msg('Current ratio'), num(ratios.liquidity.current_ratio, 2), 'current_ratio'],
+            [msg('Quick ratio'), num(ratios.liquidity.quick_ratio, 2)],
+            [msg('Debt / equity'), num(ratios.solvency.debt_to_equity, 2), 'debt_equity'],
             [
-              'Interest coverage',
+              msg('Interest coverage'),
               // EBIT and interest are pinned to one period, which is not always
               // the newest — naming the year is what stops a stale-but-honest
               // ratio reading as a current one
@@ -1773,36 +1839,36 @@ export default function ModelsTab({ ticker }) {
               </>,
               'interest_coverage',
             ],
-            ['Net debt', big(ratios.solvency.net_debt)],
+            [msg('Net debt'), big(ratios.solvency.net_debt)],
           ]}
         />
         <RatioCard
-          title="DuPont ROE decomposition"
+          title={msg('DuPont ROE decomposition')}
           scores={scores}
           rows={[
-            ['Net margin', pct(ratios.dupont.net_margin)],
-            ['× Asset turnover', num(ratios.dupont.asset_turnover, 2)],
-            ['× Equity multiplier', num(ratios.dupont.equity_multiplier, 2)],
-            ['= ROE (composed)', pct(ratios.dupont.roe_composed), 'roe'],
-            ['Revenue growth', pct(ratios.growth.revenue_growth), 'revenue_growth'],
-            ['Earnings growth', pct(ratios.growth.earnings_growth), 'earnings_growth'],
+            [msg('Net margin'), pct(ratios.dupont.net_margin)],
+            [msg('× Asset turnover'), num(ratios.dupont.asset_turnover, 2)],
+            [msg('× Equity multiplier'), num(ratios.dupont.equity_multiplier, 2)],
+            [msg('= ROE (composed)'), pct(ratios.dupont.roe_composed), 'roe'],
+            [msg('Revenue growth'), pct(ratios.growth.revenue_growth), 'revenue_growth'],
+            [msg('Earnings growth'), pct(ratios.growth.earnings_growth), 'earnings_growth'],
           ]}
           // Set only when Yahoo serves no Total Revenue, as it has not since
           // 2026-12-11. The backend picks one row for the card and the chart
           // below by one rule, so one field speaks for both.
           note={
             ratios.revenue_substitute &&
-            `Net margin and asset turnover use ${ratios.revenue_substitute}.`
+            t('Net margin and asset turnover use {row}.', { row: term(ratios.revenue_substitute) })
           }
         />
       </div>
 
       <div className="panel">
-        <div className="panel-title">Revenue trend (annual reports)</div>
+        <div className="panel-title">{t('Revenue trend (annual reports)')}</div>
         <RevenueTrend trend={revenue_trend} />
         {ratios.revenue_substitute && revenue_trend.length > 0 && (
           <div className="chart-note revenue-row-note">
-            Plotted from {ratios.revenue_substitute}.
+            {t('Plotted from {row}.', { row: term(ratios.revenue_substitute) })}
           </div>
         )}
       </div>

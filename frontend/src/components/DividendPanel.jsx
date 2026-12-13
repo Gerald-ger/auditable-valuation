@@ -3,6 +3,7 @@ import { get } from '../api';
 import { num, pct } from '../format';
 import { gap, t } from '../i18n';
 import { term } from '../names';
+import { said } from '../sentences';
 
 /**
  * Dividends: what was paid, how fast it grew, what covers it, and what a Hong
@@ -149,7 +150,7 @@ export default function DividendPanel({ ticker }) {
     return (
       <div className="panel">
         {title}
-        <div className="chart-note">{t('Dividend data unavailable: {why}', { why: error })}</div>
+        <div className="chart-note">{t('Dividend data unavailable: {why}', { why: said(error) })}</div>
       </div>
     );
   }
@@ -248,7 +249,7 @@ export default function DividendPanel({ ticker }) {
           </div>
         </>
       ) : (
-        <div className="chart-note">{data.history_note}</div>
+        <div className="chart-note">{said(data.history_note)}</div>
       )}
 
       {data.cover.length > 0 && (
@@ -260,7 +261,7 @@ export default function DividendPanel({ ticker }) {
               + 'cover is operating cash flow less capital spending, over the same dividends; under '
               + '1× means that year’s dividend was not covered.')}
             {data.cover_notes?.map((n) => (
-              <span key={n}> {n}</span>
+              <span key={n}>{gap()}{said(n)}</span>
             ))}
           </div>
         </>

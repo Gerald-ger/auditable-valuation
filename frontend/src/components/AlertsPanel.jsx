@@ -3,6 +3,7 @@ import { post, del } from '../api';
 import { num } from '../format';
 import { alertStatus, clock, firedDetail, firedKey, firedTitle } from '../alerts';
 import { rich, t } from '../i18n';
+import { said } from '../sentences';
 
 /**
  * Price alerts, on the Tracker under the chart (phase 5.1, 2026-12-13).
@@ -63,7 +64,7 @@ export default function AlertsPanel({
           {rich('or select a horizontal line on the chart and press <b>Alert</b>.')}
         </span>
       </form>
-      {error && <div className="error-banner alert-error">{error}</div>}
+      {error && <div className="error-banner alert-error">{said(error)}</div>}
       {ordered.length === 0 ? (
         <div className="chart-note">{t('No alerts set.')}</div>
       ) : (

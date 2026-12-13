@@ -5,6 +5,7 @@ import {
   CROSS_WITHIN, FAST_MA, FILTERS, SLOW_MA, VOLUME_WINDOW, flagsFor, technicalRead,
 } from '../technicals';
 import { rich, t } from '../i18n';
+import { said } from '../sentences';
 
 // Charts read at once. The backend fans its own batch work out four wide
 // because Yahoo throttles bursts; a watchlist read the same way presses no harder.
@@ -141,7 +142,7 @@ export default function TechnicalScreen({ rows, demo, onChart }) {
                 {!result ? (
                   <td colSpan={4} className="chart-note">{t('Reading the chart…')}</td>
                 ) : result.error ? (
-                  <td colSpan={4} className="chart-note">{t('Chart unavailable: {why}', { why: result.error })}</td>
+                  <td colSpan={4} className="chart-note">{t('Chart unavailable: {why}', { why: said(result.error) })}</td>
                 ) : (
                   <>
                     <td className="figure-cell">
