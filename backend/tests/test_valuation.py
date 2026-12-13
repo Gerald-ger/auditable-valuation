@@ -2941,3 +2941,48 @@ def test_cost_of_equity_below_debt_is_flagged_and_never_corrected():
     us = fm.dcf_valuation(load_fundamentals("AAPL"), tax_rate=0.21,
                           market_bars=load_market_bars("AAPL"))
     assert us["diagnostics"]["cost_of_equity_below_debt"] is False
+
+
+# ── every class of share (2026-12-13) ────────────────────────────────
+
+def test_the_dcf_divides_by_every_class_of_share():
+    """`sharesOutstanding` is the listed class, and the equity is the company's.
+
+    GOOGL's real shape: 5.89bn listed of 12.29bn. Compared whole rather than on
+    the headline, because the grid, the growth sweep, the normalised base year
+    and the per-share diagnostics each divide for themselves, and one of them
+    left on the old count would contradict the figure printed above it.
+    """
+    listed, every_class = 5.888e9, 12.294e9
+    split, single = load_fundamentals("AAPL"), load_fundamentals("AAPL")
+    split["info"].update(sharesOutstanding=listed, impliedSharesOutstanding=every_class)
+    single["info"].update(sharesOutstanding=every_class, impliedSharesOutstanding=None)
+    result = fm.dcf_valuation(split, tax_rate=0.21)
+    assert result == fm.dcf_valuation(single, tax_rate=0.21)
+
+    # The control: on the listed class alone the same company reads 2.09x as much.
+    single["info"]["sharesOutstanding"] = listed
+    before = fm.dcf_valuation(single, tax_rate=0.21)["fair_value_per_share"]
+    assert before / result["fair_value_per_share"] == pytest.approx(
+        every_class / listed, rel=1e-3)
+
+
+def test_with_no_full_count_the_listed_class_is_used():
+    """Every committed fixture is this case: the field was not captured."""
+    info = load_fundamentals("AAPL")["info"]
+    assert info["impliedSharesOutstanding"] is None
+    assert fm.share_count(info) == info["sharesOutstanding"]
+    assert fm.share_count({}) is None
+
+
+def test_a_moving_price_does_not_move_fair_value():
+    """Why the count is not `marketCap / price`, which gives the same figure at
+    the moment of capture: the price is refreshed every minute and the market
+    cap is not, so fair value would fall by exactly what the price rose."""
+    f = load_fundamentals("AAPL")
+    f["info"]["impliedSharesOutstanding"] = 2 * f["info"]["sharesOutstanding"]
+    before = fm.dcf_valuation(f, tax_rate=0.21)
+    f["info"]["currentPrice"] = f["info"]["regularMarketPrice"] = 1.1 * before["current_price"]
+    after = fm.dcf_valuation(f, tax_rate=0.21)
+    assert after["fair_value_per_share"] == before["fair_value_per_share"]
+    assert after["upside_pct"] < before["upside_pct"]

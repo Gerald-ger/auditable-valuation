@@ -343,7 +343,7 @@ def sbc_expense(cash_flow: dict, period: str | None) -> tuple[float, str]:
     expense, or add it back and grow the diluted share count.
 
     This returns the figure for the first, which is the one this platform takes.
-    The second was considered and declined: yfinance's `sharesOutstanding` is a
+    The second was considered and declined: `financial_models.share_count` is a
     point-in-time count that reproduces `marketCap / price`, while the statements
     carry a *period-average* diluted count, so adopting it would divide a
     point-in-time equity value by an averaged denominator and leave fair value

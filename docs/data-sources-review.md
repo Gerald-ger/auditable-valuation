@@ -274,7 +274,7 @@ Kept separate from the list above on purpose, because it does **not** carry redi
 rights — it rides the yfinance dependency the platform already has. That is the point: it adds
 capability without adding a licence class.
 
-`info['sector']` and `info['industry']` are already inside the 51-key `INFO_KEYS` whitelist and
+`info['sector']` and `info['industry']` are already inside the `INFO_KEYS` whitelist and
 populated on all seven fixtures, HK included (`0700.HK → Communication Services / Internet
 Content & Information`). yfinance exposes a screener that filters on exactly those fields,
 **with no API key**, and returns market caps so the result can be ranked by size.

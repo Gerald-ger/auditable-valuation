@@ -61,9 +61,11 @@ Fair Value/Share = Equity Value / Diluted Shares Outstanding
 ```
 
 > **As implemented** (`financial_models.dcf_valuation`, recorded 2026-08-26): the
-> denominator is yfinance's `sharesOutstanding`, a **basic** point-in-time count, not a
-> diluted one. Deliberate, and a real divergence from the line above rather than an
-> oversight. `sharesOutstanding` is the count that reproduces `marketCap / price`, so fair
+> denominator is a **basic** point-in-time count, not a diluted one. Deliberate, and a real
+> divergence from the line above rather than an oversight. It is yfinance's
+> `impliedSharesOutstanding`, every class of share, since 2026-12-13; until then it was
+> `sharesOutstanding`, the listed class alone, which this note wrongly described as the count
+> that reproduces `marketCap / price`. See `share_count`. The full count does reproduce it, so fair
 > value per share and the traded price it is compared against stay on one basis; the
 > statements' `Diluted Average Shares` is a *period average*, and dividing a point-in-time
 > equity value by it would mix the two. The cost is stated plainly: dilution is not
@@ -100,7 +102,7 @@ Build the forecast from revenue down:
 > is the smaller of the two effects, so (b) would correct a fraction of what (a) corrects.
 > **This rule was breached from the platform's first DCF until this date**, and the breach
 > was the combination the right-hand column forbids exactly: `CFO − CapEx` carries the
-> non-cash add-back, and `sharesOutstanding` never moves. Measured on the committed
+> non-cash add-back, and the share count never moves. Measured on the committed
 > fixtures, correcting it moves fair value **AAPL −12.7%, MSFT −18.7%, 0700.HK −12.5%**;
 > XOM, 0002.HK and JPM report no such row and are untouched. An issuer that reports none
 > gets `sbc_basis: "not_reported"` rather than an estimated figure.

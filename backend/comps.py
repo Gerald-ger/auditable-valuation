@@ -622,7 +622,7 @@ def comps_analysis(target_fund: dict, peer_tickers: list[str]) -> dict:
         median_n[key] = len(vals)
 
     # apply peer-median multiples to the target's own metrics
-    shares = info.get("sharesOutstanding")
+    shares = fm.share_count(info)
     # Net debt is a subtraction, so a missing leg is an unknown rather than a
     # zero. `or 0` read an absent cash balance as a company holding none, which
     # overstates net debt and understates every EV-implied value by the whole

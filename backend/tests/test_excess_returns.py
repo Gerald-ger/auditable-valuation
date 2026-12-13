@@ -512,3 +512,23 @@ def test_price_falls_back_the_way_the_dcf_does(jpm):
     out = fm.excess_returns_valuation(f)
     assert out["current_price"] == f["info"]["regularMarketPrice"]
     assert out["upside_pct"] is not None
+
+
+def test_a_bank_with_two_classes_of_share_divides_by_both(jpm):
+    """1398.HK's real shape: 86.8bn H shares listed of 356.4bn with the A shares.
+
+    Compared whole, because book value per share, price to book and both sweeps
+    divide for themselves.
+    """
+    listed, every_class = 86.794e9, 356.4063e9
+    split, single = copy.deepcopy(jpm), copy.deepcopy(jpm)
+    split["info"].update(sharesOutstanding=listed, impliedSharesOutstanding=every_class)
+    single["info"].update(sharesOutstanding=every_class, impliedSharesOutstanding=None)
+    out = fm.excess_returns_valuation(split)
+    assert out == fm.excess_returns_valuation(single)
+
+    # The control: the same bank on its listed class alone is a different answer.
+    single["info"]["sharesOutstanding"] = listed
+    before = fm.excess_returns_valuation(single)
+    assert before["fair_value_per_share"] / out["fair_value_per_share"] == pytest.approx(
+        every_class / listed, rel=1e-2)

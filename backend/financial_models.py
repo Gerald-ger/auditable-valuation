@@ -276,6 +276,34 @@ def _to_trading(info: dict):
     return statement_to_market_fx(info.get("currency"), info.get("financialCurrency"))
 
 
+def share_count(info: dict) -> float | None:
+    """Shares to divide the whole company's equity by: every class, as one count.
+
+    Yahoo's `sharesOutstanding` counts the listed class alone. For a company
+    with one class that is the company; for one with more it is not, and the
+    equity divided here is the whole company's, so every fair value per share
+    came out too high by the ratio between the two. Measured live 2026-12-13:
+    GOOGL 5.89bn of 12.29bn, 1398.HK 86.8bn of 356.4bn (the H shares without
+    the A shares), 1288.HK 30.7bn of 350.0bn.
+
+    `impliedSharesOutstanding` is the full count, stated in units of the listed
+    line, which is what makes it comparable with the price beside it: BRK-B
+    gets B-equivalents and an ADR gets ADRs, where the balance sheet's
+    `Ordinary Shares Number` is in A shares for the first and in ordinary ones
+    for the second.
+
+    Not `marketCap / price`, though the two agreed to three decimals on all 68
+    companies read outside London. `with_fresh_price` moves the price and
+    deliberately leaves the market cap, so a count derived here would drift
+    with every quote and take fair value with it; and London quotes in pence
+    against a market cap in pounds, which puts that ratio out by 100.
+
+    Falls back to the single class where the vendor sends no full count. That
+    is right for most companies and is the old error for the rest.
+    """
+    return info.get("impliedSharesOutstanding") or info.get("sharesOutstanding")
+
+
 def ev_multiple_one_currency(multiple, trading_currency, reporting_currency):
     """A vendor EV multiple with both of its legs put back into one currency.
 
@@ -960,7 +988,7 @@ def dcf_valuation(f: dict, growth_rate: float | None = None,
     bridge_deduction = (net_debt + bridge["minority_interest"]
                         + bridge["preferred"] - bridge["marked_securities"])
     equity_value = ev - bridge_deduction
-    shares = info.get("sharesOutstanding")
+    shares = share_count(info)
     price = info.get("currentPrice") or info.get("regularMarketPrice")
 
     # Everything computed above is in the *reporting* currency: the cash flows
@@ -1521,7 +1549,7 @@ def excess_returns_valuation(f: dict, roe: float | None = None,
     # are traded ones. Converted once, here, exactly as `dcf_valuation` does —
     # and when no rate can be had the comparison is withheld rather than made
     # across two units.
-    shares = info.get("sharesOutstanding")
+    shares = share_count(info)
     price = info.get("currentPrice") or info.get("regularMarketPrice")
     fx, fx_mismatch = _to_trading(info)
     fx_basis = ("single_currency" if not fx_mismatch
@@ -1760,7 +1788,7 @@ def dividend_per_share_history(f: dict) -> list[dict]:
     count on the balance sheet, so `statements.paired_latest` cannot help.
 
     The share count is the balance sheet's `Ordinary Shares Number` for that
-    period, never `info["sharesOutstanding"]`. The latter is a single
+    period, never `share_count(info)`. The latter is a single
     point-in-time figure — 932,492,530 against the FY2025 statement's
     933,975,000 on the O fixture — and dividing four years of dividends by one
     year's share count would report dividend growth that is mostly the change in

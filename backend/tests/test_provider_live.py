@@ -24,7 +24,7 @@ from backend.data_provider import fx_rate, provider
 pytestmark = pytest.mark.network
 
 REQUIRED_INFO_FIELDS = [
-    "marketCap", "currentPrice", "sharesOutstanding",
+    "marketCap", "currentPrice", "sharesOutstanding", "impliedSharesOutstanding",
     # momentum pillar inputs — losing any of these drops the pillar below its
     # 40% availability threshold and silently changes every composite
     "twoHundredDayAverage", "fiftyTwoWeekLow", "fiftyTwoWeekHigh",
@@ -202,7 +202,7 @@ def test_per_share_figures_are_quoted_in_the_trading_currency():
     # were reporting-currency while price is trading, both ratios would be off
     # by the rate and this identity would fail.
     assert price / info["bookValue"] == pytest.approx(info["priceToBook"], rel=0.02)
-    assert info["marketCap"] == pytest.approx(price * info["sharesOutstanding"], rel=0.02)
+    assert info["marketCap"] == pytest.approx(price * fm.share_count(info), rel=0.02)
 
 
 def test_a_cross_currency_valuation_is_reported_in_the_trading_currency():
@@ -433,3 +433,15 @@ def test_hong_kong_dividends_still_arrive_in_the_trading_currency(ticker):
     assert out["history"] is not None, out["history_note"]
     assert out["history"]["trailing"]["amount"] > 0
     assert out["history"]["yields_disagree"] is False
+
+
+def test_the_share_count_covers_every_class():
+    """GOOGL has three classes and 1398.HK has A and H shares. The statements
+    count all of them, so they are the check on the vendor's full count, and
+    `sharesOutstanding` has to be the smaller one or this proves nothing."""
+    for ticker in ("GOOGL", "1398.HK"):
+        f = provider.get_fundamentals(ticker)
+        info, balance = f["info"], f["balance_sheet"]
+        filed = statements.value_at(balance, max(balance), "Ordinary Shares Number")
+        assert fm.share_count(info) == pytest.approx(filed, rel=0.05), ticker
+        assert info["sharesOutstanding"] < 0.6 * filed, ticker

@@ -39,7 +39,7 @@ it is a bug in this file.
   interest in financing already), or an unverified classification where no adjustment is
   made.
 - **Stock compensation is subtracted, not added back.** Operating cash flow carries it
-  back as a non-cash charge, and the share count is `sharesOutstanding`, which does not
+  back as a non-cash charge, and the share count is a fixed one, which does not
   move — so keeping the add-back valued the same equity twice, once as cash the company
   did not spend and once as shares it did issue. The reference doc forbids exactly that
   combination, and the engine was doing it until 2026-08-26. The charge is now read off
@@ -51,11 +51,22 @@ it is a bug in this file.
   The **scoring** FCF metrics keep the gross figure, for the same reason they keep the
   levered one — they divide by market cap and net income, both already after compensation,
   so netting it again would double-correct them. The denominator stays basic rather than
-  diluted: `sharesOutstanding` is the count that reproduces `marketCap / price`, so fair
+  diluted: the count used is the one that reproduces `marketCap / price`, so fair
   value per share and the traded price stay on one basis, where the statements' diluted
   figure is a *period average*. The cost of that choice is not argued away — fair value per
   share is still overstated by roughly the dilution rate, which is the smaller of the two
   effects by an order of magnitude.
+- **The share count is Yahoo's count of every class, and is wrong where Yahoo is**
+  (2026-12-13). Fair value per share divides the whole company's equity by
+  `impliedSharesOutstanding`; `sharesOutstanding` counts the listed class alone and is used only
+  when the full count is missing, which overstates the figure for a company with more than one
+  class. Checked against the filed count on 70 companies, the full count is right for nearly all
+  of them, stated in the units the price is in (ADRs, Berkshire's B shares). Two exceptions were
+  found. **FOXA** gets 568m where the filings and its sister line FOX both say 422m, so its fair
+  values read about a quarter low; its market cap is out by the same factor. **REITs with an
+  operating partnership** are counted with the partners' units (SPG 378m against 323m filed).
+  That reaches only their peer EV bars, where the vendor's own enterprise value counts them too;
+  the dividend model uses the filed count.
 - **The price is delayed, and says so.** Yahoo's free feed runs ~15 minutes behind the
   exchange — `exchangeDataDelayedBy: 15`, `quoteSourceName: "Delayed Quote"` — and that floor
   cannot be removed without a paid feed. The app used to add its own 15 on top, because the

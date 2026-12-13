@@ -18,18 +18,23 @@ covered by the repository's AGPL-3.0 licence.
 | Source | Yahoo Finance, retrieved through [yfinance](https://github.com/ranaroussi/yfinance) |
 | Captured by | [`backend/tests/capture_fixtures.py`](../capture_fixtures.py) |
 | Captured on | fundamentals **2026-08-10**, weekly bars **2026-08-14** — except `0002_HK`, both halves **2026-08-19** |
-| Amended | **2026-08-18** — `regularMarketTime` and `exchangeDataDelayedBy` added as `null`; see below |
+| Amended | **2026-08-18** — `regularMarketTime` and `exchangeDataDelayedBy` added as `null`; **2026-12-13** — `impliedSharesOutstanding` likewise; see below |
 | Size | 421 KiB across 18 files |
 
 ## What is here
 
 **Fundamentals** (8 files) — one `get_fundamentals` payload per ticker: `income_statement`,
 `balance_sheet`, `cash_flow`, `estimates`, and a whitelisted `info` dict of the
-`data_provider.INFO_KEYS` fields, currently **51**.
+`data_provider.INFO_KEYS` fields, currently **52**.
 
 `AAPL` · `MSFT` · `JPM` · `O` · `XOM` · `RIVN` · `0700_HK` · `0002_HK`
 
-Two of those 51 are `null` in every file **captured before 2026-08-19** rather than
+`impliedSharesOutstanding` is `null` in all eight: it joined `INFO_KEYS` on 2026-12-13, after
+every capture, and `financial_models.share_count` then reads `sharesOutstanding` instead. On
+these eight the two agree to within 0.3%, so no pinned figure depends on which is read; the
+tests that cover a company with several classes of share set both fields themselves.
+
+Two of the other 51 are `null` in every file **captured before 2026-08-19** rather than
 captured — `0002_HK` came after the fix and carries real values for both, which makes it
 the only fixture here with no `null` among those 51. (Its *statements* carry 202 nulls, which is
 ordinary rather than universal — across the eight the count runs 58 to 205, since an absent line
@@ -62,10 +67,10 @@ rate in a currency other than USD. The obvious HKD names cannot — `classify` r
 `sector == "real estate"` and `"bank" in industry` away from the model before the rate is
 reached.
 
-Committing them is what lets the 937-test backend suite run **entirely offline**, in CI on a
+Committing them is what lets the 942-test backend suite run **entirely offline**, in CI on a
 clean runner, with no network access and no API key. Enforced since 2026-08-31 rather than
 intended: `conftest.no_live_yfinance` fails any unmarked test that reaches the vendor, which is
-how seventeen tests that had been doing so were found. `pytest.ini` deselects the 28
+how seventeen tests that had been doing so were found. `pytest.ini` deselects the
 `network`-marked tests by default for the same reason.
 
 ## Standing

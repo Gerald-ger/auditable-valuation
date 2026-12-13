@@ -17,6 +17,57 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-13 (k) - Fair value per share counted one class of share
+
+Found while checking (j), and older than it: the platform's first DCF did this.
+
+**Fixed:** the DCF, the excess return model and the peer EV multiples divided the whole company's
+equity by Yahoo's `sharesOutstanding`, which counts the listed class alone. A company with A and H
+shares, or with two lines like GOOGL and GOOG, was shown a fair value too high by the ratio
+between the two. They divide by `impliedSharesOutstanding` now, every class in units of the listed
+line, through one function, `financial_models.share_count`. Where Yahoo sends none, the old field
+is used. The dividend model already read the filed count and did not change.
+
+**Why not `marketCap / price`,** which gives the same count: the price is refreshed every minute
+and the market cap deliberately is not, so fair value would have moved with every quote. London
+also quotes in pence against a market cap in pounds, which puts it out by 100.
+
+**Measured** live, 2026-12-13, each company fetched once and valued both ways:
+
+| | price | fair value before | after | score |
+|---|---|---|---|---|
+| GOOGL | 268.85 | 330.54 (+22.9%) | 158.31 (-41.1%) | 61 -> 56 |
+| GOOG | 264.80 | 352.69 (+33.2%) | 160.05 (-39.6%) | 62 -> 57 |
+| BRK-B | 560.72 | 588.63 | 388.95 | 70 |
+| META | 687.34 | 315.71 | 273.50 | 76 |
+| V | 429.40 | 307.47 | 284.16 | 74 -> 73 |
+| 1288.HK | 6.43 | 1,207.68 | 106.07 | 67 |
+| 1398.HK | 7.52 | 488.06 | 118.86 | 71 |
+| 0857.HK | 9.16 | 1,129.31 | 130.19 | 77 |
+
+- 27 companies in all. 18 changed, 6 did not (AAPL, KO, JPM, 0700.HK, 0005.HK and SPG), and 3 have
+  no fair value. Only the three scores above moved: for the rest the upside was past the end of
+  its scale before and after.
+- The count itself against the filed one, on 70 companies: right for nearly all. The two
+  exceptions, FOXA and REITs with an operating partnership, are in `docs/limitations.md`.
+- No fixture moved. The new field is `null` in all eight, as fields added after a capture are.
+
+**Tests:** 5 backend, and one `network`-marked that checks GOOGL and 1398.HK against their
+statements. The three models are compared whole, every grid and diagnostic, because each figure
+divides for itself. Six ways of putting the fault back each failed a test.
+
+**Still too high:** the mainland companies, after this, by a separate cause. Their risk-free rate
+is 0.92% (China's ten-year at 1.52%, less its sovereign spread) and the last stage of each model
+grows at 2.5% for ever, so 0939.HK reads 153.32 against 9.82. Nothing here touches it.
+
+**Found, not fixed:** a London listing is quoted in pence and its fair value comes out in pounds,
+so the two are 100 apart. BP.L reads 6.86 against 541.30.
+
+**Scores already saved** keep the value they were recorded with, so the history of a company with
+two classes of share can show a step on the day this arrives.
+
+**Suites:** backend **942** (5 new), frontend **409** (unchanged).
+
 ## 2026-12-13 (j) - The Scorecard in Chinese, second of three parts
 
 The Scorecard tab, "How to read this page" on both tabs that have one, and the glossary. With (g)

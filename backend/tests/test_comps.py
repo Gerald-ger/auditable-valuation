@@ -1159,3 +1159,17 @@ def test_a_bank_gets_no_bridge_from_the_endpoint(wired_endpoint):
     result = wired_endpoint("JPM", peer_list="AAPL")
     assert result["dcf_applicable"] is False
     assert "price_gap_bridge" not in result["triangulation"]
+
+
+def test_ev_implied_divides_by_every_class_of_share(stub):
+    """The vendor's enterprise value is built on a market cap that counts every
+    class, so turning its multiple back into a price has to divide by the same
+    count. The earnings multiples are per share already and must not move."""
+    stub({t: snapshot(t) for t in ("A", "B", "C")})
+    one = comps.comps_analysis(target(), ["A", "B", "C"])["implied_values"]
+    two = comps.comps_analysis(target(impliedSharesOutstanding=2e9),
+                               ["A", "B", "C"])["implied_values"]
+    for key in ("peer_ev_ebitda", "peer_ev_revenue"):
+        assert two[key] == pytest.approx(one[key] / 2, abs=0.01), key
+    for key in ("peer_forward_pe", "peer_trailing_pe"):
+        assert two[key] == one[key], key
