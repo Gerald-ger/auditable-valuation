@@ -6,6 +6,7 @@ import { DISPLAY_TZ_LABEL } from '../charttime';
 import ChatBox from './ChatBox';
 import AiOffline from './AiOffline';
 import AlertsPanel from './AlertsPanel';
+import { msg, t } from '../i18n';
 
 const PERIODS = ['1d', '5d', '1mo', '3mo', '6mo', '1y', '2y', '5y', 'max'];
 const NO_ALERTS = [];
@@ -13,9 +14,9 @@ const NO_ALERTS = [];
 // What each key of `unavailable` costs the chart. `news` and `filings` are the
 // backend's; `events` is this component's, for the request failing outright.
 const MISSING_MARKERS = {
-  news: 'News could not be loaded, so the chart has no news markers',
-  filings: 'SEC filings could not be loaded, so the chart has no filing markers',
-  events: 'News and SEC filings could not be loaded, so the chart has no markers',
+  news: msg('News could not be loaded, so the chart has no news markers'),
+  filings: msg('SEC filings could not be loaded, so the chart has no filing markers'),
+  events: msg('News and SEC filings could not be loaded, so the chart has no markers'),
 };
 
 export default function TrackerTab({
@@ -133,7 +134,7 @@ export default function TrackerTab({
     }
   }
 
-  if (!ticker) return <div className="empty-state">Enter a ticker above to start tracking.</div>;
+  if (!ticker) return <div className="empty-state">{t('Enter a ticker above to start tracking.')}</div>;
   if (error) return <div className="error-banner">{error}</div>;
 
   const change = quote && quote.previous_close ? quote.price - quote.previous_close : null;
@@ -161,16 +162,16 @@ export default function TrackerTab({
               )}
             </div>
             <div className="quote-stats">
-              <span>Mkt cap {big(quote.market_cap)}</span>
-              <span>P/E {num(quote.pe_trailing, 1)}</span>
-              <span>52w {num(quote.fifty_two_week_low)}-{num(quote.fifty_two_week_high)}</span>
+              <span>{t('Mkt cap')} {big(quote.market_cap)}</span>
+              <span>{t('P/E')} {num(quote.pe_trailing, 1)}</span>
+              <span>{t('52w')} {num(quote.fifty_two_week_low)}-{num(quote.fifty_two_week_high)}</span>
             </div>
           </div>
         )}
 
         <div className="panel">
           <div className="panel-title">
-            Price history
+            {t('Price history')}
             <span className="period-picker">
               {PERIODS.map((p) => (
                 <button
@@ -187,7 +188,8 @@ export default function TrackerTab({
               chart down or up and never remounts it — see the comment below. */}
           {Object.entries(unavailable).map(([source, why]) => (
             <div key={source} className="notice-banner events-unavailable">
-              {MISSING_MARKERS[source] ?? `${source} could not be loaded`}. {why}
+              {MISSING_MARKERS[source]
+                ? t(MISSING_MARKERS[source]) : t('{source} could not be loaded', { source })}. {why}
             </div>
           ))}
           {/* Swapped for the placeholder only when there is nothing to show yet.
@@ -197,7 +199,7 @@ export default function TrackerTab({
               full screen. Measured 2026-08-20: one click on a period button
               while full screen and `.chart-panel` was gone from the DOM. */}
           {loading && !bars.length ? (
-            <div className="empty-state loading">Loading…</div>
+            <div className="empty-state loading">{t('Loading…')}</div>
           ) : (
             <PriceChart
               bars={bars}
@@ -220,18 +222,20 @@ export default function TrackerTab({
             />
           )}
           <div className="chart-note">
-            {(bars.length - warmupBars).toLocaleString()} bars at {interval}
+            {t('{n} bars at {interval}', {
+              n: (bars.length - warmupBars).toLocaleString(), interval,
+            })}
             {warmupBars > 0
-              ? ` (+${warmupBars} before it, so MA50 reaches the left edge — pan left to see them)`
-              : ''} · times in {DISPLAY_TZ_LABEL}
+              ? ` ${t('(+{n} before it, so MA50 reaches the left edge — pan left to see them)', { n: warmupBars })}`
+              : ''} · {t('times in {zone}', { zone: DISPLAY_TZ_LABEL })}
             {interval.endsWith('m') || interval.endsWith('h')
-              ? ' (a US session runs 21:30-04:00 and so spans two dates)'
+              ? ` ${t('(a US session runs 21:30-04:00 and so spans two dates)')}`
               : ''}{' '}
             {/* Kept in step with the gesture. This said "scroll to zoom" until
                 2026-08-20, when the wheel became a pan — a caption describing
                 the opposite of what the chart does is worse than none. */}
-            · scroll to pan · ctrl+scroll to zoom · drag to pan · double-click to fit
-            · hover a dot to preview, click to open its stories
+            {t('· scroll to pan · ctrl+scroll to zoom · drag to pan · double-click to fit '
+              + '· hover a dot to preview, click to open its stories')}
           </div>
         </div>
 
@@ -248,18 +252,18 @@ export default function TrackerTab({
         />
 
         <div className="panel">
-          <div className="panel-title">News behind the chart</div>
+          <div className="panel-title">{t('News behind the chart')}</div>
           {newsFailed ? (
-            <div className="chart-note">News could not be loaded.</div>
+            <div className="chart-note">{t('News could not be loaded.')}</div>
           ) : headlines.length === 0 ? (
-            <div className="chart-note">No news available for this ticker.</div>
+            <div className="chart-note">{t('No news available for this ticker.')}</div>
           ) : (
             <div className="news-list">
               {headlines.map((n, i) => (
                 <a key={i} href={n.url} target="_blank" rel="noreferrer" className="news-row">
                   <span className="news-row-date">{n.date}</span>
                   <span className={`news-tag ${n.category}`}>
-                    {n.category === 'macro' ? 'MACRO' : 'COMPANY'}
+                    {n.category === 'macro' ? t('MACRO') : t('COMPANY')}
                   </span>
                   <span className="news-row-title">{n.title}</span>
                   <span className="news-row-pub">{n.publisher}</span>
@@ -271,9 +275,9 @@ export default function TrackerTab({
 
         <div className="panel">
           <div className="panel-title">
-            AI outlook (past · present · future)
+            {t('AI outlook (past · present · future)')}
             <button className="primary" onClick={generateOutlook} disabled={outlookBusy || !aiOnline}>
-              {outlookBusy ? 'Analyzing…' : 'Generate'}
+              {outlookBusy ? t('Analyzing…') : t('Generate')}
             </button>
           </div>
           {!aiOnline && (
@@ -281,7 +285,7 @@ export default function TrackerTab({
           )}
           {outlook !== null && (
             <div className="outlook-text">
-              {outlook || (outlookBusy && 'Analyzing…')}
+              {outlook || (outlookBusy && t('Analyzing…'))}
               {outlookBusy && outlook && <span className="debate-cursor" />}
             </div>
           )}

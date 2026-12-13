@@ -13,6 +13,7 @@
  * the quote's own figure with each portfolio row (`main.from_high_pct`).
  */
 import { rsiSeries, smaSeries } from './indicators';
+import { t } from './i18n';
 
 export const RSI_PERIOD = 14;
 // The two averages the Tracker draws besides MA10, so any cross reported here
@@ -95,11 +96,15 @@ export function flagsFor(read, fromHighPct) {
   };
 }
 
-/** The filter chips, in the order shown, each named by its threshold. */
+/**
+ * The filter chips, in the order shown, each named by its threshold. The names
+ * are functions because the language can change after this file is read.
+ */
 export const FILTERS = [
-  ['oversold', `RSI ≤ ${RSI_LOW}`],
-  ['overbought', `RSI ≥ ${RSI_HIGH}`],
-  ['crossed', `MA${FAST_MA}/${SLOW_MA} cross in the last ${CROSS_WITHIN} sessions`],
-  ['nearHigh', `Within ${NEAR_HIGH_PCT}% of the 52-week high`],
-  ['volume', `Volume ≥ ${VOLUME_MULTIPLE}× the ${VOLUME_WINDOW}-day average`],
+  ['oversold', () => `RSI ≤ ${RSI_LOW}`],
+  ['overbought', () => `RSI ≥ ${RSI_HIGH}`],
+  ['crossed', () => t('MA{fast}/{slow} cross in the last {n} sessions',
+    { fast: FAST_MA, slow: SLOW_MA, n: CROSS_WITHIN })],
+  ['nearHigh', () => t('Within {n}% of the 52-week high', { n: NEAR_HIGH_PCT })],
+  ['volume', () => t('Volume ≥ {x}× the {n}-day average', { x: VOLUME_MULTIPLE, n: VOLUME_WINDOW })],
 ];

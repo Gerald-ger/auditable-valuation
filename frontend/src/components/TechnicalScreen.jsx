@@ -4,6 +4,7 @@ import { num } from '../format';
 import {
   CROSS_WITHIN, FAST_MA, FILTERS, SLOW_MA, VOLUME_WINDOW, flagsFor, technicalRead,
 } from '../technicals';
+import { rich, t } from '../i18n';
 
 // Charts read at once. The backend fans its own batch work out four wide
 // because Yahoo throttles bursts; a watchlist read the same way presses no harder.
@@ -20,12 +21,15 @@ async function inTurn(items, limit, work) {
 
 function crossText(read) {
   if (!read.maState) return '—';
-  const side = `MA${FAST_MA} ${read.maState}`;
-  if (read.sessionsAgo == null) return `${side}, no cross in the last year`;
-  const when = read.sessionsAgo === 0
-    ? 'on the latest session'
-    : `${read.sessionsAgo} session${read.sessionsAgo === 1 ? '' : 's'} ago`;
-  return `${side}, crossed ${read.crossDirection} ${when}`;
+  const side = read.maState === 'above'
+    ? t('MA{n} above', { n: FAST_MA }) : t('MA{n} below', { n: FAST_MA });
+  if (read.sessionsAgo == null) return t('{side}, no cross in the last year', { side });
+  const n = read.sessionsAgo;
+  let when = t('on the latest session');
+  if (n > 0) when = n === 1 ? t('{n} session ago', { n }) : t('{n} sessions ago', { n });
+  return read.crossDirection === 'up'
+    ? t('{side}, crossed up {when}', { side, when })
+    : t('{side}, crossed down {when}', { side, when });
 }
 
 const signedPct = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${v.toFixed(1)}%`);
@@ -52,12 +56,12 @@ export default function TechnicalScreen({ rows, demo, onChart }) {
     let live = true;
     const tickers = key.split(',');
     setPending(tickers.length);
-    inTurn(tickers, AT_ONCE, (t) => get(`/stock/${t}/history?period=1y`)
+    inTurn(tickers, AT_ONCE, (symbol) => get(`/stock/${symbol}/history?period=1y`)
       .then((h) => ({ read: technicalRead(h.bars ?? []) }))
       .catch((e) => ({ error: e.message }))
       .then((result) => {
         if (!live) return;
-        setReads((cur) => ({ ...cur, [t]: result }));
+        setReads((cur) => ({ ...cur, [symbol]: result }));
         setPending((n) => n - 1);
       }));
     return () => { live = false; };
@@ -66,10 +70,10 @@ export default function TechnicalScreen({ rows, demo, onChart }) {
   if (demo) {
     return (
       <div className="panel">
-        <div className="panel-title">Technical screen</div>
+        <div className="panel-title">{t('Technical screen')}</div>
         <div className="notice-banner">
-          <b>Not available in demo mode.</b> The capture carries weekly closes only, and
-          every figure here needs daily bars with their volume.
+          {rich('<b>Not available in demo mode.</b> The capture carries weekly closes only, and '
+            + 'every figure here needs daily bars with their volume.')}
         </div>
       </div>
     );
@@ -79,8 +83,8 @@ export default function TechnicalScreen({ rows, demo, onChart }) {
     const result = reads[r.ticker];
     return { row: r, result, flags: flagsFor(result?.read, r.from_52w_high_pct) };
   });
-  const counts = Object.fromEntries(FILTERS.map(([k]) => [k, table.filter((t) => t.flags[k]).length]));
-  const shown = table.filter((t) => [...active].every((k) => t.flags[k]));
+  const counts = Object.fromEntries(FILTERS.map(([k]) => [k, table.filter((x) => x.flags[k]).length]));
+  const shown = table.filter((x) => [...active].every((k) => x.flags[k]));
   const toggle = (k) => setActive((cur) => {
     const next = new Set(cur);
     if (next.has(k)) next.delete(k); else next.add(k);
@@ -91,9 +95,11 @@ export default function TechnicalScreen({ rows, demo, onChart }) {
   return (
     <div className="panel technical-screen">
       <div className="panel-title">
-        Technical screen
+        {t('Technical screen')}
         <span className="chart-note">
-          {pending > 0 ? `Reading ${pending} of ${rows.length} charts…` : `${rows.length} read`}
+          {pending > 0
+            ? t('Reading {n} of {total} charts…', { n: pending, total: rows.length })
+            : t('{n} read', { n: rows.length })}
         </span>
       </div>
       <div className="screen-filters">
@@ -105,7 +111,7 @@ export default function TechnicalScreen({ rows, demo, onChart }) {
             aria-pressed={active.has(k)}
             onClick={() => toggle(k)}
           >
-            {label} <span className="chip-count">{counts[k]}</span>
+            {label()} <span className="chip-count">{counts[k]}</span>
           </button>
         ))}
       </div>
@@ -116,8 +122,9 @@ export default function TechnicalScreen({ rows, demo, onChart }) {
                 is not read from the chart: it arrives with the portfolio row, so
                 it is shown, and counted, while the chart is still loading. */}
             <tr>
-              <th>Ticker</th><th>From 52-week high</th><th>Close</th><th>RSI(14)</th>
-              <th>MA{FAST_MA} vs MA{SLOW_MA}</th><th>Volume vs {VOLUME_WINDOW}-day avg</th>
+              <th>{t('Ticker')}</th><th>{t('From 52-week high')}</th><th>{t('Close')}</th>
+              <th>RSI(14)</th><th>MA{FAST_MA} vs MA{SLOW_MA}</th>
+              <th>{t('Volume vs {n}-day avg', { n: VOLUME_WINDOW })}</th>
             </tr>
           </thead>
           <tbody>
@@ -127,14 +134,14 @@ export default function TechnicalScreen({ rows, demo, onChart }) {
                 <td className="figure-cell">
                   <span className={hit(flags.nearHigh)}
                     title={row.fifty_two_week_high != null
-                      ? `52-week high ${num(row.fifty_two_week_high)}` : undefined}>
+                      ? t('52-week high {price}', { price: num(row.fifty_two_week_high) }) : undefined}>
                     {signedPct(row.from_52w_high_pct)}
                   </span>
                 </td>
                 {!result ? (
-                  <td colSpan={4} className="chart-note">Reading the chart…</td>
+                  <td colSpan={4} className="chart-note">{t('Reading the chart…')}</td>
                 ) : result.error ? (
-                  <td colSpan={4} className="chart-note">Chart unavailable: {result.error}</td>
+                  <td colSpan={4} className="chart-note">{t('Chart unavailable: {why}', { why: result.error })}</td>
                 ) : (
                   <>
                     <td className="figure-cell">
@@ -147,7 +154,7 @@ export default function TechnicalScreen({ rows, demo, onChart }) {
                     </td>
                     <td>
                       <span className={hit(flags.crossed)} title={result.read.crossDate
-                        ? `Crossed on ${result.read.crossDate}` : undefined}>
+                        ? t('Crossed on {date}', { date: result.read.crossDate }) : undefined}>
                         {crossText(result.read)}
                       </span>
                     </td>
@@ -165,20 +172,20 @@ export default function TechnicalScreen({ rows, demo, onChart }) {
       </div>
       {active.size > 0 && (
         <div className="chart-note">
-          {shown.length} of {rows.length} meet every condition selected.
+          {t('{n} of {total} meet every condition selected.', { n: shown.length, total: rows.length })}
         </div>
       )}
       <div className="chart-note">
-        RSI and the two averages are computed from the same daily bars, with the same
-        functions, as the Tracker&rsquo;s 1y chart, so each matches its right-hand end;
-        click a ticker to open it. The 52-week high is Yahoo&rsquo;s, from traded prices:
-        the chart&rsquo;s bars are adjusted for dividends, so on a payer its highest bar
-        sits a little lower. Volume compares the latest session with the {VOLUME_WINDOW}{' '}
-        before it, and while the market is open that session is still in progress, so the
-        ratio reads low until the close. A cross counts if it happened in the last{' '}
-        {CROSS_WITHIN} sessions, the latest included. <strong>The thresholds are
-        conventions</strong> (RSI 30 and 70 are the chart&rsquo;s own bands), and none
-        has been tested against what followed.
+        {rich('RSI and the two averages are computed from the same daily bars, with the same '
+          + 'functions, as the Tracker’s 1y chart, so each matches its right-hand end; '
+          + 'click a ticker to open it. The 52-week high is Yahoo’s, from traded prices: '
+          + 'the chart’s bars are adjusted for dividends, so on a payer its highest bar '
+          + 'sits a little lower. Volume compares the latest session with the {volume} '
+          + 'before it, and while the market is open that session is still in progress, so the '
+          + 'ratio reads low until the close. A cross counts if it happened in the last '
+          + '{within} sessions, the latest included. <strong>The thresholds are '
+          + 'conventions</strong> (RSI 30 and 70 are the chart’s own bands), and none '
+          + 'has been tested against what followed.', { volume: VOLUME_WINDOW, within: CROSS_WITHIN })}
       </div>
     </div>
   );

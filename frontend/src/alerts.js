@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { post } from './api';
 import { num } from './format';
 import { DISPLAY_TZ_OFFSET_S, DISPLAY_TZ_LABEL } from './charttime';
+import { t } from './i18n';
 
 // The backend reads prices through a 60-second cache, so checking more often
 // would read the same price again. Chrome also holds a page that has been in
@@ -18,9 +19,9 @@ import { DISPLAY_TZ_OFFSET_S, DISPLAY_TZ_LABEL } from './charttime';
 export const CHECK_EVERY_MS = 60_000;
 
 /** "2026-12-13 14:03 GMT+8": the zone the chart shows, for epoch seconds or an ISO time. */
-export function clock(t) {
-  if (t == null) return null;
-  const seconds = typeof t === 'number' ? t : Date.parse(t) / 1000;
+export function clock(at) {
+  if (at == null) return null;
+  const seconds = typeof at === 'number' ? at : Date.parse(at) / 1000;
   if (!Number.isFinite(seconds)) return null;
   const shifted = new Date((seconds + DISPLAY_TZ_OFFSET_S) * 1000).toISOString();
   return `${shifted.slice(0, 10)} ${shifted.slice(11, 16)} ${DISPLAY_TZ_LABEL}`;
@@ -28,25 +29,26 @@ export function clock(t) {
 
 /** "AAPL rose to 210.00", for a fired alert. */
 export function firedTitle(a) {
-  const verb = a.triggered_price >= a.level ? 'rose to' : 'fell to';
-  return `${a.ticker} ${verb} ${num(a.level)}`;
+  const parts = { ticker: a.ticker, level: num(a.level) };
+  return a.triggered_price >= a.level
+    ? t('{ticker} rose to {level}', parts) : t('{ticker} fell to {level}', parts);
 }
 
 /** The price that fired it, and the vendor's own time on that price when it gave one. */
 export function firedDetail(a) {
-  const quoted = clock(a.triggered_quote_time);
-  return `Last price ${num(a.triggered_price)}${quoted ? `, quoted ${quoted}` : ''}`;
+  const parts = { price: num(a.triggered_price), time: clock(a.triggered_quote_time) };
+  return parts.time ? t('Last price {price}, quoted {time}', parts) : t('Last price {price}', parts);
 }
 
 /** What an alert in the list is doing now. */
 export function alertStatus(a) {
   if (a.triggered_at) {
-    return `Fired ${clock(a.triggered_at)} at ${num(a.triggered_price)}`;
+    return t('Fired {time} at {price}', { time: clock(a.triggered_at), price: num(a.triggered_price) });
   }
-  const last = `last ${num(a.last_price)}`;
-  if (a.waits_for === 'rise') return `Waiting for a rise to it · ${last}`;
-  if (a.waits_for === 'fall') return `Waiting for a fall to it · ${last}`;
-  return `At the level at the last check · ${last}`;
+  const last = { price: num(a.last_price) };
+  if (a.waits_for === 'rise') return t('Waiting for a rise to it · last {price}', last);
+  if (a.waits_for === 'fall') return t('Waiting for a fall to it · last {price}', last);
+  return t('At the level at the last check · last {price}', last);
 }
 
 /**
@@ -59,7 +61,7 @@ export function notify(fired) {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   for (const a of fired) {
     try {
-      new Notification(`Price alert: ${firedTitle(a)}`, {
+      new Notification(t('Price alert: {what}', { what: firedTitle(a) }), {
         body: firedDetail(a), tag: `price-alert-${a.id}`,
       });
     } catch {

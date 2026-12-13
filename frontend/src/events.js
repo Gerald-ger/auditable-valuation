@@ -7,6 +7,7 @@
  * marker.
  */
 import { DISPLAY_TZ_LABEL, fromChartTime, toChartTime } from './charttime';
+import { t } from './i18n';
 
 /** Bar time -> YYYY-MM-DD. Handles epochs, date strings and BusinessDay objects. */
 export const toDateStr = (t) => {
@@ -59,14 +60,14 @@ export function groupEventsByBar(bars, events) {
     // during, which is the whole point: the reader sees the move that followed.
     // Only news carries one — SEC filings expose a date, so they fall through.
     if (intraday && typeof e.published_at === 'number') {
-      const t = toChartTime(e.published_at);
-      if (t < bars[0].time) return null; // predates the chart window
+      const at = toChartTime(e.published_at);
+      if (at < bars[0].time) return null; // predates the chart window
       let lo = 0;
       let hi = bars.length - 1;
       let idx = 0;
       while (lo <= hi) {
         const mid = (lo + hi) >> 1;
-        if (bars[mid].time <= t) {
+        if (bars[mid].time <= at) {
           idx = mid;
           lo = mid + 1;
         } else {
@@ -76,7 +77,7 @@ export function groupEventsByBar(bars, events) {
       // Past the end of that bar means it landed in a gap — after the close, or
       // over a weekend — where no bar contains it. Those move to the next bar,
       // the first session that could react, matching the date rule below.
-      const inGap = t - bars[idx].time >= span;
+      const inGap = at - bars[idx].time >= span;
       return inGap ? Math.min(idx + 1, bars.length - 1) : idx;
     }
 
@@ -130,15 +131,15 @@ export function groupEventsByBar(bars, events) {
 export function eventStamp(e) {
   if (typeof e.published_at !== 'number') {
     return {
-      text: `${e.date} · day only`,
-      title: 'This source reports a date but no time, so the marker sits on the session open.',
+      text: t('{date} · day only', { date: e.date }),
+      title: t('This source reports a date but no time, so the marker sits on the session open.'),
     };
   }
   const iso = new Date(toChartTime(e.published_at) * 1000).toISOString();
   return {
     text: `${iso.slice(0, 10)} ${iso.slice(11, 16)}`,
-    title: `Publisher timestamp, ${DISPLAY_TZ_LABEL}. When the story was filed, `
-      + 'not necessarily when the market learned.',
+    title: t('Publisher timestamp, {zone}. When the story was filed, '
+      + 'not necessarily when the market learned.', { zone: DISPLAY_TZ_LABEL }),
   };
 }
 

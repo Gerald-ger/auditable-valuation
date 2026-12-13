@@ -11,17 +11,18 @@ import SettingsTab from './components/SettingsTab';
 import { FiredAlerts } from './components/AlertsPanel';
 import { pushRecent } from './recents';
 import { useAlerts } from './alerts';
+import { msg, rich, setLang, t, useLang } from './i18n';
 
 // Words only since 2026-12-12. The emoji in front of each label said nothing
 // the label did not, and each drew in its own colours, so the nav was the most
 // colourful thing on every page.
 const TABS = [
-  ['tracker', 'Tracker'],
-  ['models', 'Financial Models'],
-  ['scorecard', 'Scorecard'],
-  ['screener', 'Screener'],
-  ['portfolio', 'Portfolio'],
-  ['settings', 'API Key'],
+  ['tracker', msg('Tracker')],
+  ['models', msg('Financial Models')],
+  ['scorecard', msg('Scorecard')],
+  ['screener', msg('Screener')],
+  ['portfolio', msg('Portfolio')],
+  ['settings', msg('API Key')],
 ];
 
 // Screener and Portfolio work across many tickers, so the single-ticker box in
@@ -35,16 +36,31 @@ const TICKER_TABS = new Set(['tracker', 'models', 'scorecard']);
 function DemoTabNotice() {
   return (
     <div className="notice-banner">
-      <b>Not available in demo mode.</b> This tab needs data the capture does not
-      carry: daily open/high/low/volume bars, news, SEC filings and a peer group.
-      Rather than draw a chart with holes in it, demo mode withholds the tab —
-      a stripped chart reads as a broken one. Open <b>Scorecard</b> or{' '}
-      <b>Financial Models</b> above, which the capture answers in full.
+      {rich('<b>Not available in demo mode.</b> This tab needs data the capture does not '
+        + 'carry: daily open/high/low/volume bars, news, SEC filings and a peer group. '
+        + 'Rather than draw a chart with holes in it, demo mode withholds the tab — '
+        + 'a stripped chart reads as a broken one. Open <b>Scorecard</b> or '
+        + '<b>Financial Models</b> above, which the capture answers in full.')}
     </div>
   );
 }
 
+/**
+ * Names the language it switches to, in that language: a reader who cannot read
+ * the page it is on has to be able to find it.
+ */
+function LanguageSwitch({ lang }) {
+  const [next, label] = lang === 'en' ? ['zh-Hant', '繁體中文'] : ['en', 'English'];
+  return (
+    <button type="button" className="lang-switch" lang={next} onClick={() => setLang(next)}>
+      {label}
+    </button>
+  );
+}
+
 export default function App() {
+  // Read here for the whole page: every component below redraws with this one.
+  const lang = useLang();
   const [tab, setTab] = useState('tracker');
   const [ticker, setTicker] = useState('AAPL');
   const [aiOnline, setAiOnline] = useState(false);
@@ -128,7 +144,7 @@ export default function App() {
         {TICKER_TABS.has(tab) && (
           <ErrorBoundary
             resetKey={tab}
-            fallback={<span className="chart-note">Search unavailable — reload the page.</span>}
+            fallback={<span className="chart-note">{t('Search unavailable — reload the page.')}</span>}
           >
             <SearchBar value={ticker} saved={saved} onSelect={setTicker} />
           </ErrorBoundary>
@@ -140,10 +156,11 @@ export default function App() {
               className={tab === key ? 'active' : ''}
               onClick={() => setTab(key)}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </nav>
+        <LanguageSwitch lang={lang} />
       </header>
       <main>
         <FiredAlerts
@@ -153,58 +170,61 @@ export default function App() {
         />
         {fmpFailing && (
           <div className="ai-offline-note">
-            <b>Your FMP key is configured, but its last call failed.</b> Peer
-            discovery has fallen back to the keyless tier, so comps for anything
-            outside the curated list are thinner than they should be. Usually the
-            key is wrong or the free tier&rsquo;s daily quota is spent — the{' '}
-            <b>API Key</b> tab will tell you which, and replacing the key
-            there checks it against FMP before storing it. Everything else is unaffected.
+            {rich('<b>Your FMP key is configured, but its last call failed.</b> Peer '
+              + 'discovery has fallen back to the keyless tier, so comps for anything '
+              + 'outside the curated list are thinner than they should be. Usually the '
+              + 'key is wrong or the free tier’s daily quota is spent — the '
+              + '<b>API Key</b> tab will tell you which, and replacing the key '
+              + 'there checks it against FMP before storing it. Everything else is unaffected.')}
           </div>
         )}
         {backendStale && (
           <div className="ai-offline-note">
-            <b>The backend is running older code than this project folder.</b> Python
-            files changed after the server started, so new fields are missing from
-            its responses and any panel that reads one will simply not appear.
-            Restart it — <code>-m uvicorn backend.main:app --port 8000</code>
-            {' '}— then reload this page.
+            {rich('<b>The backend is running older code than this project folder.</b> Python '
+              + 'files changed after the server started, so new fields are missing from '
+              + 'its responses and any panel that reads one will simply not appear. '
+              + 'Restart it — <code>-m uvicorn backend.main:app --port 8000</code> '
+              + '— then reload this page.')}
           </div>
         )}
         {demo && (
           <div className="notice-banner">
-            <b>Demo mode — real data, frozen.</b> Eight companies&rsquo; financial
-            statements and prices exactly as captured between <b>2026-08-10</b>{' '}
-            and <b>2026-08-19</b> (see{' '}
-            <code>backend/tests/fixtures/PROVENANCE.md</code>). Nothing here is
-            fabricated and nothing is live, so every number is reproducible — these
-            are the same bytes the test suite pins its golden scores to. No API key
-            and no network are used. <b>Scorecard</b> and <b>Financial Models</b>{' '}
-            answer in full; <b>Tracker</b> and <b>Screener</b> do not. Anything you
-            save in <b>Portfolio</b> is written to a separate demo database and never
-            reaches your own.{' '}
+            {rich('<b>Demo mode — real data, frozen.</b> Eight companies’ financial '
+              + 'statements and prices exactly as captured between <b>2026-08-10</b> '
+              + 'and <b>2026-08-19</b> (see '
+              + '<code>backend/tests/fixtures/PROVENANCE.md</code>). Nothing here is '
+              + 'fabricated and nothing is live, so every number is reproducible — these '
+              + 'are the same bytes the test suite pins its golden scores to. No API key '
+              + 'and no network are used. <b>Scorecard</b> and <b>Financial Models</b> '
+              + 'answer in full; <b>Tracker</b> and <b>Screener</b> do not. Anything you '
+              + 'save in <b>Portfolio</b> is written to a separate demo database and never '
+              + 'reaches your own.')}{' '}
             {/* Added 2026-12-12. A hosted demo is where most visitors meet the
                 project, and it gave no way on to the version that answers for
                 their own ticker. Absolute links, because on the hosted demo a
                 relative one would resolve against the demo, not the repository. */}
-            The full app, with live data for any US or Hong Kong ticker, runs on
-            your own computer:{' '}
-            <a
-              href="https://github.com/Gerald-ger/auditable-valuation#install"
-              target="_blank"
-              rel="noreferrer"
-            >
-              install guide
-            </a>{' '}
-            (
-            <a
-              href="https://github.com/Gerald-ger/auditable-valuation/blob/main/README.zh-Hant.md"
-              target="_blank"
-              rel="noreferrer"
-              lang="zh-Hant"
-            >
-              繁體中文
-            </a>
-            ).
+            {rich('The full app, with live data for any US or Hong Kong ticker, runs on '
+              + 'your own computer: <en>install guide</en> (<zh>繁體中文</zh>).', {
+              en: (label) => (
+                <a
+                  href="https://github.com/Gerald-ger/auditable-valuation#install"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {label}
+                </a>
+              ),
+              zh: (label) => (
+                <a
+                  href="https://github.com/Gerald-ger/auditable-valuation/blob/main/README.zh-Hant.md"
+                  target="_blank"
+                  rel="noreferrer"
+                  lang="zh-Hant"
+                >
+                  {label}
+                </a>
+              ),
+            })}
           </div>
         )}
         {/* `resetKey`, not `key`: navigating away from a failed render still
@@ -252,10 +272,10 @@ export default function App() {
               control, and on a hosted demo the filesystem is not the visitor's. */}
           {tab === 'settings' && (demo ? (
             <div className="notice-banner">
-              <b>Not available in demo mode.</b> Demo mode serves the committed
-              fixtures and reaches no vendor at all, so an API key would change
-              nothing — and if this is a hosted demo, the machine storing it would
-              not be yours.
+              {rich('<b>Not available in demo mode.</b> Demo mode serves the committed '
+                + 'fixtures and reaches no vendor at all, so an API key would change '
+                + 'nothing — and if this is a hosted demo, the machine storing it would '
+                + 'not be yours.')}
             </div>
           ) : <SettingsTab />)}
         </ErrorBoundary>
@@ -266,8 +286,8 @@ export default function App() {
             (backend/scoring.py) denies the category outright. Two claims, one
             of them weaker, both on screen together on the Scorecard tab. This
             one now matches that one. */}
-        Data: yfinance (OpenBB adapter ready) · AI: local Ollama · Decision support only,
-        not financial advice.
+        {t('Data: yfinance (OpenBB adapter ready) · AI: local Ollama · Decision support only, '
+          + 'not financial advice.')}
       </footer>
     </div>
   );

@@ -110,7 +110,7 @@ describe('the conditions', () => {
   });
 
   it('are named by their thresholds', () => {
-    expect(FILTERS.map(([, label]) => label)).toEqual([
+    expect(FILTERS.map(([, label]) => label())).toEqual([
       'RSI ≤ 30', 'RSI ≥ 70', 'MA20/50 cross in the last 5 sessions',
       'Within 5% of the 52-week high', 'Volume ≥ 2× the 20-day average',
     ]);

@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { stream } from '../api';
 import AiOffline from './AiOffline';
+import { t } from '../i18n';
 
 export default function ChatBox({ ticker, aiOnline }) {
   const [messages, setMessages] = useState([]);
@@ -42,22 +43,22 @@ export default function ChatBox({ ticker, aiOnline }) {
   return (
     <div className="panel chat-panel">
       <div className="panel-title">
-        Financial Expert Chat
-        <span className={`ai-dot ${aiOnline ? 'on' : 'off'}`} title={aiOnline ? 'Local AI online' : 'Local AI offline'} />
+        {t('Financial Expert Chat')}
+        <span className={`ai-dot ${aiOnline ? 'on' : 'off'}`} title={aiOnline ? t('Local AI online') : t('Local AI offline')} />
       </div>
       {!aiOnline && (
-        <AiOffline>The chat will activate automatically.</AiOffline>
+        <AiOffline>{t('The chat will activate automatically.')}</AiOffline>
       )}
       <div className="chat-messages">
         {messages.length === 0 && (
           <div className="chat-hint">
-            Ask about {ticker || 'a stock'}, e.g. “Is the current P/E justified?” or
-            “Which valuation model fits this company?”
+            {t('Ask about {name}, e.g. “Is the current P/E justified?” or '
+              + '“Which valuation model fits this company?”', { name: ticker || t('a stock') })}
           </div>
         )}
         {messages.map((m, i) => (
           <div key={i} className={`chat-msg ${m.role}`}>
-            {m.content || (busy && i === messages.length - 1 ? 'Thinking…' : '')}
+            {m.content || (busy && i === messages.length - 1 ? t('Thinking…') : '')}
             {busy && i === messages.length - 1 && m.content && <span className="debate-cursor" />}
           </div>
         ))}
@@ -68,11 +69,11 @@ export default function ChatBox({ ticker, aiOnline }) {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && send()}
-          placeholder="Ask your financial expert…"
+          placeholder={t('Ask your financial expert…')}
           disabled={busy}
         />
         <button onClick={send} disabled={busy || !input.trim()}>
-          Send
+          {t('Send')}
         </button>
       </div>
     </div>

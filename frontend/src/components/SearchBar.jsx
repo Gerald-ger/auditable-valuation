@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { get } from '../api';
 import { readRecents, pushRecent } from '../recents';
+import { t } from '../i18n';
 
 /**
  * Typo-tolerant ticker search with a clickable result list.
@@ -89,8 +90,8 @@ export default function SearchBar({ value, onSelect, saved = [] }) {
   }
 
   const chips = [
-    ...saved.map((t) => ({ ticker: t, kind: 'saved' })),
-    ...recents.filter((t) => !saved.includes(t)).map((t) => ({ ticker: t, kind: 'recent' })),
+    ...saved.map((s) => ({ ticker: s, kind: 'saved' })),
+    ...recents.filter((s) => !saved.includes(s)).map((s) => ({ ticker: s, kind: 'recent' })),
   ].slice(0, 12);
 
   return (
@@ -105,8 +106,8 @@ export default function SearchBar({ value, onSelect, saved = [] }) {
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          placeholder="Search ticker or company: AAPL, Tencent, 0700.HK"
-          aria-label="Search for a stock by ticker or company name"
+          placeholder={t('Search ticker or company: AAPL, Tencent, 0700.HK')}
+          aria-label={t('Search for a stock by ticker or company name')}
           autoComplete="off"
         />
         {busy && <span className="search-spinner" aria-hidden="true" />}
@@ -116,7 +117,7 @@ export default function SearchBar({ value, onSelect, saved = [] }) {
         <div className="search-results">
           {results.length === 0 ? (
             <div className="search-empty">
-              {busy ? 'Searching…' : `No listing matches “${query.trim()}”.`}
+              {busy ? t('Searching…') : t('No listing matches “{query}”.', { query: query.trim() })}
             </div>
           ) : (
             results.map((r, i) => (
@@ -141,7 +142,7 @@ export default function SearchBar({ value, onSelect, saved = [] }) {
             <button
               key={ticker}
               className={`search-chip ${kind}`}
-              title={kind === 'saved' ? 'In your portfolio or watchlist' : 'Recently viewed'}
+              title={kind === 'saved' ? t('In your portfolio or watchlist') : t('Recently viewed')}
               onClick={() => choose(ticker)}
             >
               {ticker}

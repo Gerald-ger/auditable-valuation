@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { post } from '../api';
-import { PILLARS, scoreColor, TIER_COLORS } from '../format';
+import { PILLARS, profileName, scoreColor, TIER_COLORS } from '../format';
+import { msg, rich, t } from '../i18n';
 import UNIVERSES from '../universes.json';
 
 /**
@@ -10,6 +11,13 @@ import UNIVERSES from '../universes.json';
  * backend.universes`, never at runtime.
  */
 const PRESETS = Object.entries(UNIVERSES).map(([key, u]) => ({ key, ...u }));
+
+// Short heads for the pillar columns, which thirteen columns leave no more room for.
+const PILLAR_HEADS = {
+  valuation: msg('VAL'), quality: msg('QUA'), health: msg('HEA'), growth: msg('GRO'), momentum: msg('MOM'),
+};
+// The backend's three words for how much of a card could be computed.
+const CONFIDENCE = { HIGH: msg('HIGH'), MEDIUM: msg('MEDIUM'), LOW: msg('LOW') };
 
 /**
  * Rank many companies with the same deterministic engine that scores one.
@@ -37,7 +45,7 @@ export default function ScreenerTab({ onPick }) {
   async function run() {
     const tickers = input
       .split(/[\s,]+/)
-      .map((t) => t.trim().toUpperCase())
+      .map((s) => s.trim().toUpperCase())
       .filter(Boolean);
     if (!tickers.length) return;
     setBusy(true);
@@ -55,12 +63,12 @@ export default function ScreenerTab({ onPick }) {
   return (
     <div>
       <div className="panel">
-        <div className="panel-title">Screener: score and rank a list</div>
+        <div className="panel-title">{t('Screener: score and rank a list')}</div>
         {/* Loading a list fills the box and stops there: a 95-name run takes over
             a minute on a cold cache, and it should start when asked, not on a
             click meant only to look at the list. */}
         <div className="screener-presets">
-          <span className="chart-note">Load an index:</span>
+          <span className="chart-note">{t('Load an index:')}</span>
           {PRESETS.map((p) => (
             <button
               key={p.key}
@@ -69,17 +77,21 @@ export default function ScreenerTab({ onPick }) {
                 setLoaded(p.key);
               }}
             >
-              {p.label} · {p.members.length}
+              {t(p.label)} · {p.members.length}
             </button>
           ))}
         </div>
         {preset && (
           <div className="chart-note screener-provenance">
-            {preset.members.length} members as of {preset.as_of}, from{' '}
-            <a href={preset.source_url} target="_blank" rel="noreferrer">
-              {preset.source}
-            </a>
-            . An index changes at its reviews; this list changes only when it is refreshed.
+            {rich('{n} members as of {date}, from <a>{source}</a>. An index changes at its '
+              + 'reviews; this list changes only when it is refreshed.', {
+              n: preset.members.length,
+              date: preset.as_of,
+              source: t(preset.source),
+              a: (label) => (
+                <a href={preset.source_url} target="_blank" rel="noreferrer">{label}</a>
+              ),
+            })}
           </div>
         )}
         <textarea
@@ -89,63 +101,64 @@ export default function ScreenerTab({ onPick }) {
             setInput(e.target.value);
             setLoaded(null);
           }}
-          placeholder="Tickers separated by commas or spaces, e.g. AAPL, MSFT, 0700.HK"
+          placeholder={t('Tickers separated by commas or spaces, e.g. AAPL, MSFT, 0700.HK')}
           rows={3}
         />
         <div className="screener-actions">
           <button className="primary" onClick={run} disabled={busy}>
-            {busy ? 'Scoring…' : 'Score all'}
+            {busy ? t('Scoring…') : t('Score all')}
           </button>
           <span className="chart-note">
-            Max 100 tickers. Each is fetched, scored and stored to history. A first run on a
-            cold cache took 22 seconds for the Dow 30 and 80 for the 95 Hang Seng names.
+            {t('Max 100 tickers. Each is fetched, scored and stored to history. A first run on a '
+              + 'cold cache took 22 seconds for the Dow 30 and 80 for the 95 Hang Seng names.')}
           </span>
         </div>
       </div>
 
       {error && <div className="error-banner">{error}</div>}
-      {busy && <div className="empty-state loading">Fetching fundamentals and scoring…</div>}
+      {busy && <div className="empty-state loading">{t('Fetching fundamentals and scoring…')}</div>}
 
       {data && (
         <div className="panel">
           <div className="panel-title">
-            Ranking: within company type only
+            {t('Ranking: within company type only')}
             <span className="chart-note">
-              {data.ranked} ranked in {data.groups.length}{' '}
-              {data.groups.length === 1 ? 'group' : 'groups'}
+              {data.groups.length === 1
+                ? t('{n} ranked in 1 group', { n: data.ranked })
+                : t('{n} ranked in {groups} groups', { n: data.ranked, groups: data.groups.length })}
               {data.excluded_low_coverage > 0 &&
-                ` · ${data.excluded_low_coverage} below 60% coverage (listed, not ranked)`}
-              {data.failed.length > 0 && ` · ${data.failed.length} failed`}
+                ` · ${t('{n} below 60% coverage (listed, not ranked)', { n: data.excluded_low_coverage })}`}
+              {data.failed.length > 0 && ` · ${t('{n} failed', { n: data.failed.length })}`}
             </span>
           </div>
 
           <div className="chart-note screener-why">
-            Scores are <strong>not compared across company types</strong>. Each profile
-            scores a different metric set, weights the pillars differently, and uses
-            different anchor curves for some shared metrics, so a bank's 70 and a
-            pre-profit growth company's 74 are outputs of two different formulas, not two
-            readings on one scale. Compare within a group; across groups, compare pillars.
+            {rich('Scores are <strong>not compared across company types</strong>. Each profile '
+              + 'scores a different metric set, weights the pillars differently, and uses '
+              + "different anchor curves for some shared metrics, so a bank's 70 and a "
+              + "pre-profit growth company's 74 are outputs of two different formulas, not two "
+              + 'readings on one scale. Compare within a group; across groups, compare pillars.')}
           </div>
 
           {data.groups.map((g) => (
             <div key={g.classification} className="screener-group">
               <div className="screener-group-head">
-                {g.classification.replaceAll('_', ' ')}
+                {profileName(g.classification)}
                 <span className="chart-note">
                   {g.comparable
-                    ? `${g.ranked} comparable`
-                    : 'only one company of this type: listed, not ranked'}
+                    ? t('{n} comparable', { n: g.ranked })
+                    : t('only one company of this type: listed, not ranked')}
                 </span>
               </div>
               <div style={{ overflowX: 'auto' }}>
                 <table className="comps-table screener-table">
                   <thead>
                     <tr>
-                      <th>#</th><th>Ticker</th><th>Tier</th><th>Score</th>
+                      <th>#</th><th>{t('Ticker')}</th><th>{t('Tier')}</th><th>{t('Score')}</th>
                       {PILLARS.map((p) => (
-                        <th key={p}>{p.slice(0, 3).toUpperCase()}</th>
+                        <th key={p}>{t(PILLAR_HEADS[p])}</th>
                       ))}
-                      <th>Conf</th><th>Cov</th>
+                      <th>{t('Conf')}</th><th>{t('Cov')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -154,7 +167,7 @@ export default function ScreenerTab({ onPick }) {
                         key={r.ticker}
                         className={r.rankable ? '' : 'row-unrankable'}
                         onClick={() => onPick?.(r.ticker)}
-                        title="Open in the Scorecard tab"
+                        title={t('Open in the Scorecard tab')}
                       >
                         <td>{g.comparable && r.rank_in_group ? r.rank_in_group : '—'}</td>
                         <td className="screener-ticker">{r.ticker}</td>
@@ -176,14 +189,14 @@ export default function ScreenerTab({ onPick }) {
                               key={p}
                               style={{ color: scoreColor(pillar?.score) }}
                               className={pillar?.insufficient ? 'pillar-excluded-cell' : ''}
-                              title={pillar?.insufficient ? 'excluded from the composite' : ''}
+                              title={pillar?.insufficient ? t('excluded from the composite') : ''}
                             >
                               {pillar?.score ?? '—'}
                               {pillar?.insufficient && '*'}
                             </td>
                           );
                         })}
-                        <td>{r.confidence}</td>
+                        <td>{CONFIDENCE[r.confidence] ? t(CONFIDENCE[r.confidence]) : r.confidence}</td>
                         <td>{r.coverage_pct}%</td>
                       </tr>
                     ))}
@@ -194,13 +207,13 @@ export default function ScreenerTab({ onPick }) {
           ))}
 
           <div className="chart-note">
-            * pillar excluded from its composite (under 40% of metrics available). Rows below
-            60% coverage are not ranked: per the scoring design, a thin card must not take a
-            place in a ranking it cannot support. Click a row to open it in the Scorecard tab.
+            {t('* pillar excluded from its composite (under 40% of metrics available). Rows below '
+              + '60% coverage are not ranked: per the scoring design, a thin card must not take a '
+              + 'place in a ranking it cannot support. Click a row to open it in the Scorecard tab.')}
           </div>
           {data.failed.length > 0 && (
             <div className="chart-note">
-              Failed: {data.failed.map((f) => `${f.ticker} (${f.error})`).join(' · ')}
+              {t('Failed: {list}', { list: data.failed.map((f) => `${f.ticker} (${f.error})`).join(' · ') })}
             </div>
           )}
         </div>

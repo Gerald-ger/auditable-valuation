@@ -12,8 +12,9 @@
  * a worse bug than one that never appeared, because it would tell a live user
  * their live numbers are stale.
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import App from './App';
+import { getLang, setLang } from './i18n';
 import { render, click, flush } from './test-utils';
 
 const { api } = vi.hoisted(() => ({
@@ -266,5 +267,71 @@ describe('the API key tab', () => {
 
     expect(container.textContent).toMatch(/Not available in demo mode/);
     expect(container.querySelector('#set')).toBeNull();
+  });
+});
+
+describe('the language switch', () => {
+  /** 2026-12-13. One subscription, in App, has to be enough to redraw the page. */
+  const navText = (container) => [...container.querySelectorAll('nav button')].map((b) => b.textContent);
+  // A stand-in: newer Node versions shadow jsdom's with one that is not there.
+  beforeEach(() => {
+    const kept = new Map();
+    vi.stubGlobal('localStorage', {
+      getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)),
+    });
+  });
+  afterEach(() => { setLang('en'); vi.unstubAllGlobals(); });
+
+  it('turns the whole page to Chinese and back, and keeps the choice', async () => {
+    serve({ demo: true });
+    const { container, unmount } = await mount();
+    expect(navText(container)).toContain('Scorecard');
+
+    click(container.querySelector('.lang-switch'));
+    expect(navText(container)).toEqual(['走勢圖', '估值模型', '評分卡', '選股', '持倉', 'API 金鑰']);
+    expect(container.querySelector('.notice-banner').textContent).toMatch(/^示範模式：真實數據/);
+    expect(document.documentElement.lang).toBe('zh-Hant');
+    expect(localStorage.getItem('language')).toBe('zh-Hant');
+
+    click(container.querySelector('.lang-switch'));
+    expect(navText(container)).toContain('Scorecard');
+    expect(document.documentElement.lang).toBe('en');
+    unmount();
+  });
+
+  it('names the other language in that language, so it can be found from either', async () => {
+    serve();
+    const { container, unmount } = await mount();
+    const button = () => container.querySelector('.lang-switch');
+    expect([button().textContent, button().lang]).toEqual(['繁體中文', 'zh-Hant']);
+    click(button());
+    expect([button().textContent, button().lang]).toEqual(['English', 'en']);
+    unmount();
+  });
+
+  it('leaves the open tab and its state alone', async () => {
+    serve();
+    const { container, unmount } = await mount();
+    const tracker = container.querySelector('#t');
+    click(container.querySelector('.lang-switch'));
+    expect(container.querySelector('#t')).toBe(tracker); // the same node, not a new one
+    unmount();
+  });
+
+  it('opens in the reader’s choice, else in the browser’s language', async () => {
+    // A loop and not `it.each`: the documented test count reads `it(` calls.
+    const browser = vi.spyOn(navigator, 'language', 'get');
+    for (const [speaks, saved, expected] of [
+      ['zh-HK', null, 'zh-Hant'], ['zh-TW', null, 'zh-Hant'], ['en-US', null, 'en'],
+      ['zh-HK', 'en', 'en'], ['en-US', 'zh-Hant', 'zh-Hant'], ['en-US', 'nonsense', 'en'],
+    ]) {
+      browser.mockReturnValue(speaks);
+      localStorage.setItem('language', saved ?? '');
+      vi.resetModules();
+      const fresh = await import('./i18n');
+      expect([speaks, saved, fresh.getLang()]).toEqual([speaks, saved, expected]);
+    }
+    browser.mockRestore();
+    expect(getLang()).toBe('en'); // this file's own copy is untouched
   });
 });

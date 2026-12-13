@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { del, get, post } from '../api';
-import { big, num, todayIso, TIER_COLORS } from '../format';
+import { big, num, profileName, todayIso, TIER_COLORS } from '../format';
+import { rich, t } from '../i18n';
 import TechnicalScreen from './TechnicalScreen';
 
 /**
@@ -15,10 +16,11 @@ function ExDividend({ row, today }) {
   return (
     <span
       className={passed ? 'date-passed' : ''}
-      title={row.dividend_payment_date ? `paid ${row.dividend_payment_date}` : undefined}
+      title={row.dividend_payment_date
+        ? t('paid {date}', { date: row.dividend_payment_date }) : undefined}
     >
       {d}
-      {passed && ' passed'}
+      {passed && ` ${t('passed')}`}
     </span>
   );
 }
@@ -31,9 +33,9 @@ function Earnings({ row, today }) {
   const passed = (end ?? start) < today;
   return (
     <span className={passed ? 'date-passed' : ''}>
-      {end ? `${start} to ${end}` : start}
-      {row.earnings_date_estimated && ' est.'}
-      {passed && ' passed'}
+      {end ? t('{start} to {end}', { start, end }) : start}
+      {row.earnings_date_estimated && ` ${t('est.')}`}
+      {passed && ` ${t('passed')}`}
     </span>
   );
 }
@@ -48,14 +50,19 @@ function Income({ row }) {
   if (row.annual_income == null) {
     return <span title={row.dividend_error ?? undefined}>—</span>;
   }
-  if (row.dividend_payments_ttm === 0) return 'none';
-  const payments = row.dividend_payments_ttm === 1 ? 'payment' : 'payments';
+  if (row.dividend_payments_ttm === 0) return t('none');
+  const paid = {
+    amount: num(row.dividend_ttm, 4), currency: row.currency ?? '', n: row.dividend_payments_ttm,
+  };
   return (
     <span
-      title={`${num(row.dividend_ttm, 4)} ${row.currency ?? ''} a share from ${row.dividend_payments_ttm} ${payments}`}
+      title={paid.n === 1
+        ? t('{amount} {currency} a share from {n} payment', paid)
+        : t('{amount} {currency} a share from {n} payments', paid)}
     >
       {big(row.annual_income)}
-      {row.yield_on_cost_pct != null && ` (${row.yield_on_cost_pct.toFixed(1)}% on cost)`}
+      {row.yield_on_cost_pct != null
+        && ` (${t('{pct}% on cost', { pct: row.yield_on_cost_pct.toFixed(1) })})`}
     </span>
   );
 }
@@ -115,7 +122,7 @@ export default function PortfolioTab({ onPick, onChart, demo }) {
     }
   }
 
-  if (loading && !data) return <div className="empty-state loading">Pricing your positions…</div>;
+  if (loading && !data) return <div className="empty-state loading">{t('Pricing your positions…')}</div>;
 
   const rows = data?.rows ?? [];
   const totals = data?.totals ?? {};
@@ -143,10 +150,10 @@ export default function PortfolioTab({ onPick, onChart, demo }) {
   return (
     <div>
       <div className="panel">
-        <div className="panel-title">Add or update a position</div>
+        <div className="panel-title">{t('Add or update a position')}</div>
         <form className="position-form" onSubmit={save}>
           <label>
-            Ticker
+            {t('Ticker')}
             <input
               value={form.ticker}
               onChange={(e) => setForm({ ...form, ticker: e.target.value })}
@@ -154,34 +161,34 @@ export default function PortfolioTab({ onPick, onChart, demo }) {
             />
           </label>
           <label>
-            Shares
+            {t('Shares')}
             <input
               type="number"
               step="any"
               value={form.shares}
               onChange={(e) => setForm({ ...form, shares: e.target.value })}
-              placeholder="0 = watch only"
+              placeholder={t('0 = watch only')}
             />
           </label>
           <label>
-            Cost basis / share
+            {t('Cost basis / share')}
             <input
               type="number"
               step="any"
               value={form.cost_basis}
               onChange={(e) => setForm({ ...form, cost_basis: e.target.value })}
-              placeholder="optional"
+              placeholder={t('optional')}
             />
           </label>
           <label className="grow">
-            Note
+            {t('Note')}
             <input
               value={form.note}
               onChange={(e) => setForm({ ...form, note: e.target.value })}
-              placeholder="optional"
+              placeholder={t('optional')}
             />
           </label>
-          <button className="primary" type="submit">Save</button>
+          <button className="primary" type="submit">{t('Save')}</button>
         </form>
       </div>
 
@@ -189,17 +196,17 @@ export default function PortfolioTab({ onPick, onChart, demo }) {
 
       {rows.length === 0 ? (
         <div className="empty-state">
-          Nothing tracked yet. Add a ticker above, or use “+ Watchlist” on the Scorecard tab.
+          {t('Nothing tracked yet. Add a ticker above, or use “+ Watchlist” on the Scorecard tab.')}
         </div>
       ) : (
         <>
           <div className="panel portfolio-totals">
             <div>
-              <div className="dcf-label">Market value{unit}</div>
+              <div className="dcf-label">{t('Market value')}{unit}</div>
               <div className="dcf-big">{big(totals.market_value)}</div>
             </div>
             <div>
-              <div className="dcf-label">Unrealized P&L{unit}</div>
+              <div className="dcf-label">{t('Unrealized P&L')}{unit}</div>
               {/* null >= 0 is true in JS, so an unavailable total rendered
                   green. Same bug already fixed on the DCF upside chip. */}
               <div
@@ -221,52 +228,53 @@ export default function PortfolioTab({ onPick, onChart, demo }) {
                     add its whole value to this total as gain. */}
                 {totals.unrealized_pnl == null && totals.cost_missing?.length > 0 && (
                   <span className="score-outof">
-                    needs a cost for {totals.cost_missing.join(', ')}
+                    {t('needs a cost for {tickers}', { tickers: totals.cost_missing.join(', ') })}
                   </span>
                 )}
               </div>
             </div>
             <div>
-              <div className="dcf-label">Dividends, last 12 months{unit}</div>
+              <div className="dcf-label">{t('Dividends, last 12 months')}{unit}</div>
               <div className="dcf-big">
                 {big(totals.annual_income)}
                 {totals.income_yield_pct != null && (
                   <span
                     className="score-outof"
                     title={totals.yield_on_cost_pct == null
-                      ? 'Yield on cost needs a cost basis for every holding'
+                      ? t('Yield on cost needs a cost basis for every holding')
                       : undefined}
                   >
-                    {totals.income_yield_pct}% yield
-                    {totals.yield_on_cost_pct != null && `, ${totals.yield_on_cost_pct}% on cost`}
+                    {t('{pct}% yield', { pct: totals.income_yield_pct })}
+                    {totals.yield_on_cost_pct != null
+                      && `, ${t('{pct}% on cost', { pct: totals.yield_on_cost_pct })}`}
                   </span>
                 )}
               </div>
             </div>
             <div>
-              <div className="dcf-label">Holdings</div>
+              <div className="dcf-label">{t('Holdings')}</div>
               <div className="dcf-big">
                 {totals.holdings}
-                <span className="score-outof">+{totals.watchlist_only} watching</span>
+                <span className="score-outof">{t('+{n} watching', { n: totals.watchlist_only })}</span>
               </div>
             </div>
             <div>
-              <div className="dcf-label">Top weight</div>
+              <div className="dcf-label">{t('Top weight')}</div>
               <div className="dcf-big">
                 {conc.top_weight_pct ? `${conc.top_weight_pct}%` : '—'}
                 {conc.top3_weight_pct && (
-                  <span className="score-outof">top 3: {conc.top3_weight_pct}%</span>
+                  <span className="score-outof">{t('top 3: {pct}%', { pct: conc.top3_weight_pct })}</span>
                 )}
               </div>
             </div>
             <div>
-              <div className="dcf-label">Concentration (HHI)</div>
+              <div className="dcf-label">{t('Concentration (HHI)')}</div>
               <div className="dcf-big">{conc.hhi ?? '—'}</div>
             </div>
           </div>
 
           <div className="panel">
-            <div className="panel-title">Positions and watchlist</div>
+            <div className="panel-title">{t('Positions and watchlist')}</div>
             <div style={{ overflowX: 'auto' }}>
               <table className="comps-table">
                 <thead>
@@ -274,9 +282,10 @@ export default function PortfolioTab({ onPick, onChart, demo }) {
                     {/* Price and cost are per-share quotes in the holding's own
                         market and stay in its own currency; value and P&L are
                         converted, so only those two carry the unit. */}
-                    <th>Ticker</th><th>Shares</th><th>Price</th><th>Cost</th>
-                    <th>Value{unit}</th><th>Weight</th><th>P&L{unit}</th>
-                    <th>Dividends 12m{unit}</th><th>Score</th><th>Ex-dividend</th><th>Earnings</th><th>Note</th><th />
+                    <th>{t('Ticker')}</th><th>{t('Shares')}</th><th>{t('Price')}</th><th>{t('Cost')}</th>
+                    <th>{t('Value')}{unit}</th><th>{t('Weight')}</th><th>{t('P&L')}{unit}</th>
+                    <th>{t('Dividends 12m')}{unit}</th><th>{t('Score')}</th><th>{t('Ex-dividend')}</th>
+                    <th>{t('Earnings')}</th><th>{t('Note')}</th><th />
                   </tr>
                 </thead>
                 <tbody>
@@ -319,13 +328,13 @@ export default function PortfolioTab({ onPick, onChart, demo }) {
                             <span
                               className="tier-chip"
                               style={{ background: TIER_COLORS[r.tier] ?? 'var(--border)' }}
-                              title={`scored ${r.score_as_of}`}
+                              title={t('scored {date}', { date: r.score_as_of })}
                             >
                               {r.score}
                             </span>
                             {r.classification && (
                               <span className="screener-profile">
-                                {r.classification.replaceAll('_', ' ')}
+                                {profileName(r.classification)}
                               </span>
                             )}
                           </>
@@ -347,28 +356,31 @@ export default function PortfolioTab({ onPick, onChart, demo }) {
               </table>
             </div>
             <div className="chart-note">
-              Scores come from the last time you ran the Scorecard or Screener on that ticker;
-              they are not refreshed here. Click a ticker to open it.{' '}
+              {t('Scores come from the last time you ran the Scorecard or Screener on that ticker; '
+                + 'they are not refreshed here. Click a ticker to open it.')}{' '}
               {/* Same wording as ScreenerTab, deliberately: two tabs must not
                   describe the same limitation differently. */}
-              <strong>Scores are not comparable across company types</strong>. The profile
-              beside each one names the formula that produced it, and two profiles score
-              different metrics on different weights. Compare within a type; across types,
-              open the scorecards and compare pillars.{' '}
-              Dividends are each holding&rsquo;s payments over the last 12 months times
-              the shares you hold now, before withholding tax: a record of what was
-              paid, not a forecast.{' '}
+              {rich('<strong>Scores are not comparable across company types</strong>. The profile '
+                + 'beside each one names the formula that produced it, and two profiles score '
+                + 'different metrics on different weights. Compare within a type; across types, '
+                + 'open the scorecards and compare pillars.')}{' '}
+              {t('Dividends are each holding’s payments over the last 12 months times '
+                + 'the shares you hold now, before withholding tax: a record of what was '
+                + 'paid, not a forecast.')}{' '}
               {demo
-                ? "The demo's captured data carries no dividend history, ex-dividend or earnings dates."
-                : <>Dates are the latest Yahoo has: a passed ex-dividend date means the
-                  next one is not announced yet, and an earnings date marked est. is
-                  Yahoo&rsquo;s estimate rather than the company&rsquo;s announcement.</>}
+                ? t("The demo's captured data carries no dividend history, ex-dividend or earnings dates.")
+                : t('Dates are the latest Yahoo has: a passed ex-dividend date means the '
+                  + 'next one is not announced yet, and an earnings date marked est. is '
+                  + 'Yahoo’s estimate rather than the company’s announcement.')}
               {!demo && noIncome.length > 0 && (
                 <>
                   {' '}
                   <span className="down">
-                    No dividend history for {noIncome.join(', ')}: the dividend total is
-                    withheld rather than added without {noIncome.length === 1 ? 'it' : 'them'}.
+                    {noIncome.length === 1
+                      ? t('No dividend history for {tickers}: the dividend total is '
+                        + 'withheld rather than added without it.', { tickers: noIncome[0] })
+                      : t('No dividend history for {tickers}: the dividend total is '
+                        + 'withheld rather than added without them.', { tickers: noIncome.join(', ') })}
                   </span>
                 </>
               )}
@@ -381,18 +393,19 @@ export default function PortfolioTab({ onPick, onChart, demo }) {
                 <>
                   {' '}
                   <span className="down">
-                    No exchange rate for {unpriced.join(', ')}: the totals are withheld
-                    rather than added across units, and each row is shown in its own
-                    currency.
+                    {t('No exchange rate for {currencies}: the totals are withheld '
+                      + 'rather than added across units, and each row is shown in its own '
+                      + 'currency.', { currencies: unpriced.join(', ') })}
                   </span>
                 </>
               ) : currencies.length > 1 && (
                 <>
                   {' '}
                   <span>
-                    Holdings span {currencies.join(', ')}; value, cost, P&L and dividends
-                    are converted to {totals.currency} at today&rsquo;s rate. Price and
-                    cost per share stay in each holding&rsquo;s own currency.
+                    {t('Holdings span {currencies}; value, cost, P&L and dividends '
+                      + 'are converted to {currency} at today’s rate. Price and '
+                      + 'cost per share stay in each holding’s own currency.',
+                    { currencies: currencies.join(', '), currency: totals.currency })}
                   </span>
                 </>
               )}

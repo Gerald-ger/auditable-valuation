@@ -24,6 +24,7 @@
  * at the pane's edge with an arrow pointing to where the line is.
  */
 import { HALO_COLOR } from './drawingPrimitive';
+import { t } from './i18n';
 
 /** The colour of the chart's Earnings markers, so the two read as one thing. */
 export const EARNINGS_COLOR = '#2ebd85';
@@ -39,8 +40,8 @@ const dayMs = (iso) => Date.parse(`${iso}T00:00:00Z`);
 /** Weekdays after `from` up to and including `to`, both `YYYY-MM-DD`. */
 export function weekdaysAfter(from, to) {
   let n = 0;
-  for (let t = dayMs(from) + DAY_MS; t <= dayMs(to); t += DAY_MS) {
-    const day = new Date(t).getUTCDay();
+  for (let at = dayMs(from) + DAY_MS; at <= dayMs(to); at += DAY_MS) {
+    const day = new Date(at).getUTCDay();
     if (day !== 0 && day !== 6) n += 1;
   }
   return n;
@@ -53,8 +54,8 @@ export function weeksAfter(from, to) {
 
 /** The Portfolio's wording: a window reads "start to end", an estimate "est.". */
 export function earningsLabel({ start, end, estimated }) {
-  const when = end && end !== start ? `${start} to ${end}` : start;
-  return `Next earnings ${when}${estimated ? ' est.' : ''}`;
+  const when = end && end !== start ? t('{start} to {end}', { start, end }) : start;
+  return estimated ? t('Next earnings {when} est.', { when }) : t('Next earnings {when}', { when });
 }
 
 /**

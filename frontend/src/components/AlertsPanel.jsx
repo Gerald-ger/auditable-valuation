@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { post, del } from '../api';
 import { num } from '../format';
 import { alertStatus, clock, firedDetail, firedKey, firedTitle } from '../alerts';
+import { rich, t } from '../i18n';
 
 /**
  * Price alerts, on the Tracker under the chart (phase 5.1, 2026-12-13).
@@ -42,11 +43,11 @@ export default function AlertsPanel({
   return (
     <div className="panel alerts-panel">
       <div className="panel-title">
-        Price alerts
+        {t('Price alerts')}
         <NotificationSwitch />
       </div>
       <form className="alert-form" onSubmit={submit}>
-        <label htmlFor="alert-level">Alert when {here} reaches</label>
+        <label htmlFor="alert-level">{t('Alert when {ticker} reaches', { ticker: here })}</label>
         <input
           id="alert-level"
           type="number"
@@ -54,17 +55,17 @@ export default function AlertsPanel({
           min="0"
           step="any"
           value={level}
-          placeholder={price != null ? num(price) : 'price'}
+          placeholder={price != null ? num(price) : t('price')}
           onChange={(e) => setLevel(e.target.value)}
         />
-        <button type="submit" className="primary" disabled={!usable || busy}>Set alert</button>
+        <button type="submit" className="primary" disabled={!usable || busy}>{t('Set alert')}</button>
         <span className="chart-note">
-          or select a horizontal line on the chart and press <b>Alert</b>.
+          {rich('or select a horizontal line on the chart and press <b>Alert</b>.')}
         </span>
       </form>
       {error && <div className="error-banner alert-error">{error}</div>}
       {ordered.length === 0 ? (
-        <div className="chart-note">No alerts set.</div>
+        <div className="chart-note">{t('No alerts set.')}</div>
       ) : (
         <ul className="alert-list">
           {ordered.map((a) => (
@@ -81,18 +82,18 @@ export default function AlertsPanel({
               <span className="alert-level figure-cell">{num(a.level)}</span>
               <span className="alert-status">
                 {alertStatus(a)}
-                {a.drawing_id != null && <span className="alert-source"> · your line</span>}
+                {a.drawing_id != null && <span className="alert-source"> · {t('your line')}</span>}
               </span>
               <span className="alert-actions">
                 {a.triggered_at && (
                   <button type="button" className="seg" disabled={busy}
                     onClick={() => send(post(`/alerts/${a.id}/rearm`))}>
-                    Re-arm
+                    {t('Re-arm')}
                   </button>
                 )}
                 <button type="button" className="seg" disabled={busy}
                   onClick={() => send(del(`/alerts/${a.id}`))}>
-                  Delete
+                  {t('Delete')}
                 </button>
               </span>
             </li>
@@ -100,14 +101,15 @@ export default function AlertsPanel({
         </ul>
       )}
       <div className="chart-note">
-        Checked every 60 seconds while this page is open, against the quote the
-        Tracker shows, which Yahoo delays for some exchanges (0700.HK by 15
-        minutes). A price that reaches a level and turns back between two checks
-        is missed. Nothing is checked while the page is closed; a level the price
-        crossed and stayed beyond fires at the first check after it reopens. An
-        alert fires once, then waits to be re-armed.
-        {checkedAt && ` Last checked ${clock(checkedAt)}.`}
-        {unavailable.length > 0 && ` No price could be read for ${unavailable.join(', ')} at that check.`}
+        {t('Checked every 60 seconds while this page is open, against the quote the '
+          + 'Tracker shows, which Yahoo delays for some exchanges (0700.HK by 15 '
+          + 'minutes). A price that reaches a level and turns back between two checks '
+          + 'is missed. Nothing is checked while the page is closed; a level the price '
+          + 'crossed and stayed beyond fires at the first check after it reopens. An '
+          + 'alert fires once, then waits to be re-armed.')}
+        {checkedAt && ` ${t('Last checked {time}.', { time: clock(checkedAt) })}`}
+        {unavailable.length > 0 && ` ${t('No price could be read for {tickers} at that check.',
+          { tickers: unavailable.join(', ') })}`}
       </div>
     </div>
   );
@@ -122,19 +124,19 @@ function NotificationSwitch() {
   const [permission, setPermission] = useState(
     () => (typeof Notification === 'undefined' ? 'unsupported' : Notification.permission));
   if (permission === 'granted') {
-    return <span className="chart-note">Desktop notifications on</span>;
+    return <span className="chart-note">{t('Desktop notifications on')}</span>;
   }
   if (permission === 'denied') {
     return (
       <span className="chart-note">
-        Desktop notifications are blocked for this site; alerts still show at the top of the page
+        {t('Desktop notifications are blocked for this site; alerts still show at the top of the page')}
       </span>
     );
   }
   if (permission === 'unsupported') {
     return (
       <span className="chart-note">
-        This browser cannot show desktop notifications; alerts show at the top of the page
+        {t('This browser cannot show desktop notifications; alerts show at the top of the page')}
       </span>
     );
   }
@@ -145,7 +147,7 @@ function NotificationSwitch() {
       onClick={() => Promise.resolve(Notification.requestPermission())
         .then(setPermission).catch(() => {})}
     >
-      Turn on desktop notifications
+      {t('Turn on desktop notifications')}
     </button>
   );
 }
@@ -154,13 +156,13 @@ function NotificationSwitch() {
 export function FiredAlerts({ fired, onDismiss, onOpen }) {
   return fired.map((a) => (
     <div key={firedKey(a)} className="notice-banner alert-fired" role="status">
-      <b>Price alert: {firedTitle(a)}.</b> {firedDetail(a)}.{' '}
+      {rich('<b>Price alert: {what}.</b> {detail}.', { what: firedTitle(a), detail: firedDetail(a) })}{' '}
       <span className="alert-fired-actions">
         <button type="button" className="seg" onClick={() => onOpen(a.ticker)}>
-          Open {a.ticker}
+          {t('Open {ticker}', { ticker: a.ticker })}
         </button>
         <button type="button" className="seg" onClick={() => onDismiss(firedKey(a))}>
-          Dismiss
+          {t('Dismiss')}
         </button>
       </span>
     </div>

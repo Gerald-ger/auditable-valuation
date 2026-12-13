@@ -17,6 +17,50 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-13 (g) - The interface in Traditional Chinese, first of three parts
+
+For Hong Kong readers, who had a guide in Chinese to an app in English. This part is the
+switch, everything around the tabs, and four tabs: Tracker, Screener, Portfolio and API Key. The
+Scorecard follows, then Financial Models with the sentences the backend writes. Until then those
+stay in English. Nothing in the scoring changed, and the English page reads as it did, but for
+one tooltip ("Close" on the chart's news list is now "Close this list").
+
+**Added:**
+- **A button beside the tabs** that names the other language in that language. A browser set to
+  Chinese opens in Chinese, and the reader's own choice is kept in the browser.
+- **`frontend/src/i18n.js`**, about a hundred lines and no new dependency. The English sentence is
+  the key, so a sentence with no translation yet shows in English rather than as a blank, which
+  is what allows one tab at a time.
+- **`frontend/src/zh-Hant.js`**, 303 sentences. Terms a Hong Kong investor reads in Chinese are in
+  Chinese, with the English abbreviation kept where it is what they meet elsewhere.
+
+**Decided with the reader:** follow the browser rather than start every visitor in one language;
+Chinese terms with English abbreviations; and three parts, each merged when it is ready.
+
+**Tests:** 19 frontend, none backend.
+- `i18n.test.js` reads every translated sentence out of the source. It fails on one with no
+  Chinese, on a translation nothing uses, and on one whose values, markup or figures differ from
+  the English. It caught a figure in the first draft.
+- The switch redraws the page without remounting the open tab, so a half-typed form survives.
+- The chart's canvas labels change with it, which React alone would not do.
+- Every company type in `sector_weights.py` has a Chinese name.
+
+**Measured** in headless Chrome on an isolated copy with live data, 2026-12-13:
+- **No English sentence is left on the four tabs in Chinese.** What remains in Latin letters is
+  tickers, abbreviations, news headlines and publishers' names.
+- **Phones:** at 390px no tab is wider than the screen in either language. The switch first took a
+  row of its own under the tabs; it now sits beside the name, and the header on the Tracker is
+  230px in Chinese and 226px in English.
+- A two-character column head was set one character above the other at 390px, because Chinese may
+  break anywhere. Tables no longer break inside a word in Chinese.
+- The chart's dates followed the browser, so an English page in a Chinese browser had Chinese
+  months. They follow the page now.
+- **Suites:** backend **936** (unchanged); frontend **399** (19 new). oxlint: only the existing
+  exhaustive-deps warning. Build: 563.3 kB JS, up 34.8 kB, 16.3 kB of it after compression.
+
+**Not verified:** the wording by a second reader. It was written by the assistant that wrote the
+code, and the tests check that a translation is complete, not that it reads well.
+
 ## 2026-12-13 (f) - The full app in Docker, on your own computer
 
 For people who have Docker and would rather install nothing else. The image has existed since

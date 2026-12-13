@@ -24,6 +24,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import PriceChart from './PriceChart';
 import { render, click, flush } from '../test-utils';
 import { toChartTime } from '../charttime';
+import { setLang } from '../i18n';
 
 const { api, chart, series, pricePane, createChart, timeScaleApi, requestUpdate } = vi.hoisted(() => {
   // The repaint a primitive asks for. A spy rather than a no-op because
@@ -1052,6 +1053,27 @@ describe('the next earnings date', () => {
     expect(requestUpdate).toHaveBeenCalled();
     expect(earningsPrimitive()._getPlacement())
       .toEqual({ label: 'Next earnings 2026-01-19', from: 44, to: 44 });
+    unmount();
+  });
+});
+
+describe('text drawn on the canvas', () => {
+  afterEach(() => setLang('en'));
+
+  it('is redrawn in the new language, which React alone would not do', async () => {
+    const props = { events: [], interval: '1d', ticker: 'AAPL',
+      alertLines: new Map([[HLINE.id, 'armed']]), onAlertLine: () => {} };
+    const { rerender, unmount } = await mount([HLINE], props);
+    const label = () => series.attachPrimitive.mock.calls.at(-1)[0]._getDrawings()[0].label;
+    const volumeTitle = () => chart.addSeries.mock.calls.filter(([, o]) => o.priceFormat).at(-1)[1].title;
+    expect([label(), volumeTitle()]).toEqual(['150.50 · alert', 'Volume']);
+    expect(createChart.mock.calls.at(-1)[1].localization.locale).toMatch(/^en/);
+
+    setLang('zh-Hant');
+    rerender(<PriceChart bars={bars} {...props} />); // App redraws, and this with it
+    await flush();
+    expect([label(), volumeTitle()]).toEqual(['150.50 · 提醒', '成交量']);
+    expect(createChart.mock.calls.at(-1)[1].localization.locale).toBe('zh-Hant-HK');
     unmount();
   });
 });

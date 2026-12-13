@@ -1,3 +1,5 @@
+import { msg, t } from './i18n';
+
 /**
  * Nothing to show: absent, or a number that is not one.
  *
@@ -12,6 +14,29 @@
  * zero, which is the one distinction this whole file exists to preserve.
  */
 const missing = (v) => v === null || v === undefined || !Number.isFinite(Number(v));
+
+/**
+ * A company type as the page names it. Mirrors the keys of
+ * `sector_weights.SECTOR_PROFILES`; one that is not here yet still shows, as its
+ * own name with the underscores out.
+ */
+const PROFILES = {
+  technology: msg('technology'),
+  communication_svcs: msg('communication svcs'),
+  consumer: msg('consumer'),
+  consumer_staples: msg('consumer staples'),
+  healthcare: msg('healthcare'),
+  energy: msg('energy'),
+  industrials: msg('industrials'),
+  logistics: msg('logistics'),
+  utilities: msg('utilities'),
+  real_estate_reit: msg('real estate reit'),
+  financials_bank: msg('financials bank'),
+  financials_insurance: msg('financials insurance'),
+  pre_profit_growth: msg('pre profit growth'),
+  default: msg('default'),
+};
+export const profileName = (c) => t(PROFILES[c] ?? c.replaceAll('_', ' '));
 
 export function num(v, digits = 2) {
   if (missing(v)) return '—';

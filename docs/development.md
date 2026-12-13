@@ -87,6 +87,15 @@ Python alone. To publish a version:
 in `frontend/`. It refuses to run while the working tree differs from the commit, because the
 page in the zip would then not be the one its source describes.
 
+## Adding or changing interface text
+
+The English sentence is written in the component and is also the key to its translation:
+`t('Set alert')`, or `rich('Press <b>Alert</b>.')` when it carries markup. The Traditional Chinese
+goes in [zh-Hant.js](../frontend/src/zh-Hant.js). `i18n.test.js` reads the calls out of the source
+and fails on a sentence with no translation, a translation nothing uses, and one whose values,
+markup or figures differ from the English. How to write the calls is at the top of
+[i18n.js](../frontend/src/i18n.js).
+
 ## Development server
 
 Both modes, not just the one above.

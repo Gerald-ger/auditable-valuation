@@ -2715,3 +2715,24 @@ footer {
 .fmp-verdict.bad b {
   color: var(--down);
 }
+
+/* ── The language switch ─────────────────────────── */
+/* 2026-12-13. Text rather than a tab: it changes the page, not what is open on
+   it. Beside the tabs because that is where a reader looks for it. */
+.lang-switch {
+  background: none;
+  border-color: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 8px;
+}
+/* Wrapped under the tabs it took a row of its own on a phone, so there it goes
+   beside the name instead. */
+@media (max-width: 700px) {
+  .lang-switch { order: 1; margin-left: auto; }
+  header > :not(h1, .lang-switch) { order: 2; }
+}
+
+/* Chinese may break between any two characters, so a two-character column head
+   was set one above the other. Tables scroll in their own box already. */
+:lang(zh-Hant) .comps-table { word-break: keep-all; }

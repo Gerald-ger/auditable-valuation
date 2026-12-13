@@ -14,6 +14,11 @@ What each of the six tabs does and why it does it that way. Split out of the REA
   OpenBB, free, no key, 2–3 ms) merged with live Yahoo search, which is what reaches HK
   and other non-US listings. Watchlist, holdings and recently viewed tickers sit below as
   one-click chips.
+- **Header — language** (2026-12-13): English or Traditional Chinese, from the button beside the
+  tabs. A browser set to Chinese opens in Chinese; the choice is kept in the browser. Four tabs
+  are translated, with everything around them: Tracker, Screener, Portfolio and API Key. The
+  Scorecard and Financial Models tabs are still in English, as is every sentence the backend
+  writes (why a model refuses, a failed request) and everything the local AI says;
 - **Tab 1 — Tracker**: price chart for US + HK tickers (`AAPL`, `0700.HK`, …) with:
   - bars sized to the period — **1-min** for 1d, **5-min** for 5d, **hourly** for 1mo,
     **4-hour** for 3mo, **daily** for 6mo/1y/2y, **weekly** for 5y and max. Daily rather

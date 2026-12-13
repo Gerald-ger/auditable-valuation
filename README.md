@@ -1,11 +1,11 @@
 # Auditable Valuation
 
 [![CI](https://github.com/Gerald-ger/auditable-valuation/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Gerald-ger/auditable-valuation/actions/workflows/ci.yml)
-[![1316 offline tests](https://img.shields.io/badge/tests-1316%20offline-brightgreen.svg)](#tests)
+[![1335 offline tests](https://img.shields.io/badge/tests-1335%20offline-brightgreen.svg)](#tests)
 [![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue.svg)](LICENSE)
 [![Python 3.12 | 3.13 | 3.14](https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-blue.svg)](#prerequisites)
 
-繁體中文：[安裝及使用指南](README.zh-Hant.md)
+繁體中文：[安裝及使用指南](README.zh-Hant.md)。介面亦有繁體中文（部分分頁仍在翻譯）。
 
 **Investment-banking valuation models as auditable code.** A two-stage FCFF DCF, an excess
 return model for banks and insurers, a per-share dividend discount model for REITs, trading
@@ -73,7 +73,7 @@ this yourself, is in [docs/release-readiness.md](docs/release-readiness.md).
 | [Prerequisites](#prerequisites) · [Install](#install) · [Run it](#run-it) | getting it going |
 | [Demo mode](#demo-mode--no-api-key-no-network-no-ollama) | eight companies, no key, no network |
 | [Architecture](#architecture) | how the pieces fit |
-| [Tests](#tests) | 1316 offline, and what they are for |
+| [Tests](#tests) | 1335 offline, and what they are for |
 | [Project structure](#project-structure) | where everything lives |
 | [Licence and data provenance](#licence-and-data-provenance) | AGPL-3.0, and what it does not cover |
 
@@ -364,11 +364,11 @@ backend\.venv\Scripts\python.exe -m pip install -r backend\requirements-test.txt
 
 backend\.venv\Scripts\python.exe -m pytest          # 936 tests, offline, seconds
 backend\.venv\Scripts\python.exe -m pytest -m network   # live yfinance contract checks
-cd frontend; npm test                                   # 380 tests
+cd frontend; npm test                                   # 399 tests
 ```
 
-**1316 of those run offline**, against eight companies' real financial statements committed to
-this repo — 936 backend, 380 frontend, seconds. 30 more are `network`-marked and deselected by
+**1335 of those run offline**, against eight companies' real financial statements committed to
+this repo — 936 backend, 399 frontend, seconds. 30 more are `network`-marked and deselected by
 default. CI runs both jobs on **ubuntu and Windows** on every push and adds **macOS** on `main`,
 with `fail-fast: false`, the backend one additionally on **Python 3.12 and 3.13** — six legs on a
 branch, eight on `main` — and gates lint and the frontend build as well as the tests.
@@ -452,6 +452,7 @@ backend/    FastAPI + yfinance data adapter (15-min TTL cache), DCF/ratio models
 frontend/   React (Vite) UI: Tracker, Financial Models, Scorecard, Screener, Portfolio,
             API Key
             vite.config.js            fixed port 5173 + /api proxy to the backend
+            src/i18n.js, zh-Hant.js   the interface in English or Traditional Chinese
 docs/       financial-models-reference.md (the AI's methodology playbook)
             scoring-system-design.md (scoring architecture & rationale)
             features.md          what each of the six tabs does, and why

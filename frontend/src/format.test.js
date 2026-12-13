@@ -13,7 +13,9 @@
  * locale changes; the suffix logic uses `toFixed` and is locale-free already.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { num, big, pct, scoreColor, todayIso, TIER_COLORS, PILLARS } from './format';
+import { readFileSync } from 'node:fs';
+import { num, big, pct, profileName, scoreColor, todayIso, TIER_COLORS, PILLARS } from './format';
+import { setLang } from './i18n';
 
 /** Digit characters only — separators and marks are not digits in any locale. */
 const digitCount = (s) => (s.match(/[0-9]/g) ?? []).length;
@@ -168,5 +170,26 @@ describe('todayIso', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('profileName', () => {
+  it('has a Chinese name for every company type the backend can send', () => {
+    const source = readFileSync(new URL('../../backend/sector_weights.py', import.meta.url), 'utf8');
+    const profiles = source.slice(source.indexOf('SECTOR_PROFILES'));
+    const keys = [...profiles.matchAll(/^ {4}"([a-z_]+)": \{/gm)].map((m) => m[1]);
+    expect(keys).toContain('pre_profit_growth');
+    expect(keys.length).toBeGreaterThanOrEqual(14);
+    setLang('zh-Hant');
+    try {
+      expect(keys.filter((k) => !/[\u4e00-\u9fff]/.test(profileName(k)))).toEqual([]);
+    } finally {
+      setLang('en');
+    }
+  });
+
+  it('shows one it has not met as its own words', () => {
+    expect(profileName('space_mining')).toBe('space mining');
+    expect(profileName('real_estate_reit')).toBe('real estate reit');
   });
 });

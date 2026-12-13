@@ -16,13 +16,19 @@
 // UI rather than in the math: `windowSpan` turns a window into the time it
 // actually covers, and the chart states it beside every indicator.
 
+import { msg, t } from './i18n';
+
 // Minutes per bar for the intraday intervals the backend serves. Coarser
 // intervals are named rather than measured, because "50 days" reads better than
 // the 72,000 minutes it works out to.
 const INTERVAL_MINUTES = {
   '1m': 1, '2m': 2, '5m': 5, '15m': 15, '30m': 30, '60m': 60, '90m': 90, '1h': 60,
 };
-const INTERVAL_UNIT = { '1d': 'day', '1wk': 'week', '1mo': 'month' };
+const INTERVAL_UNIT = {
+  '1d': [msg('{n} day'), msg('{n} days')],
+  '1wk': [msg('{n} week'), msg('{n} weeks')],
+  '1mo': [msg('{n} month'), msg('{n} months')],
+};
 // Intervals that do not divide a session, counted in sessions directly.
 //
 // Yahoo serves 4h as exactly **two** bars per session — 09:30 and 13:30,
@@ -49,18 +55,19 @@ const BARS_PER_SESSION = { '4h': 2 };
  */
 export function windowSpan(barCount, interval) {
   const perSession = BARS_PER_SESSION[interval];
-  if (perSession) return `${+(barCount / perSession).toFixed(1)} sessions`;
+  if (perSession) return t('{n} sessions', { n: +(barCount / perSession).toFixed(1) });
   const perBar = INTERVAL_MINUTES[interval];
   if (perBar) {
     const minutes = barCount * perBar;
-    if (minutes < 90) return `${minutes} min`;
+    if (minutes < 90) return t('{n} min', { n: minutes });
     const hours = minutes / 60;
-    if (hours < 13) return `${+hours.toFixed(1)} h`;
-    return `${+(hours / 6.5).toFixed(1)} sessions`;
+    if (hours < 13) return t('{n} h', { n: +hours.toFixed(1) });
+    return t('{n} sessions', { n: +(hours / 6.5).toFixed(1) });
   }
   const unit = INTERVAL_UNIT[interval];
-  if (unit) return `${barCount} ${unit}${barCount === 1 ? '' : 's'}`;
-  return `${barCount} bars`;
+  const text = unit?.[barCount === 1 ? 0 : 1];
+  if (text) return t(text, { n: barCount });
+  return t('{n} bars', { n: barCount });
 }
 
 export function smaSeries(bars, period) {

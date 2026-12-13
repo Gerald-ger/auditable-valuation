@@ -1,4 +1,5 @@
 import { Component } from 'react';
+import { rich, t } from '../i18n';
 
 /**
  * Stops one broken component from blanking the whole page.
@@ -70,21 +71,21 @@ export default class ErrorBoundary extends Component {
     if (this.props.fallback) return this.props.fallback;
     return (
       <div className="error-boundary">
-        <div className="error-boundary-title">This panel failed to render.</div>
+        <div className="error-boundary-title">{t('This panel failed to render.')}</div>
         <p>
-          The most common cause is a <strong>stale backend</strong>: if the API is still
-          running an older build than the page, a response can arrive in a shape the UI
-          does not expect. Restart the backend, then reload.
+          {rich('The most common cause is a <strong>stale backend</strong>: if the API is still '
+            + 'running an older build than the page, a response can arrive in a shape the UI '
+            + 'does not expect. Restart the backend, then reload.')}
         </p>
         <pre className="error-boundary-detail">{String(error?.message || error)}</pre>
         {stack && (
           <details className="error-boundary-stack">
-            <summary>Where it threw</summary>
+            <summary>{t('Where it threw')}</summary>
             <pre>{stack}</pre>
           </details>
         )}
         <button className="primary" onClick={() => this.setState({ error: null, stack: null })}>
-          Try again
+          {t('Try again')}
         </button>
       </div>
     );

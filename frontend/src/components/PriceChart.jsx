@@ -14,14 +14,15 @@ import { eventStamp, groupEventsByBar, toDateStr } from '../events';
 import { DrawingsPrimitive, snapToBar } from '../drawingPrimitive';
 import { EARNINGS_COLOR, EarningsPrimitive, earningsPlacement } from '../earningsMarker';
 import { todayIso } from '../format';
+import { dateLocale, getLang, msg, t } from '../i18n';
 import SearchBar from './SearchBar';
 import { get, post, patch, del } from '../api';
 
 // Operates on chart-space time, so the date shown on the axis, the date used to
 // group event markers and the date in the hover legend cannot disagree.
 const CHART_TYPES = [
-  ['candles', 'Candles'],
-  ['line', 'Line'],
+  ['candles', msg('Candles')],
+  ['line', msg('Line')],
   ['ohlc', 'OHLC'],
 ];
 // Moving averages, in BARS — the charting convention. What each spans in time
@@ -52,9 +53,9 @@ const WHEEL_ZOOM_STEP = 0.9;
 
 // lightweight-charts PriceScaleMode: 0 normal, 1 logarithmic, 2 percentage
 const SCALE_MODES = [
-  ['Lin', 0, 'Linear price scale'],
-  ['Log', 1, 'Logarithmic: equal % moves get equal vertical distance'],
-  ['%', 2, 'Percentage change from the first visible bar'],
+  [msg('Lin'), 0, msg('Linear price scale')],
+  [msg('Log'), 1, msg('Logarithmic: equal % moves get equal vertical distance')],
+  ['%', 2, msg('Percentage change from the first visible bar')],
 ];
 
 /**
@@ -125,11 +126,11 @@ const SEP_H = 1;
  * release is never hidden behind an insider filing.
  */
 const EVENT_TYPES = [
-  ['earnings', 'Earnings', EARNINGS_COLOR],
-  ['material', '8-K event', '#c084fc'],
-  ['company', 'Company news', '#3b82f6'],
-  ['macro', 'Macro news', '#f0b90b'],
-  ['insider', 'Insider', '#8b98a5'],
+  ['earnings', msg('Earnings'), EARNINGS_COLOR],
+  ['material', msg('8-K event'), '#c084fc'],
+  ['company', msg('Company news'), '#3b82f6'],
+  ['macro', msg('Macro news'), '#f0b90b'],
+  ['insider', msg('Insider'), '#8b98a5'],
 ];
 const EVENT_COLOR = Object.fromEntries(EVENT_TYPES.map(([k, , c]) => [k, c]));
 const EVENT_LABEL = Object.fromEntries(EVENT_TYPES.map(([k, l]) => [k, l]));
@@ -176,6 +177,9 @@ export default function PriceChart({
   // (2026-12-13). Drawn on the price pane; see `earningsMarker.js`.
   earnings = null,
 }) {
+  // What is drawn on the canvas is text too, and is not redrawn by React: the
+  // labels below and the chart itself are rebuilt when this changes.
+  const lang = getLang();
   // Shift once, here, so every downstream consumer — the series, the volume
   // pane, event grouping, the crosshair legend — works in one time space.
   const bars = useMemo(
@@ -300,10 +304,10 @@ export default function PriceChart({
       // The line's own label is its price; one carrying an alert says so, so
       // which lines will notify can be read off the chart.
       ...(alert && {
-        label: `${d.label || d.p1.toFixed(2)} · ${alert === 'fired' ? 'alert fired' : 'alert'}`,
+        label: `${d.label || d.p1.toFixed(2)} · ${alert === 'fired' ? t('alert fired') : t('alert')}`,
       }),
     };
-  }), [drawings, intraday, alertLines]);
+  }), [drawings, intraday, alertLines, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   drawingsRef.current = chartDrawings;
   // The stored form, for the persistence calls, which must never send chart space.
   const storedRef = useRef(drawings);
@@ -318,7 +322,7 @@ export default function PriceChart({
   const today = todayIso();
   const earningsAt = useMemo(
     () => earningsPlacement(bars, earnings, interval, today),
-    [bars, earnings, interval, today],
+    [bars, earnings, interval, today, lang], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const earningsAtRef = useRef(earningsAt);
   earningsAtRef.current = earningsAt;
@@ -427,6 +431,7 @@ export default function PriceChart({
     const intraday = typeof bars[0]?.time === 'number';
     const chart = createChart(containerRef.current, {
       height: chartHeight(),
+      localization: { locale: dateLocale() },
       layout: {
         background: { color: 'transparent' },
         textColor: '#9fb0c3',
@@ -575,7 +580,7 @@ export default function PriceChart({
     if (show.volume) {
       const vol = chart.addSeries(
         HistogramSeries,
-        { priceFormat: { type: 'volume' }, priceLineVisible: false, title: 'Volume' },
+        { priceFormat: { type: 'volume' }, priceLineVisible: false, title: t('Volume') },
         paneIdx,
       );
       vol.priceScale().applyOptions({ scaleMargins: { top: 0.15, bottom: 0.02 } });
@@ -855,7 +860,7 @@ export default function PriceChart({
       primitiveRef.current = null;
       earningsPrimitiveRef.current = null;
     };
-  }, [bars, chartType, show, scaleMode, warmupBars]);
+  }, [bars, chartType, show, scaleMode, warmupBars, lang]);
 
   // ── markers, updated without rebuilding the chart ─────────────────
   // Kept in its own effect so toggling a filter does not recreate the chart and
@@ -1201,24 +1206,25 @@ export default function PriceChart({
               className={`seg ${chartType === key ? 'active' : ''}`}
               onClick={() => setChartType(key)}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </span>
         <span className="seg-group">
           {[
             ['ma', 'MA', null],
-            ['volume', 'Volume', null],
+            ['volume', t('Volume'), null],
             ['rsi', 'RSI', null],
             ['macd', 'MACD', null],
             // Named for what it is. "Bollinger Bands" would carry a
             // trading-signal claim; these lines only say how far price sits
             // from its own recent mean.
             ['sd', '±2 SD',
-              `Price ±${SD_K} standard deviations of the last ${SD_PERIOD} bars, ` +
-              `centred on MA${SD_PERIOD}. A measure of how wide this name has been ` +
-              `trading lately, not a signal: about 88% of closes sit inside, so a ` +
-              `touch happens roughly twice a month and means little on its own.`],
+              t('Price ±{k} standard deviations of the last {n} bars, '
+                + 'centred on MA{n}. A measure of how wide this name has been '
+                + 'trading lately, not a signal: about 88% of closes sit inside, so a '
+                + 'touch happens roughly twice a month and means little on its own.',
+              { k: SD_K, n: SD_PERIOD })],
           ].map(([key, label, title]) => (
             <button
               key={key}
@@ -1234,43 +1240,43 @@ export default function PriceChart({
           {SCALE_MODES.map(([label, mode, title]) => (
             <button
               key={label}
-              title={title}
+              title={t(title)}
               className={`seg ${scaleMode === mode ? 'active' : ''}`}
               onClick={() => setScaleMode(mode)}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </span>
         <span className="seg-group">
-          <button className="seg" title="Zoom in" onClick={() => zoom(0.7)}>＋</button>
-          <button className="seg" title="Zoom out" onClick={() => zoom(1.4)}>－</button>
+          <button className="seg" title={t('Zoom in')} onClick={() => zoom(0.7)}>＋</button>
+          <button className="seg" title={t('Zoom out')} onClick={() => zoom(1.4)}>－</button>
           <button
             className="seg"
             title={warmupBars > 0
-              ? 'Back to the selected range (or double-click the chart). Pan left for the indicator run-up.'
-              : 'Fit all data (or double-click the chart)'}
+              ? t('Back to the selected range (or double-click the chart). Pan left for the indicator run-up.')
+              : t('Fit all data (or double-click the chart)')}
             onClick={() => fitDisplay(chartRef.current, warmupBars, bars.length)}
           >
-            Reset
+            {t('Reset')}
           </button>
         </span>
         <span className="seg-group">
           <button
             className={`seg ${magnet ? 'active' : ''}`}
             title={magnet
-              ? 'Magnet on: the price line and any line you draw snap to a bar’s open, high, low or close — never to a moving average. Click to read prices at any point instead.'
-              : 'Magnet off: the price line and new lines follow the pointer exactly.'}
+              ? t('Magnet on: the price line and any line you draw snap to a bar’s open, high, low or close — never to a moving average. Click to read prices at any point instead.')
+              : t('Magnet off: the price line and new lines follow the pointer exactly.')}
             onClick={() => setMagnet((m) => !m)}
           >
-            Magnet
+            {t('Magnet')}
           </button>
           <button
             className={`seg ${fullscreen ? 'active' : ''}`}
-            title={fullscreen ? 'Leave full screen (Esc)' : 'Full screen'}
+            title={fullscreen ? t('Leave full screen (Esc)') : t('Full screen')}
             onClick={toggleFullscreen}
           >
-            {fullscreen ? 'Exit' : 'Full screen'}
+            {fullscreen ? t('Exit') : t('Full screen')}
           </button>
         </span>
         {show.ma && (
@@ -1281,8 +1287,9 @@ export default function PriceChart({
                 className={`ma-chip ${bars.length <= p ? 'ma-chip-unavailable' : ''}`}
                 title={
                   bars.length <= p
-                    ? `Needs ${p} bars; this chart has ${bars.length}.`
-                    : `${p}-bar average ≈ ${windowSpan(p, interval)} at ${interval} bars`
+                    ? t('Needs {n} bars; this chart has {have}.', { n: p, have: bars.length })
+                    : t('{n}-bar average ≈ {span} at {interval} bars',
+                      { n: p, span: windowSpan(p, interval), interval })
                 }
               >
                 <span className="ma-swatch" style={{ background: color }} />
@@ -1294,9 +1301,10 @@ export default function PriceChart({
                 things without saying so. */}
             <span
               className="ma-basis"
-              title={`Indicator windows count bars. At ${interval} bars, MA50 spans ≈ ${windowSpan(50, interval)}.`}
+              title={t('Indicator windows count bars. At {interval} bars, MA50 spans ≈ {span}.',
+                { interval, span: windowSpan(50, interval) })}
             >
-              bars @ {interval}
+              {t('bars @ {interval}', { interval })}
             </span>
           </span>
         )}
@@ -1304,19 +1312,23 @@ export default function PriceChart({
 
       {unavailable.length > 0 && (
         <div className="chart-note">
-          {unavailable.join(', ')} need{unavailable.length === 1 ? 's' : ''} more bars than this
-          chart holds ({bars.length}). Windows are measured in bars, so a longer period, or a
-          finer interval, fills them.
+          {unavailable.length === 1
+            ? t('{names} needs more bars than this '
+              + 'chart holds ({n}). Windows are measured in bars, so a longer period, or a '
+              + 'finer interval, fills them.', { names: unavailable[0], n: bars.length })
+            : t('{names} need more bars than this '
+              + 'chart holds ({n}). Windows are measured in bars, so a longer period, or a '
+              + 'finer interval, fills them.', { names: unavailable.join(', '), n: bars.length })}
         </div>
       )}
 
       <div className="chart-toolbar draw-toolbar">
-        <span className="filter-label">Draw</span>
+        <span className="filter-label">{t('Draw')}</span>
         <span className="seg-group">
           {[
-            ['cursor', 'Cursor', 'Select and drag existing lines'],
-            ['trendline', 'Trendline', 'Click the start, then the end'],
-            ['hline', 'Horiz line', 'Click once to place a price level'],
+            ['cursor', t('Cursor'), t('Select and drag existing lines')],
+            ['trendline', t('Trendline'), t('Click the start, then the end')],
+            ['hline', t('Horiz line'), t('Click once to place a price level')],
           ].map(([key, label, hint]) => (
             <button
               key={key}
@@ -1329,36 +1341,37 @@ export default function PriceChart({
           ))}
         </span>
         <button className="seg" disabled={selectedId == null} onClick={deleteSelected}>
-          Delete
+          {t('Delete')}
         </button>
         {onAlertLine && (
           <button
             className="seg"
             disabled={!canAlert}
             title={selectedAlert
-              ? 'This line already has an alert; it is listed under Price alerts'
-              : 'Alert me when the price reaches the selected horizontal line'}
+              ? t('This line already has an alert; it is listed under Price alerts')
+              : t('Alert me when the price reaches the selected horizontal line')}
             onClick={() => onAlertLine(selectedId)}
           >
-            {selectedAlert ? 'Alert set' : 'Alert'}
+            {selectedAlert ? t('Alert set') : t('Alert')}
           </button>
         )}
         <button className="seg" disabled={!drawings.length} onClick={clearDrawings}>
-          Clear all
+          {t('Clear all')}
         </button>
         <span className="chart-note draw-hint">
           {pending
-            ? 'Click the end point to finish the trendline.'
+            ? t('Click the end point to finish the trendline.')
             : tool === 'trendline'
-              ? 'Click the start point.'
+              ? t('Click the start point.')
               : tool === 'hline'
-                ? 'Click a price level.'
-                : `${drawings.length} saved · your lines are stored and read by the AI outlook and chat.`}
+                ? t('Click a price level.')
+                : t('{n} saved · your lines are stored and read by the AI outlook and chat.',
+                  { n: drawings.length })}
         </span>
       </div>
 
       <div className="chart-toolbar event-filter">
-        <span className="filter-label">Markers</span>
+        <span className="filter-label">{t('Markers')}</span>
         {EVENT_TYPES.map(([key, label, color]) => {
           const count = available[key] ?? 0;
           return (
@@ -1367,26 +1380,31 @@ export default function PriceChart({
               className={`chip ${types[key] && count ? 'on' : ''}`}
               disabled={!count}
               onClick={() => toggleType(key)}
-              title={count ? `${count} ${label} events in range` : `No ${label} events for this ticker`}
+              title={count
+                ? t('{n} {kind} events in range', { n: count, kind: t(label) })
+                : t('No {kind} events for this ticker', { kind: t(label) })}
             >
               <span className="chip-dot" style={{ background: color }} />
-              {label}
+              {t(label)}
               <span className="chip-count">{count}</span>
             </button>
           );
         })}
         <span className="chart-note filter-note">
-          {totalShown} marker{totalShown === 1 ? '' : 's'} shown · click a dot to open its stories
-          {!filingsSupported && ' · SEC filings are US-only, so this ticker has news markers only'}
+          {totalShown === 1
+            ? t('1 marker shown · click a dot to open its stories')
+            : t('{n} markers shown · click a dot to open its stories', { n: totalShown })}
+          {!filingsSupported
+            && ` · ${t('SEC filings are US-only, so this ticker has news markers only')}`}
           {/* Only where the count is by weekday. A weekly slot is a week
               whatever its holidays, and a minute or hour chart has no line. */}
           {interval === '1d' && earningsAt?.from > bars.length - 1
-            && ' · the next earnings line is placed by counting weekdays, so holidays are not taken out'}
+            && ` · ${t('the next earnings line is placed by counting weekdays, so holidays are not taken out')}`}
         </span>
       </div>
 
       <div className="chart-wrap">
-        {loading && <div className="chart-loading">Loading…</div>}
+        {loading && <div className="chart-loading">{t('Loading…')}</div>}
         {hoverBar && (
           <div
             className="chart-legend chart-legend-follow"
@@ -1420,8 +1438,10 @@ export default function PriceChart({
             style={{ left: Math.min(hoverEvents.x, (containerRef.current?.clientWidth ?? 400) - 320) }}
           >
             <div className="news-popup-date">
-              {hoverEvents.items.length} event{hoverEvents.items.length === 1 ? '' : 's'} ·{' '}
-              {hoverEvents.date} (click to open)
+              {hoverEvents.items.length === 1
+                ? t('1 event · {date} (click to open)', { date: hoverEvents.date })
+                : t('{n} events · {date} (click to open)',
+                  { n: hoverEvents.items.length, date: hoverEvents.date })}
             </div>
             {hoverEvents.items.slice(0, 3).map((n, i) => (
               <div key={i} className="news-preview-row">
@@ -1430,7 +1450,7 @@ export default function PriceChart({
               </div>
             ))}
             {hoverEvents.items.length > 3 && (
-              <div className="news-preview-row muted-note">+{hoverEvents.items.length - 3} more…</div>
+              <div className="news-preview-row muted-note">{t('+{n} more…', { n: hoverEvents.items.length - 3 })}</div>
             )}
           </div>
         )}
@@ -1441,8 +1461,10 @@ export default function PriceChart({
             style={{ left: Math.min(pinned.x, (containerRef.current?.clientWidth ?? 400) - 340) }}
           >
             <div className="news-popup-date">
-              {pinned.date} · {pinned.items.length} event{pinned.items.length === 1 ? '' : 's'}
-              <button className="popup-close" onClick={() => setPinned(null)} title="Close">
+              {pinned.items.length === 1
+                ? t('{date} · 1 event', { date: pinned.date })
+                : t('{date} · {n} events', { date: pinned.date, n: pinned.items.length })}
+              <button className="popup-close" onClick={() => setPinned(null)} title={t('Close this list')}>
                 ✕
               </button>
             </div>
@@ -1453,9 +1475,9 @@ export default function PriceChart({
                   <a key={i} href={n.url} target="_blank" rel="noreferrer" className="news-item">
                     <span className="news-meta">
                       <span className="news-tag" style={{ color: EVENT_COLOR[n.category] }}>
-                        {EVENT_LABEL[n.category]?.toUpperCase()}
+                        {EVENT_LABEL[n.category] && t(EVENT_LABEL[n.category]).toUpperCase()}
                       </span>
-                      <span title={stamp.title}>{stamp.text}</span> · {n.publisher || 'news'}
+                      <span title={stamp.title}>{stamp.text}</span> · {n.publisher || t('news')}
                     </span>
                     {n.title}
                   </a>
