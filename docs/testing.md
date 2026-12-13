@@ -15,7 +15,7 @@ backend\.venv\Scripts\python.exe -m pip install -r backend\requirements-test.txt
 
 backend\.venv\Scripts\python.exe -m pytest          # 937 tests, offline, seconds
 backend\.venv\Scripts\python.exe -m pytest -m network   # live yfinance contract checks
-cd frontend; npm test                                   # 401 tests
+cd frontend; npm test                                   # 409 tests
 ```
 
 30 further tests are `network`-marked and deselected by default. One more skips unless

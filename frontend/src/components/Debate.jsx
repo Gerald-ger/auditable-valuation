@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { stream } from '../api';
+import { msg, t } from '../i18n';
 import AiOffline from './AiOffline';
 
 /**
@@ -10,9 +11,9 @@ import AiOffline from './AiOffline';
  * disagreement visible — which is the part that carries information.
  */
 const STAGES = [
-  { key: 'bull', label: 'Bull case', cls: 'up' },
-  { key: 'bear', label: 'Bear case', cls: 'down' },
-  { key: 'verdict', label: 'Verdict, and what would change it', cls: 'gold' },
+  { key: 'bull', label: msg('Bull case'), cls: 'up' },
+  { key: 'bear', label: msg('Bear case'), cls: 'down' },
+  { key: 'verdict', label: msg('Verdict, and what would change it'), cls: 'gold' },
 ];
 
 export default function Debate({ ticker, aiOnline }) {
@@ -46,16 +47,15 @@ export default function Debate({ ticker, aiOnline }) {
   return (
     <div className="panel">
       <div className="panel-title">
-        Bull vs bear debate
+        {t('Bull vs bear debate')}
         <button className="primary" onClick={run} disabled={busy || !aiOnline}>
-          {busy ? 'Debating…' : aiOnline ? 'Run debate' : 'AI offline'}
+          {busy ? t('Debating…') : aiOnline ? t('Run debate') : t('AI offline')}
         </button>
       </div>
 
       {!aiOnline && (
         <AiOffline>
-          Three passes on a CPU-only 7B model takes several minutes; the text streams in
-          as it is written.
+          {t('Three passes on a CPU-only 7B model takes several minutes; the text streams in as it is written.')}
         </AiOffline>
       )}
       {error && <div className="error-banner">{error}</div>}
@@ -64,7 +64,7 @@ export default function Debate({ ticker, aiOnline }) {
         text[key] !== undefined ? (
           <div key={key} className="debate-stage">
             <div className={`debate-label ${cls}`}>
-              {label}
+              {t(label)}
               {active === key && <span className="debate-cursor" />}
             </div>
             <div className="outlook-text">{text[key]}</div>
@@ -72,7 +72,7 @@ export default function Debate({ ticker, aiOnline }) {
         ) : null,
       )}
 
-      {busy && !text.bull && <div className="chart-note">Building the bull case…</div>}
+      {busy && !text.bull && <div className="chart-note">{t('Building the bull case…')}</div>}
     </div>
   );
 }

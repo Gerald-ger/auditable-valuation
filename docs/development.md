@@ -96,6 +96,11 @@ and fails on a sentence with no translation, a translation nothing uses, and one
 markup or figures differ from the English. How to write the calls is at the top of
 [i18n.js](../frontend/src/i18n.js).
 
+A short word the **backend** sends (a pillar, a metric, a tier, a flag, a valuation method) is
+listed in [names.js](../frontend/src/names.js) and shown through `term()`. `names.test.js` reads
+the Python: adding or renaming one of those words there fails it until the list and the
+translation follow.
+
 ## Development server
 
 Both modes, not just the one above.

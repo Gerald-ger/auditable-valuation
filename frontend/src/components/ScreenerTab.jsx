@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { post } from '../api';
 import { PILLARS, profileName, scoreColor, TIER_COLORS } from '../format';
 import { msg, rich, t } from '../i18n';
+import { term } from '../names';
 import UNIVERSES from '../universes.json';
 
 /**
@@ -16,8 +17,6 @@ const PRESETS = Object.entries(UNIVERSES).map(([key, u]) => ({ key, ...u }));
 const PILLAR_HEADS = {
   valuation: msg('VAL'), quality: msg('QUA'), health: msg('HEA'), growth: msg('GRO'), momentum: msg('MOM'),
 };
-// The backend's three words for how much of a card could be computed.
-const CONFIDENCE = { HIGH: msg('HIGH'), MEDIUM: msg('MEDIUM'), LOW: msg('LOW') };
 
 /**
  * Rank many companies with the same deterministic engine that scores one.
@@ -196,7 +195,7 @@ export default function ScreenerTab({ onPick }) {
                             </td>
                           );
                         })}
-                        <td>{CONFIDENCE[r.confidence] ? t(CONFIDENCE[r.confidence]) : r.confidence}</td>
+                        <td>{term(r.confidence)}</td>
                         <td>{r.coverage_pct}%</td>
                       </tr>
                     ))}

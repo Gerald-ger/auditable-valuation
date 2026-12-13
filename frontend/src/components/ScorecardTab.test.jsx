@@ -17,9 +17,10 @@
  * rather than written from the component's point of view, so these test the
  * payloads the backend can actually send.
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 import ScorecardTab from './ScorecardTab';
 import { TIER_COLORS } from '../format';
+import { setLang } from '../i18n';
 import { render, flush } from '../test-utils';
 
 /**
@@ -457,5 +458,99 @@ describe('how to read the scorecard', () => {
     expect(guides.every((d) => !d.open)).toBe(true);
     // Above the score, so it is the first thing a new reader can reach for.
     expect(container.firstElementChild.firstElementChild).toBe(guides[0]);
+  });
+});
+
+/**
+ * Phase 3.5, part 2, 2026-12-13. Every branch that writes text is switched on:
+ * a pillar with no score and one excluded, flags, a method refused, two methods
+ * that disagree, both bridges, the forensic checks and a score history. What the
+ * backend wrote is marked \u00a7 here, so anything in English without that mark
+ * is a sentence of this tab's that nobody translated.
+ */
+describe('the scorecard in Chinese', () => {
+  afterEach(() => setLang('en'));
+
+  const DCF = 'DCF (sensitivity 25th–75th + growth)';
+  const PEERS = 'Peer multiples (implied)';
+  const everything = {
+    scoreBody: card({
+      classification: 'financials_bank', confidence: 'MEDIUM', coverage_pct: 72,
+      flags: ['fx_rate_unavailable', 'ffo_yield_is_proxy'],
+      pillars: {
+        ...card().pillars,
+        quality: pillar({ score: 82, weight: 0.25, metrics: { interest_coverage: { raw: null, score: 100, note: 'no interest expense' } } }),
+        growth: pillar({ score: null, insufficient: true, available_fraction: 0 }),
+        momentum: pillar({ score: 97, insufficient: true, available_fraction: 0.2 }),
+      },
+      analyst_context: { target_mean: 324, analysts: 3, upside: null, recommendation: 'strong_buy' },
+      forensics: {
+        altman_z: { applicable: true, value: 2.5, band: 'grey', substitutes: ['Operating Revenue in place of Total Revenue, which is not reported'] },
+        piotroski_f: { applicable: true, value: 5, out_of: 9, band: 'middling' },
+        accrual_ratio: { applicable: true, value: 0.15, band: 'high' },
+        net_share_issuance: { applicable: false, note: '\u00a7' },
+        note: '\u00a7',
+      },
+      caveat: '\u00a7',
+    }),
+    compsBody: comps({
+      peers: [{ ticker: 'MSFT' }], failed_tickers: ['XYZ'],
+      football_field: [
+        { method: DCF, low: 104, high: 143, mid: 122, independent: false, degenerate: false },
+        { method: 'Excess return (ROE x cost of equity, 25th-75th)', not_applicable: true, reason: '\u00a7' },
+        {
+          method: PEERS, low: 240, high: 260, mid: 250, envelope_low: 200, envelope_high: 300,
+          peers_used: 6, peers_min: 2, multiples_used: 4, equity_basis_note: '\u00a7',
+          suppressed: { peer_ev_revenue: '\u00a7' },
+        },
+        { method: 'Analyst targets', low: 215, high: 400, mid: 324, context_only: true, analysts: 41, dispersion: 0.57, dispersion_band: 'wide' },
+      ],
+      triangulation: {
+        conviction: 'LOW', midpoint_spread: 1.05, diverged: true, overlap: null,
+        anchors: { low_method: DCF, low_mid: 122, high_method: PEERS, high_mid: 250 },
+        analyst_dispersion_band: 'wide', analyst_dispersion: 0.57, analysts: 41,
+        price_reconciliation: { verdict: 'reconcilable', reason: '\u00a7' },
+        growth_used: 0.06, growth_source: 'analyst_consensus_fwd', reconciling_growth: 0.14,
+        market_implied_terminal_growth: 0.051, market_implied_growth_high: true, nominal_gdp_growth: 0.04,
+        price_gap_bridge: {
+          steps: [{ label: '\u00a7', value: 122, kind: 'start' }], adjusted: 122, price: 311,
+          residual: 189, residual_pct: 154.9, residual_direction: 'market_above',
+        },
+      },
+    }),
+  };
+
+  it('has no English sentence of its own left, in the text or in a tooltip', async () => {
+    setLang('zh-Hant');
+    const { container, unmount } = await mount(everything);
+    const tips = [...container.querySelectorAll('[title], [placeholder]')]
+      .map((el) => el.title || el.placeholder);
+    // The glossary keeps the English term beside the Chinese one on purpose.
+    container.querySelectorAll('.glossary-en').forEach((el) => el.remove());
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    const texts = [];
+    while (walker.nextNode()) texts.push(walker.currentNode.data);
+
+    expect(texts.length).toBeGreaterThan(150);
+    expect(tips.length).toBeGreaterThan(8);
+    // Two English words in a row. Latin names that stay are one word, or joined
+    // by a digit or a slash: DCF, EV/EBITDA, Altman Z, Piotroski F.
+    const english = /\b[A-Za-z]{2,} [A-Za-z]{2,}\b/;
+    const kept = /Yahoo|football field|IRS Publication/;
+    expect([...texts, ...tips].filter((s) => english.test(s) && !kept.test(s))).toEqual([]);
+    unmount();
+  });
+
+  it('composes the summary and names the methods in Chinese', async () => {
+    setLang('zh-Hant');
+    const { container, unmount } = await mount(everything);
+    expect(container.querySelector('.verdict').textContent).toBe(
+      '綜合評分 65/100，整體穩健。最強的支柱是質素（82），最弱是估值（22）。'
+      + '信心度中：只有 72% 的指標可用。增長、動力不計入綜合評分。');
+    expect(container.querySelector('.score-meta').textContent).toContain('類型：銀行');
+    expect(container.querySelector('.ff-conviction').className).toContain('low');
+    expect(container.querySelector('.ff-conviction').textContent).toBe('一致程度低');
+    expect(container.textContent).toContain('EV/收入：沒有採用。');
+    unmount();
   });
 });

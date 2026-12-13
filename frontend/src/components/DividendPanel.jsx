@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { get } from '../api';
 import { num, pct } from '../format';
+import { gap, t } from '../i18n';
+import { term } from '../names';
 
 /**
  * Dividends: what was paid, how fast it grew, what covers it, and what a Hong
@@ -25,21 +27,20 @@ function TaxChoice({ withholding, value, onChange }) {
   return (
     <div className="dividend-tax">
       <label>
-        Tax withheld for a Hong Kong resident
+        {t('Tax withheld for a Hong Kong resident')}
         <select value={value} onChange={(e) => onChange(e.target.value)}>
           {options.map((o) => (
-            <option key={o.key} value={o.key}>{o.label}</option>
+            <option key={o.key} value={o.key}>{term(o.label)}</option>
           ))}
-          <option value={BEFORE_TAX}>Before tax</option>
+          <option value={BEFORE_TAX}>{t('Before tax')}</option>
         </select>
       </label>
       <div className="forensic-hint">
         {withholding?.default
-          ? `Proposed because the company is ${withholding.basis}.`
-          : `Choose the one that applies. ${withholding?.basis ?? ''}.`}
-        {chosen && <> Source: {chosen.source}.</>}{' '}
-        Hong Kong does not tax dividends itself, so what is withheld abroad is the
-        whole tax.
+          ? t('Proposed because the company is {why}.', { why: term(withholding.basis) })
+          : t('Choose the one that applies. {why}.', { why: term(withholding?.basis ?? '') })}{gap()}
+        {chosen && <>{t('Source: {source}.', { source: term(chosen.source) })}{gap()}</>}
+        {t('Hong Kong does not tax dividends itself, so what is withheld abroad is the whole tax.')}
       </div>
     </div>
   );
@@ -50,7 +51,10 @@ function AnnualTable({ annual, typical, currency }) {
   return (
     <table className="comps-table dividend-years">
       <thead>
-        <tr><th>Year</th><th>Per share ({currency})</th><th>Payments</th><th /></tr>
+        <tr>
+          <th>{t('Year')}</th><th>{t('Per share ({currency})', { currency })}</th>
+          <th>{t('Payments')}</th><th />
+        </tr>
       </thead>
       <tbody>
         {annual.map((a) => {
@@ -58,11 +62,11 @@ function AnnualTable({ annual, typical, currency }) {
           const odd = !a.partial && typical !== null && a.payments !== typical;
           return (
             <tr key={a.year} className={a.partial ? 'row-watchlist' : ''}>
-              <td>{a.partial ? `${a.year} to date` : a.year}</td>
+              <td>{a.partial ? t('{year} to date', { year: a.year }) : a.year}</td>
               <td>{num(a.total, 3)}</td>
               <td className={odd ? 'dividend-odd' : ''}>
                 {a.payments}
-                {odd && <span className="forensic-hint">usually {typical}</span>}
+                {odd && <span className="forensic-hint">{t('usually {n}', { n: typical })}</span>}
               </td>
               <td className="dividend-bar-cell">
                 <span
@@ -82,7 +86,7 @@ function CoverTable({ cover }) {
   return (
     <table className="comps-table forensic-table">
       <thead>
-        <tr><th>Fiscal year to</th><th>Payout</th><th>Free cash flow cover</th></tr>
+        <tr><th>{t('Fiscal year to')}</th><th>{t('Payout')}</th><th>{t('Free cash flow cover')}</th></tr>
       </thead>
       <tbody>
         {cover.map((c) => (
@@ -92,7 +96,7 @@ function CoverTable({ cover }) {
               {c.payout_ratio !== null && c.payout_ratio !== undefined
                 ? pct(c.payout_ratio, 0)
                 : c.net_income !== null && c.net_income !== undefined && c.net_income <= 0
-                  ? <span className="forensic-na">loss year</span>
+                  ? <span className="forensic-na">{t('loss year')}</span>
                   : '—'}
             </td>
             <td className={`forensic-value ${c.fcf_cover !== null && c.fcf_cover < 1 ? 'down' : ''}`}>
@@ -103,6 +107,16 @@ function CoverTable({ cover }) {
       </tbody>
     </table>
   );
+}
+
+/** Since when a dividend was paid every year, and the first on record where that is earlier. */
+function paidSince(h) {
+  const first = h.first_ex_date.slice(0, 4);
+  const since = h.paid_every_year_since;
+  if (!since) return t('Nothing paid in the last full calendar year; first dividend on record {first}.', { first });
+  return first === String(since)
+    ? t('Paid in every calendar year since {since}.', { since })
+    : t('Paid in every calendar year since {since}; first dividend on record {first}.', { since, first });
 }
 
 export default function DividendPanel({ ticker }) {
@@ -126,8 +140,8 @@ export default function DividendPanel({ ticker }) {
 
   const title = (
     <div className="panel-title">
-      Dividends
-      <span className="not-scored">not included in the score</span>
+      {t('Dividends')}
+      <span className="not-scored">{t('not included in the score')}</span>
     </div>
   );
 
@@ -135,7 +149,7 @@ export default function DividendPanel({ ticker }) {
     return (
       <div className="panel">
         {title}
-        <div className="chart-note">Dividend data unavailable: {error}</div>
+        <div className="chart-note">{t('Dividend data unavailable: {why}', { why: error })}</div>
       </div>
     );
   }
@@ -145,7 +159,7 @@ export default function DividendPanel({ ticker }) {
     return (
       <div className="panel">
         {title}
-        <div className="chart-note">Loading dividends…</div>
+        <div className="chart-note">{t('Loading dividends…')}</div>
       </div>
     );
   }
@@ -164,35 +178,38 @@ export default function DividendPanel({ ticker }) {
         <>
           <div className="dividend-stats">
             <div>
-              <div className="dividend-label">Last 12 months</div>
+              <div className="dividend-label">{t('Last 12 months')}</div>
               <div className="dividend-figure">{num(h.trailing.amount, 3)} {ccy}</div>
               <div className="forensic-hint">
-                {h.trailing.payments} payment{h.trailing.payments === 1 ? '' : 's'},
-                {' '}{h.trailing.from} to {h.trailing.to}
+                {h.trailing.payments === 1
+                  ? t('{n} payment, {from} to {to}', { n: 1, from: h.trailing.from, to: h.trailing.to })
+                  : t('{n} payments, {from} to {to}', {
+                    n: h.trailing.payments, from: h.trailing.from, to: h.trailing.to,
+                  })}
               </div>
             </div>
             <div>
-              <div className="dividend-label">Trailing yield</div>
+              <div className="dividend-label">{t('Trailing yield')}</div>
               <div className="dividend-figure">{pct(h.trailing_yield, 2)}</div>
               <div className="forensic-hint">
-                {net === null ? 'before tax' : `${pct(net, 2)} after tax withheld`}
+                {net === null ? t('before tax') : t('{pct} after tax withheld', { pct: pct(net, 2) })}
               </div>
             </div>
             <div>
-              <div className="dividend-label">Growth a year</div>
+              <div className="dividend-label">{t('Growth a year')}</div>
               <div className="dividend-figure">
                 {pct(h.growth['5y'], 1)}
-                <span className="score-outof">5 yr</span>
+                <span className="score-outof">{t('5 yr')}</span>
               </div>
-              <div className="forensic-hint">10 yr: {pct(h.growth['10y'], 1)}</div>
+              <div className="forensic-hint">{t('10 yr: {pct}', { pct: pct(h.growth['10y'], 1) })}</div>
             </div>
             <div>
-              <div className="dividend-label">Ex-dividend date</div>
+              <div className="dividend-label">{t('Ex-dividend date')}</div>
               <div className="dividend-figure">{data.ex_dividend_date ?? '—'}</div>
               <div className="forensic-hint">
-                {data.ex_dividend_upcoming === true && 'upcoming'}
-                {data.ex_dividend_upcoming === false && 'latest, already passed'}
-                {data.payment_date && ` · paid ${data.payment_date}`}
+                {data.ex_dividend_upcoming === true && t('upcoming')}
+                {data.ex_dividend_upcoming === false && t('latest, already passed')}
+                {data.payment_date && ` · ${t('paid {date}', { date: data.payment_date })}`}
               </div>
             </div>
           </div>
@@ -202,33 +219,29 @@ export default function DividendPanel({ ticker }) {
           <AnnualTable annual={h.annual} typical={h.typical_payments} currency={ccy} />
 
           <div className="chart-note">
-            Per share by ex-date, in {ccy || 'the trading currency'} as Yahoo reports
-            it; a dividend declared in renminbi or US dollars is Yahoo&rsquo;s
-            conversion, and special dividends are included.{' '}
-            {h.paid_every_year_since
-              ? `Paid in every calendar year since ${h.paid_every_year_since}`
-              : 'Nothing paid in the last full calendar year'}
-            {h.first_ex_date.slice(0, 4) !== String(h.paid_every_year_since)
-              && `; first dividend on record ${h.first_ex_date.slice(0, 4)}`}
-            . Growth compares the latest 12 months with
-            the same 12 months five and ten years earlier, so a change in how many
-            payments fall in a calendar year does not read as a raise.
+            {t('Per share by ex-date, in {currency} as Yahoo reports it; a dividend declared in '
+              + 'renminbi or US dollars is Yahoo’s conversion, and special dividends are included.',
+            { currency: ccy || t('the trading currency') })}{gap()}
+            {paidSince(h)}{gap()}
+            {t('Growth compares the latest 12 months with the same 12 months five and ten years '
+              + 'earlier, so a change in how many payments fall in a calendar year does not read '
+              + 'as a raise.')}
             {h.years_without_dividend.length > 0 && (
               <>
-                {' '}
+                {gap()}
                 <span className="down">
-                  No dividend in {h.years_without_dividend.join(', ')}; growth measured
-                  from a restart overstates the trend.
+                  {t('No dividend in {years}; growth measured from a restart overstates the trend.',
+                    { years: h.years_without_dividend.join(t(', ')) })}
                 </span>
               </>
             )}
             {h.yields_disagree && (
               <>
-                {' '}
+                {gap()}
                 <span className="down">
-                  Yahoo&rsquo;s own indicated yield is {pct(h.vendor_yield, 2)}, more
-                  than three times away from the trailing figure. Check the
-                  company&rsquo;s dividend announcements before relying on either.
+                  {t('Yahoo’s own indicated yield is {pct}, more than three times away from the '
+                    + 'trailing figure. Check the company’s dividend announcements before relying '
+                    + 'on either.', { pct: pct(h.vendor_yield, 2) })}
                 </span>
               </>
             )}
@@ -240,12 +253,12 @@ export default function DividendPanel({ ticker }) {
 
       {data.cover.length > 0 && (
         <>
-          <div className="dividend-subtitle">From the annual statements</div>
+          <div className="dividend-subtitle">{t('From the annual statements')}</div>
           <CoverTable cover={data.cover} />
           <div className="chart-note">
-            Payout is dividends paid to ordinary shareholders over net income. Free
-            cash flow cover is operating cash flow less capital spending, over the
-            same dividends; under 1× means that year&rsquo;s dividend was not covered.
+            {t('Payout is dividends paid to ordinary shareholders over net income. Free cash flow '
+              + 'cover is operating cash flow less capital spending, over the same dividends; under '
+              + '1× means that year’s dividend was not covered.')}
             {data.cover_notes?.map((n) => (
               <span key={n}> {n}</span>
             ))}

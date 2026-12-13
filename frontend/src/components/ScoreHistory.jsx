@@ -1,4 +1,6 @@
 import { num } from '../format';
+import { gap, t } from '../i18n';
+import { term } from '../names';
 
 /**
  * Composite score against the price recorded at scoring time.
@@ -13,17 +15,16 @@ export default function ScoreHistory({ history }) {
   if (!history || history.length === 0) {
     return (
       <div className="chart-note">
-        No snapshots yet. Every time you score this ticker a dated row is stored, so
-        this fills in on its own.
+        {t('No snapshots yet. Every time you score this ticker a dated row is stored, so this fills in on its own.')}
       </div>
     );
   }
   if (history.length < 2) {
     return (
       <div className="chart-note">
-        1 snapshot so far ({history[0].as_of_date}: score {history[0].composite}, price{' '}
-        {num(history[0].price)}). A trend needs at least two. Come back after the next
-        scoring day.
+        {t('1 snapshot so far ({date}: score {score}, price {price}). A trend needs at least two. Come back after the next scoring day.', {
+          date: history[0].as_of_date, score: history[0].composite, price: num(history[0].price),
+        })}
       </div>
     );
   }
@@ -82,12 +83,12 @@ export default function ScoreHistory({ history }) {
 
       <div className="spark-legend">
         <span>
-          <i className="swatch score" /> composite {first.composite} → {last.composite} (
-          {scoreDelta >= 0 ? '+' : ''}
-          {scoreDelta})
+          <i className="swatch score" /> {t('composite {from} → {to} ({change})', {
+            from: first.composite, to: last.composite, change: `${scoreDelta >= 0 ? '+' : ''}${scoreDelta}`,
+          })}
         </span>
         <span>
-          <i className="swatch price" /> price {num(first.price)} → {num(last.price)}
+          <i className="swatch price" /> {t('price {from} → {to}', { from: num(first.price), to: num(last.price) })}
           {priceDelta !== null && (
             <span className={priceDelta >= 0 ? 'up' : 'down'}>
               {' '}
@@ -101,7 +102,7 @@ export default function ScoreHistory({ history }) {
       <table className="history-table">
         <thead>
           <tr>
-            <th>Date</th><th>Score</th><th>Tier</th><th>Conf</th><th>Price</th>
+            <th>{t('Date')}</th><th>{t('Score')}</th><th>{t('Tier')}</th><th>{t('Conf')}</th><th>{t('Price')}</th>
           </tr>
         </thead>
         <tbody>
@@ -110,15 +111,15 @@ export default function ScoreHistory({ history }) {
               <td>{r.as_of_date}</td>
               <td>{r.composite}</td>
               <td>{r.tier}</td>
-              <td>{r.confidence}</td>
+              <td>{term(r.confidence)}</td>
               <td>{num(r.price)}</td>
             </tr>
           ))}
         </tbody>
       </table>
       <div className="chart-note">
-        Scores are a snapshot, not a forecast. This chart shows what happened; it does
-        not validate the method. {history.length} snapshot{history.length === 1 ? '' : 's'} stored.
+        {t('Scores are a snapshot, not a forecast. This chart shows what happened; it does not validate the method.')}{gap()}
+        {t('{n} snapshots stored.', { n: history.length })}
       </div>
     </div>
   );

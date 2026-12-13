@@ -11,8 +11,11 @@
  *     Tracker 走勢圖 · Financial Models 估值模型 · Scorecard 評分卡
  *     Screener 選股 · Portfolio 持倉 · API Key API 金鑰
  *
- * Not translated yet, so shown in English: the Scorecard and Financial Models
- * tabs, and the sentences the backend writes.
+ * The Scorecard's wording follows README.zh-Hant.md, which had named its parts in
+ * Chinese first (公允值, 估值區間圖, 法證檢查).
+ *
+ * Not translated yet, so shown in English: the Financial Models tab, and the
+ * sentences the backend writes. The short words it sends are in names.js.
  */
 export default {
   // ── the page around the tabs ────────────────────────────────────────
@@ -261,7 +264,7 @@ export default {
     '* 該支柱不計入綜合評分（可用指標不足 40%）。數據覆蓋率低於 60% 的股票不排名：按評分設計，數據不足的評分卡不應在排名中佔一個位置。按任何一行可在評分卡分頁打開。',
   'Failed: {list}': '失敗：{list}',
 
-  // ── company types, on the Screener and the Portfolio ────────────────
+  // ── company types ───────────────────────────────────────────────────
   'technology': '科技',
   'communication svcs': '通訊服務',
   'consumer': '非必需消費',
@@ -287,7 +290,7 @@ export default {
   'Note': '備註',
   'Save': '儲存',
   'Nothing tracked yet. Add a ticker above, or use “+ Watchlist” on the Scorecard tab.':
-    '暫時沒有任何股票。請在上方新增代號，或在評分卡分頁按「+ Watchlist」。',
+    '暫時沒有任何股票。請在上方新增代號，或在評分卡分頁按「+ 觀察名單」。',
   'Market value': '市值',
   'Unrealized P&L': '未實現盈虧',
   'needs a cost for {tickers}': '需要填寫 {tickers} 的成本',
@@ -389,4 +392,421 @@ export default {
     '<b>確認金鑰有效才會寫入。</b>儲存時會先向 FMP 發出一次真實查詢，成功才會儲存。被拒絕的金鑰不會寫入檔案，所以試用新金鑰不會令你失去原有的金鑰。',
   '<b>Skipping this is fine.</b> A free key at <code>site.financialmodelingprep.com</code> buys automatic peer discovery across FMP’s coverage instead of the built-in list of 23. Everything else — the DCF, the scorecard, the statements — needs no credential at all.':
     '<b>不設定也可以。</b>在 <code>site.financialmodelingprep.com</code> 可取得免費金鑰，讓程式在 FMP 涵蓋的所有公司中自動尋找同業，而不限於內置的 23 隻。其他功能，包括 DCF、評分卡和財務報表，都不需要任何金鑰。',
+
+  // ── Scorecard ───────────────────────────────────────────────────────
+  'Enter a ticker above to build a scorecard.': '請在上方輸入股票代號，以產生評分卡。',
+  'Scoring fundamentals, valuation and momentum…': '正在評估基本面、估值和股價動力…',
+  'Error: {message}': '錯誤：{message}',
+  'The tiers are fixed bands of a score built from hand-set curves. Whether higher tiers went on to return more has not been checked: that needs about two quarters of the score history this app records each time a stock is scored.':
+    '等級是分數的固定分段，而分數來自人手設定的曲線。等級較高的股票，之後的回報是否較高，至今仍未驗證：這需要大約兩季的分數歷史，而本程式會在每次評分時記錄。',
+  'Not yet tested against returns': '未經回報驗證',
+  '{ticker} · profile: {profile} · confidence {confidence} (coverage {pct}%)':
+    '{ticker} · 類型：{profile} · 信心度{confidence}（覆蓋率 {pct}%）',
+  'flags: {list}': '標示：{list}',
+  '✓ On watchlist': '✓ 已在觀察名單',
+  '+ Watchlist': '+ 觀察名單',
+  'Explaining…': '解釋中…',
+  'Explain with AI': '用 AI 解釋',
+  'AI offline': 'AI 未連線',
+
+  '{tier} overall at {score}/100.': '綜合評分 {score}/100，整體{tier}。',
+  '{best} is the strongest pillar ({high}), {worst} the weakest ({low}).':
+    '最強的支柱是{best}（{high}），最弱是{worst}（{low}）。',
+  'The five pillars are closely balanced ({low}-{high}).': '五個支柱的分數接近（{low}-{high}）。',
+  'Confidence is {confidence}: only {pct}% of metrics available.': '信心度{confidence}：只有 {pct}% 的指標可用。',
+  '{pillars} was excluded from the composite.': '{pillars}不計入綜合評分。',
+  '{pillars} were excluded from the composite.': '{pillars}不計入綜合評分。',
+  ' and ': '、',
+  ', ': '、',
+
+  'Pillar breakdown (click a pillar for metric detail)': '支柱明細（按一下支柱可看各項指標）',
+  'why these weights?': '權重從何而來？',
+  'The five pillars do not count equally, and the split comes from the company\'s type rather than being picked per company. {ticker} is scored as "{profile}": {split}.':
+    '五個支柱的權重並不相等，它按公司類型而定，不是逐間公司挑選。{ticker} 按「{profile}」類型評分：{split}。',
+  'Why it differs by type: sectors valued on intrinsic cash flow get more Valuation and Quality, capital-regulated financials move to P/B and ROE, income payers to yield and balance-sheet durability, pre-profit companies to growth and survival. A bank has no EV/EBITDA or free-cash-flow yield to score, so its profile drops them rather than grading it on the ratios that suit a software firm.':
+    '按類型而不同的原因：以內在現金流估值的行業，估值和質素的權重較高；受資本監管的金融機構，改看 P/B 和 ROE；以派息為主的公司，看息率和資產負債表是否穩健；未盈利的公司，看增長和生存能力。銀行沒有 EV/EBITDA 或自由現金流收益率可評，所以這個類型不計這些指標，而不是用適合軟件公司的比率來評銀行。',
+  "The profile sets which metrics each pillar contains too — click a pillar to see the ones it scored. These percentages are the profile's: a pillar excluded for thin data has its share redistributed across the rest.":
+    '公司類型也決定每個支柱包含哪些指標；按一下支柱，可看到它評了哪些。這些百分比是該類型的設定：因數據不足而不計入的支柱，其權重會分配給其餘支柱。',
+  'no metrics available, weight redistributed': '沒有可用指標，權重已分配給其他支柱',
+  'only {pct}% of metrics available, excluded from the composite, weight redistributed':
+    '只有 {pct}% 的指標可用，不計入綜合評分，權重已分配給其他支柱',
+
+  'Analyst target': '分析師目標價',
+  '<b>{pct}%</b> vs price': '較股價 <b>{pct}%</b>',
+  '{n} analysts': '{n} 名分析師',
+  'too few for a range': '人數太少，不足以成為區間',
+  '{facts}.': '{facts}。',
+  '<b>not included in any score.</b> A target price is a twelve-month forecast of where the stock will trade, not an estimate of what the business is worth, and published targets sit above price on average. Shown so you can see it; excluded so it cannot quietly move your grade.':
+    '<b>不計入任何分數。</b>目標價是對未來十二個月股價的預測，不是對公司價值的估計，而且公布的目標價平均高於股價。列出來是讓你看到；不計分，是為了不讓它暗中影響等級。',
+
+  'Valuation range (football field)': '估值區間圖（football field）',
+  'Loading ranges…': '正在載入區間…',
+  'No valuation ranges available.': '沒有可用的估值區間。',
+  'price below': '股價較低',
+  'price above': '股價較高',
+  'in range': '股價在內',
+  'Methods agree between {low} and {high}': '各方法的共同區間：{low} 至 {high}',
+  'Context only: a target is a forecast of the price, not a valuation of the business. Excluded from the agreement zone.':
+    '只供參考：目標價是對股價的預測，不是對公司的估值，所以不計入各方法的共同區間。',
+  "This method's growth rate comes from analyst consensus, so it is not independent of the analyst-target row.":
+    '這個方法的增長率取自分析師共識，所以與分析師目標價並非互相獨立。',
+  'shared input': '共用數據',
+  'context': '參考',
+  '{n} analysts span {pct}% of the mean target, {band} agreement. Measured across 20 large caps this ranges from 15% to 106%.':
+    '{n} 名分析師的目標價，最高與最低之差相當於平均目標價的 {pct}%，{band}。在 20 隻大型股上量度，這個比例介乎 15% 至 106%。',
+  '{n} peers resolved, but the thinnest multiple plotted rests on only {min}.':
+    '找到 {n} 間同業，但圖上數據最少的一個倍數只有 {min} 間支持。',
+  '{min}/{n} peers': '{min}/{n} 間同業',
+  'Full spread {low}-{high} across {n} multiples': '{n} 個倍數的完整範圍：{low}-{high}',
+  'Held open to stay visible: the actual range is {low} to {high}, a single estimate with no width at all':
+    '為了看得見而加闊：實際區間是 {low} 至 {high}，只有一個估計，本身沒有闊度',
+  'Held open to stay visible: the actual range is {low} to {high}': '為了看得見而加闊：實際區間是 {low} 至 {high}',
+  'Mid {value}': '中點 {value}',
+  '<b>{method}:</b> not applicable. {why}': '<b>{method}：</b>不適用。{why}',
+  '<b>{method}:</b> {why}': '<b>{method}：</b>{why}',
+  '<b>{method}:</b> not used. {why}': '<b>{method}：</b>沒有採用。{why}',
+
+  'Why our value differs from the price': '為何我們的估值與股價不同',
+  '= adjusted value': '= 調整後價值',
+  'Market price': '股價',
+  'Unexplained gap': '無法解釋的差距',
+  'This gap is not a rounding error in the model. It is a disagreement.': '這個差距不是模型的捨入誤差，而是看法不同。',
+  'To pay today’s price you have to believe at least one of: the company’s advantage runs well beyond our ten-year window, the right discount rate is below our CAPM figure, or terminal cash conversion exceeds today’s.':
+    '要接受今日的股價，你至少要相信以下其中一項：公司的優勢會維持到我們的十年預測期之後很久；合適的折現率低於我們以 CAPM 計算的數字；或永續期的現金轉換率高於今日。',
+  'The market is paying <b>less</b> than our adjusted value, so the disagreement runs the other way: it is pricing a shorter runway, a higher required return, or a risk the accounts do not carry.':
+    '市場願意付的價錢<b>低於</b>我們的調整後價值，所以分歧是相反方向：市場認為增長期較短、要求較高的回報，或計入了賬目沒有反映的風險。',
+  'We leave it unexplained rather than close it, because a model tuned until it agreed with the price would only be telling you the price.':
+    '我們保留這個差距，而不設法消除它，因為一個調整到與股價一致的模型，只會把股價重複告訴你一次。',
+
+  'The methods agree between <b>{low}</b> and <b>{high}</b>. That band, not any single bar, is the defensible fair value.':
+    '各方法的共同區間是 <b>{low}</b> 至 <b>{high}</b>。站得住腳的公允值是這個區間，而不是任何一條橫條。',
+  '<b>The methods do not overlap at all.</b> No price is considered fair by both {low} and {high}, so this chart cannot give you a fair value, only what the disagreement is about.':
+    '<b>各方法完全沒有重疊。</b>沒有一個價位同時被{low}和{high}視為合理，所以這張圖不能給你一個公允值，只能告訴你分歧在哪裡。',
+  'Midpoints sit <b>{pct}%</b> apart ({low} {lowMid} vs {high} {highMid}), <grade>{conviction} conviction</grade>.':
+    '中點相差 <b>{pct}%</b>：{low}是 {lowMid}，{high}是 {highMid}，<grade>一致程度{conviction}</grade>。',
+  '{low} and {high} measure different things, so LOW is the usual reading here rather than a warning about this company in particular. The figures below are the ones that vary.':
+    '{low}和{high}量度的是不同的東西，所以「低」在這裡是常見結果，並不是針對這間公司的警告。下面的數字才會因公司而異。',
+  'Separately, {n} analysts span <b>{pct}%</b> of their own mean, <b>{band}</b> agreement on the outlook.':
+    '另外，{n} 名分析師的目標價，最高與最低之差相當於其平均值的 <b>{pct}%</b>，對前景的看法<b>{band}</b>。',
+  'Separately, {n} analysts span <b>{pct}%</b> of their own mean, <b>{band}</b> agreement on the outlook, so the forecast itself is contested, not just the valuation method.':
+    '另外，{n} 名分析師的目標價，最高與最低之差相當於其平均值的 <b>{pct}%</b>，對前景的看法<b>{band}</b>，所以連預測本身也有爭議，不只是估值方法不同。',
+  '<b>Why the DCF differs from the price:</b> {why}': '<b>DCF 與股價不同的原因：</b>{why}',
+  '<b>What separates them:</b> the DCF compounds at <b>{pct}%</b> taken from analyst consensus.':
+    '<b>兩者的分別：</b>DCF 採用的增長率是 <b>{pct}%</b>，取自分析師共識。',
+  '<b>What separates them:</b> the DCF compounds at <b>{pct}%</b>.': '<b>兩者的分別：</b>DCF 採用的增長率是 <b>{pct}%</b>。',
+  'It agrees with the peer multiples at <b>{pct}%</b>. So the question is not which bar to believe. It is whether this company grows faster than {pct}% a year. Decide that, and the chart resolves itself.':
+    '如果增長率是 <b>{pct}%</b>，DCF 就會與同業倍數一致。所以問題不是應該相信哪一條橫條，而是這間公司每年的增長會否高於 {pct}%。有了這個答案，圖上的分歧就有結論。',
+  '<b>What today’s price already assumes:</b> to justify it with a perpetuity, free cash flow has to compound at <b>{pct}%</b> forever, above the {gdp}% an economy grows long-run. The market is pricing growth above the economy in perpetuity; the DCF cannot express that, which is most of why the two bars disagree.':
+    '<b>今日股價已包含的假設：</b>以永續增長計算，自由現金流要永遠每年增長 <b>{pct}%</b>，才能支持這個股價，高於經濟長期增長的 {gdp}%。市場反映的是永遠快過整體經濟的增長；DCF 無法表達這一點，這是兩條橫條不一致的主要原因。',
+  '<b>What today’s price already assumes:</b> to justify it with a perpetuity, free cash flow has to compound at <b>{pct}%</b> forever, below the {gdp}% an economy grows long-run, so the price needs nothing unusual to hold. Here the gap between the bars is about the forecast, not the terminal assumption.':
+    '<b>今日股價已包含的假設：</b>以永續增長計算，自由現金流要永遠每年增長 <b>{pct}%</b>，才能支持這個股價，低於經濟長期增長的 {gdp}%，所以這個股價不需要特別的條件來支持。這裡兩條橫條的差距在於預測，而不是永續期的假設。',
+  'Bars are the fair-value range each method produces; the tick inside a bar is its midpoint, and the faint outer bar is the method’s full spread where it has one. The vertical rule is today’s price ({price}). A bar sitting entirely to its right means that method sees the stock as cheap.':
+    '橫條是每種方法得出的公允值區間；橫條內的短線是中點，外圍較淡的橫條是該方法的完整範圍（如有）。垂直線是今日股價（{price}）。橫條完全在垂直線右邊，代表按該方法計算，股價偏低。',
+
+  'Forensic checks': '法證檢查',
+  'not included in the score': '不計入分數',
+  'bankruptcy risk · safe > 2.99, distress < 1.81': '破產風險 · 安全 > 2.99，財困 < 1.81',
+  'fundamental improvement · strong ≥ 7, weak ≤ 2': '基本面改善 · 強 ≥ 7，弱 ≤ 2',
+  '(net income − operating cash flow) / avg assets · lower is better': '（淨利潤 − 經營現金流）÷ 平均資產 · 越低越好',
+  'Net share issuance': '淨股份發行',
+  'year-on-year diluted share count · negative is a buyback': '攤薄後股數的按年變動 · 負數代表回購',
+  'uses {what}': '以{what}',
+  'n/a': '不適用',
+
+  'Peer comparison': '同業比較',
+  'Peer tickers, comma-separated': '同業代號，以逗號分隔',
+  'Apply': '套用',
+  'Company': '公司',
+  'P/E fwd': '預測市盈率',
+  'EV/Rev': 'EV/收入',
+  'P/B': '市賬率（P/B）',
+  'EV/Revenue': 'EV/收入',
+  'Forward P/E': '預測市盈率',
+  'Trailing P/E': '往績市盈率',
+  'Op margin': '經營利潤率',
+  'Rev growth': '收入增長',
+  'Peer median': '同業中位數',
+  'No data for: {list}': '沒有數據：{list}',
+  'No peer suggestions for this ticker. Type peer tickers above and Apply.':
+    '這隻股票沒有建議的同業。請在上方輸入同業代號，再按「套用」。',
+
+  'Score history (composite vs price when scored)': '分數歷史（綜合評分對比評分時的股價）',
+  'No snapshots yet. Every time you score this ticker a dated row is stored, so this fills in on its own.':
+    '暫時沒有紀錄。每次為這隻股票評分，都會儲存一項有日期的紀錄，所以之後會自動累積。',
+  '1 snapshot so far ({date}: score {score}, price {price}). A trend needs at least two. Come back after the next scoring day.':
+    '目前只有 1 項紀錄（{date}：評分 {score}，股價 {price}）。最少要有兩項才看得出趨勢，請在下一個評分日之後再看。',
+  'composite {from} → {to} ({change})': '綜合評分 {from} → {to}（{change}）',
+  'price {from} → {to}': '股價 {from} → {to}',
+  'Date': '日期',
+  'Scores are a snapshot, not a forecast. This chart shows what happened; it does not validate the method.':
+    '分數是快照，不是預測。這張圖只顯示已發生的事，不能證明評分方法有效。',
+  '{n} snapshots stored.': '已儲存 {n} 項紀錄。',
+
+  'Bull vs bear debate': '好淡辯論',
+  'Run debate': '開始辯論',
+  'Debating…': '辯論中…',
+  'Building the bull case…': '正在寫看好的理由…',
+  'Bull case': '看好的理由',
+  'Bear case': '看淡的理由',
+  'Verdict, and what would change it': '結論，以及哪些情況會改變它',
+  'Three passes on a CPU-only 7B model takes several minutes; the text streams in as it is written.':
+    '在只用 CPU 的電腦上，7B 模型跑完三輪需要幾分鐘；文字會邊寫邊顯示。',
+
+  // ── the dividend panel ──────────────────────────────────────────────
+  'Dividends': '股息',
+  'Loading dividends…': '正在載入股息…',
+  'Dividend data unavailable: {why}': '無法讀取股息數據：{why}',
+  'Last 12 months': '過去 12 個月',
+  '{n} payment, {from} to {to}': '{n} 次派息，{from} 至 {to}',
+  '{n} payments, {from} to {to}': '{n} 次派息，{from} 至 {to}',
+  'before tax': '未扣稅',
+  '{pct} after tax withheld': '扣稅後 {pct}',
+  'Growth a year': '每年增長',
+  '5 yr': '5 年',
+  '10 yr: {pct}': '10 年：{pct}',
+  'upcoming': '尚未到',
+  'latest, already passed': '最近一次，已過',
+  'Tax withheld for a Hong Kong resident': '香港居民被扣的預扣稅',
+  'Before tax': '未扣稅',
+  'Proposed because the company is {why}.': '預先選定的原因：{why}。',
+  'Choose the one that applies. {why}.': '請選擇適用的一項。{why}。',
+  'Source: {source}.': '來源：{source}。',
+  'Hong Kong does not tax dividends itself, so what is withheld abroad is the whole tax.':
+    '香港本身不對股息徵稅，所以在外地扣除的就是全部稅款。',
+  'Year': '年份',
+  'Per share ({currency})': '每股（{currency}）',
+  'Payments': '次數',
+  '{year} to date': '{year} 至今',
+  'usually {n}': '通常 {n} 次',
+  'Per share by ex-date, in {currency} as Yahoo reports it; a dividend declared in renminbi or US dollars is Yahoo’s conversion, and special dividends are included.':
+    '每股股息按除息日計算，採用 Yahoo 提供的 {currency} 數字；以人民幣或美元宣派的股息由 Yahoo 換算，特別股息也包括在內。',
+  'the trading currency': '交易貨幣',
+  'Paid in every calendar year since {since}.': '自 {since} 年起每年都有派息。',
+  'Paid in every calendar year since {since}; first dividend on record {first}.':
+    '自 {since} 年起每年都有派息；紀錄中最早的股息在 {first} 年。',
+  'Nothing paid in the last full calendar year; first dividend on record {first}.':
+    '上一個完整年度沒有派息；紀錄中最早的股息在 {first} 年。',
+  'Growth compares the latest 12 months with the same 12 months five and ten years earlier, so a change in how many payments fall in a calendar year does not read as a raise.':
+    '增長率比較的是最近 12 個月，和五年、十年前的同一段 12 個月，所以某一年的派息次數改變，不會被當作加息。',
+  'No dividend in {years}; growth measured from a restart overstates the trend.':
+    '{years} 年沒有派息；由恢復派息起計的增長率會高估趨勢。',
+  'Yahoo’s own indicated yield is {pct}, more than three times away from the trailing figure. Check the company’s dividend announcements before relying on either.':
+    'Yahoo 本身顯示的息率是 {pct}，與往績息率相差超過三倍。採用任何一個之前，請先查閱公司的股息公告。',
+  'From the annual statements': '取自年報',
+  'Fiscal year to': '財年截至',
+  'Payout': '派息比率',
+  'Free cash flow cover': '自由現金流覆蓋率',
+  'loss year': '虧損年度',
+  'Payout is dividends paid to ordinary shareholders over net income. Free cash flow cover is operating cash flow less capital spending, over the same dividends; under 1× means that year’s dividend was not covered.':
+    '派息比率是派給普通股股東的股息除以淨利潤。自由現金流覆蓋率是經營現金流減資本開支，再除以同一筆股息；低於 1 倍，代表該年的自由現金流不足以支付股息。',
+
+  // ── short words the backend sends (names.js) ────────────────────────
+  'valuation': '估值',
+  'quality': '質素',
+  'health': '財務健康',
+  'growth': '增長',
+  'momentum': '動力',
+  'Strong': '強勁',
+  'Solid': '穩健',
+  'Mixed': '參差',
+  'Weak': '偏弱',
+  'Fragile': '脆弱',
+
+  'earnings yield fwd': '預測盈利收益率',
+  'fcf yield': '自由現金流收益率',
+  'ev ebitda': 'EV/EBITDA',
+  'p b': '市賬率（P/B）',
+  'ev sales': 'EV/銷售額',
+  'dcf upside pct': 'DCF 潛在升幅',
+  'valuation upside pct': '估值模型潛在升幅',
+  'dividend yield': '息率',
+  'ffo yield': 'FFO 收益率',
+  'roe': '股本回報率（ROE）',
+  'roa': '資產回報率（ROA）',
+  'roic': '投入資本回報率（ROIC）',
+  'operating margin': '經營利潤率',
+  'gross margin': '毛利率',
+  'fcf conversion': '自由現金流轉換率',
+  'net debt ebitda': '淨負債/EBITDA',
+  'interest coverage': '利息保障倍數',
+  'current ratio': '流動比率',
+  'debt equity': '負債對股東權益',
+  'cash runway q': '現金可用季數',
+  'equity assets': '股東權益佔總資產',
+  'revenue growth': '收入增長',
+  'revenue cagr 3y': '3 年收入複合增長率',
+  'earnings growth': '盈利增長',
+  'pe gap': '往績市盈率高於預測的幅度',
+  'price vs 200dma': '股價對 200 日線',
+  'range 52w pos': '52 週區間內的位置',
+  'rel 52w change': '52 週相對大市表現',
+  'analyst upside': '分析師目標價升幅',
+  'no interest expense': '沒有利息支出',
+
+  'fcf_from_info_unverified_period': '自由現金流取自 Yahoo 摘要，期間未經核實',
+  'fx_rate_unavailable': '沒有匯率，不計收益率',
+  'roe_skipped_negative_equity': '股東權益為負，不計 ROE',
+  'fcf_conversion_period_mismatch': '沒有同期盈利，不計現金流轉換率',
+  'no_interest_expense': '沒有利息支出',
+  'debt_equity_skipped_negative_equity': '股東權益為負，不計負債對股東權益',
+  'rel_52w_change_from_vendor_scalars': '52 週相對表現採用 Yahoo 的現成數字',
+  'ffo_yield_is_proxy': 'FFO 收益率為近似值',
+  'revenue_cagr_from_operating_revenue': '收入複合增長率以營業收入計算',
+  'dividend_yield_assumed_zero': '沒有息率數據，當作零',
+  'dupont_leverage_cap_applied': 'ROE 靠高槓桿支持，分數已設上限',
+
+  'safe': '安全',
+  'grey': '灰色地帶',
+  'distress': '財困',
+  'strong': '強',
+  'middling': '中等',
+  'weak': '弱',
+  'low': '低',
+  'high': '高',
+  'buyback': '回購',
+  'flat': '持平',
+  'dilution': '攤薄',
+  'Operating Revenue in place of Total Revenue, which is not reported': '營業收入代替總收入（沒有提供總收入）',
+  'period-end share count in place of average shares, which are not reported': '期末股數代替平均股數（沒有提供平均股數）',
+
+  '{name} ({basis})': '{name}（{basis}）',
+  'DCF': 'DCF',
+  'Excess return': '超額回報',
+  'Dividend discount': '股息折現',
+  'Peer multiples': '同業倍數',
+  'Analyst targets': '分析師目標價',
+  'sensitivity 25th–75th': '敏感度表第 25–75 百分位',
+  'sensitivity range': '敏感度表全範圍',
+  'growth (downside only)': '增長（只影響下限）',
+  'growth (upside only)': '增長（只影響上限）',
+  'base year': '基準年',
+  'ROE x cost of equity, 25th-75th': 'ROE × 股本成本，第 25–75 百分位',
+  'ROE x cost of equity': 'ROE × 股本成本',
+  'cost of equity x terminal growth, 25th-75th': '股本成本 × 永續增長率，第 25–75 百分位',
+  'cost of equity x terminal growth': '股本成本 × 永續增長率',
+  'dividend growth': '股息增長',
+  'dividend growth (downside only)': '股息增長（只影響下限）',
+  'dividend growth (upside only)': '股息增長（只影響上限）',
+  'implied': '推算',
+  'tight': '分歧小',
+  'moderate': '分歧中等',
+  'wide': '分歧大',
+  'strong_buy': '強力買入',
+  'buy': '買入',
+  'hold': '持有',
+  'underperform': '跑輸大市',
+  'sell': '沽售',
+
+  'No tax withheld': '沒有預扣稅',
+  'H share, incorporated in mainland China: 10%': 'H 股，在內地註冊：10%',
+  'US company: 30%': '美國公司：30%',
+  'Hong Kong levies no withholding tax on dividends (Financial Services and the Treasury Bureau, Prevailing tax policy)':
+    '香港不對股息徵收預扣稅（財經事務及庫務局，現行稅務政策）',
+  'Guo Shui Han [2011] No. 348; the Mainland and Hong Kong double taxation arrangement caps dividends at 10%':
+    '國稅函 [2011] 348 號；內地與香港避免雙重徵稅的安排把股息稅率上限定為 10%',
+  'IRS Publication 515, 30% on US-source dividends to a non-resident; the US has no income tax treaty with Hong Kong':
+    'IRS Publication 515，向非居民派發的美國來源股息扣 30%；美國與香港沒有所得稅協定',
+  'listed in the US, and Yahoo places the company in the United States': '公司在美國上市，Yahoo 也把它列為美國公司',
+  'listed in Hong Kong, and Yahoo places the company in Hong Kong; if it is incorporated elsewhere, choose again':
+    '公司在香港上市，Yahoo 也把它列為香港公司；如果它在其他地方註冊，請重新選擇',
+  "Yahoo gives the company's address, not where it is incorporated, and that decides the tax: an H share withholds 10%, most other Hong Kong listings nothing":
+    'Yahoo 只提供公司的地址，沒有提供註冊地，而稅率取決於註冊地：H 股扣 10%，其他港股大多不扣稅',
+
+  // ── how to read the page ────────────────────────────────────────────
+  'How to read this page': '如何閱讀本頁',
+  'The score is a 0–100 snapshot of current fundamentals, valuation and price momentum, measured against hand-set healthy ranges. It is not a forecast.':
+    '評分是 0–100 的快照，把目前的基本面、估值和股價動力，與人手設定的健康範圍比較。它不是預測。',
+  'The letter is a fixed band of that score. Whether higher letters went on to return more has not been checked yet, which is what the tag beside it says.':
+    '字母等級是這個分數的固定分段。等級較高的股票，之後的回報是否較高，至今仍未驗證；等級旁邊的標籤說的就是這一點。',
+  'Five pillars make up the score, weighted by the company’s profile: a bank is not scored on the metrics a software company is. Compare scores only within one profile.':
+    '分數由五個支柱組成，權重按公司類型而定：評銀行的指標，與評軟件公司的不同。分數只適合在同一類型之內比較。',
+  'Confidence is the share of metrics that could be computed, weighted by pillar: HIGH from 85%, MEDIUM from 60%. A pillar with under 40% of its metrics is left out of the composite and says so.':
+    '信心度是能夠計算的指標所佔的比例，按支柱加權：由 85% 起為「高」，由 60% 起為「中」。可用指標不足 40% 的支柱不計入綜合評分，並會註明。',
+  'In the valuation range chart, each bar is one method’s range of fair values and the vertical rule is today’s price. A bar entirely to the right of the rule means that method sees the stock as cheap. Analyst targets are drawn for context and do not vote.':
+    '在估值區間圖中，每條橫條是一種方法得出的公允值區間，垂直線是今日股價。橫條完全在垂直線右邊，代表按該方法計算，股價偏低。分析師目標價只供參考，不計入判斷。',
+  'Anything set off by a dashed line or tag is shown for you to judge and is not in the score: the forensic checks, the dividend panel and the analyst target.':
+    '以虛線或虛線標籤標示的內容，只列出來供你判斷，不計入分數：包括法證檢查、股息面板和分析師目標價。',
+  'Each model leads with a fair-value range and gives its central estimate beneath it. The range comes from the model’s own sensitivity table and is the same bar the Scorecard draws for it.':
+    '每個模型先顯示公允值區間，下面是中間估計。區間來自模型本身的敏感度表，與評分卡上同一模型的橫條相同。',
+  'Most companies get a discounted cash flow. Banks and insurers get an excess return model and REITs a dividend discount model, because a DCF does not fit them; a model that does not fit is struck out with the reason rather than given a number.':
+    '大部分公司使用現金流折現（DCF）。銀行和保險公司使用超額回報模型，REIT 使用股息折現模型，因為 DCF 不適合它們。不適用的模型會被劃掉並寫明原因，不會硬給一個數字。',
+  'The rows under the result show every input used and where it came from, how the terminal growth rate was set, and trust checks such as how much of the value lies beyond the forecast.':
+    '結果下面列出用過的每項數據和它的來源、永續增長率如何設定，以及可信度檢查，例如有多少價值來自預測期之後。',
+  'The assumptions can be edited and recalculated. A number moved until the answer looks right only tells you the price; the sensitivity tables show how far each assumption moves the result.':
+    '假設可以修改並重新計算。把數字調到答案看起來合理為止，只會得出現時的股價；敏感度表則顯示每項假設對結果的影響有多大。',
+  'The base-year panel shows whether the latest year was typical, and the bridge shows each step from enterprise value to a value per share.':
+    '基準年面板顯示最近一年是否正常；拆解表則列出由企業價值到每股價值的每一步。',
+  'Each ratio has a 0–100 bar on the Scorecard’s scale for this company type. A dashed bar means the ratio is not scored for this type.':
+    '每個比率都有一條 0–100 的評分條，尺度與評分卡對這類公司所用的相同。虛線評分條代表這個比率對這類公司不計分。',
+
+  // ── the glossary ────────────────────────────────────────────────────
+  // Each Chinese term is shown with the English one after it (Guide.jsx).
+  'Glossary': '詞彙表',
+  'Accrual ratio': '應計比率',
+  'Net income minus operating cash flow, divided by average assets. Lower is better: earnings backed by cash rather than by accounting entries.':
+    '淨利潤減經營現金流，再除以平均資產。越低越好：代表盈利有現金支持，而不是來自會計分錄。',
+  'Altman Z': 'Altman Z 分數',
+  'A bankruptcy-risk score built from five financial ratios. Above 2.99 is read as safe, below 1.81 as distress.':
+    '由五個財務比率組成的破產風險分數。高於 2.99 視為安全，低於 1.81 視為財困。',
+  'Beta': '貝塔系數（Beta）',
+  'How far the share price moves with its home index (the S&P 500, or the Hang Seng for a Hong Kong listing), from five years of weekly returns. R² says how much of the movement the index explains; a low R² means a weak measurement.':
+    '股價跟隨當地指數（標普 500 指數，港股則用恒生指數）變動的程度，以五年的每週回報計算。R² 表示指數能解釋多少變動；R² 低，代表這個數字不太可靠。',
+  'Central estimate': '中間估計',
+  'A model’s answer at its base assumptions, shown beneath the fair-value range. It need not sit at the middle of the range.':
+    '模型按基本假設得出的答案，顯示在公允值區間下面。它不一定在區間的正中間。',
+  'Cost of equity': '股本成本',
+  'The return shareholders require: the risk-free rate plus beta times the equity risk premium.':
+    '股東要求的回報：無風險利率，加上貝塔系數乘以股票風險溢價。',
+  'DCF (discounted cash flow)': '現金流折現',
+  'Values the business by forecasting its free cash flow and discounting it at WACC. Here: one explicit year at the forecast rate, then a nine-year fade to terminal growth.':
+    '預測公司的自由現金流，再以 WACC 折現，得出公司的價值。本程式的做法：第一年按預測增長率計算，之後九年逐步降至永續增長率。',
+  'Dividend discount model': '股息折現模型',
+  'Used for REITs: the present value of the dividend per share, grown and then discounted at the cost of equity.':
+    '用於 REIT：把每股股息按增長率推算下去，再以股本成本折現，得出現值。',
+  'DuPont': '杜邦分析',
+  'Return on equity split into net margin × asset turnover × equity multiplier, showing whether it comes from profitability, efficiency or leverage.':
+    '把股本回報率拆成淨利潤率 × 資產周轉率 × 權益乘數，看出回報來自盈利能力、效率還是槓桿。',
+  'Enterprise value': '企業價值',
+  'What the operating business is worth to everyone with a claim on it. Taking away net debt and the other claims gives the value to shareholders.':
+    '營運業務對所有有權分享的人（包括債權人和股東）的總價值。減去淨負債和其他人的權益，就是股東所佔的價值。',
+  'Ex-dividend date': '除息日',
+  'Shares bought on or after this date do not receive the next dividend.': '在這一天或之後買入的股份，收不到下一次股息。',
+  'Excess return model': '超額回報模型',
+  'Used for banks and insurers: book equity plus the present value of the return on equity earned above the cost of equity.':
+    '用於銀行和保險公司：股東權益的賬面值，加上股本回報率超出股本成本那部分的現值。',
+  'FCF cover': '自由現金流覆蓋率',
+  'Free cash flow divided by dividends paid. Below 1× the dividend was not covered by that year’s free cash flow.':
+    '自由現金流除以已派股息。低於 1 倍，代表該年的自由現金流不足以支付股息。',
+  'Free cash flow': '自由現金流',
+  'Operating cash flow less capital expenditure.': '經營現金流減去資本開支。',
+  'HHI (Herfindahl index)': '赫芬達爾指數',
+  'The sum of the squared portfolio weights: one divided by the number of holdings when they are equal, 1.0 when everything is in one.':
+    '各項持倉比重的平方總和：比重相等時，等於持倉數目的倒數；全部集中在一項時為 1.0。',
+  'Implied growth': '隱含增長率',
+  'The perpetual growth rate today’s price would need, read against long-run nominal GDP.':
+    '今日股價所需要的永續增長率，用來與長期名義 GDP 增長比較。',
+  'Payout ratio': '派息比率',
+  'Dividends paid divided by net income. Not shown in a loss year.': '已派股息除以淨利潤。虧損年度不顯示。',
+  'Piotroski F': 'Piotroski F 分數',
+  'Nine pass-or-fail tests of profitability, leverage and efficiency. 7 or more is strong, 2 or less weak.':
+    '九項測試，涵蓋盈利能力、槓桿和效率，每項只分合格或不合格。7 分或以上為強，2 分或以下為弱。',
+  'Profile': '公司類型',
+  'The company type, such as bank, REIT or pre-profit, that sets which metrics are scored and how the pillars are weighted.':
+    '例如銀行、REIT 或未盈利公司。它決定評哪些指標，以及各個支柱的權重。',
+  'Sensitivity table': '敏感度表',
+  'Fair value across a grid of two assumptions. The fair-value range is its middle half (25th to 75th percentile), widened where the growth sweep or a normalised base year reaches further.':
+    '兩項假設在不同組合下的公允值。公允值區間取其中間一半（第 25 至 75 百分位）；如果改變增長率或採用正常化基準年的結果超出範圍，區間會相應擴闊。',
+  'Terminal growth': '永續增長率',
+  'The rate cash flows are assumed to grow at forever after the forecast, held below long-run nominal GDP.':
+    '假設現金流在預測期之後永遠按這個比率增長，並設定在長期名義 GDP 增長之下。',
+  'Terminal value share': '終值佔比',
+  'The part of the value that lies beyond the forecast. Above 75% is flagged: the answer then rests mostly on the terminal assumptions.':
+    '預測期之後的價值所佔的比例。超過 75% 會標示出來：這時答案主要取決於永續期的假設。',
+  'Trailing yield': '往績息率',
+  'Dividends with an ex-date in the last 12 months, divided by the price.': '除息日在過去 12 個月之內的股息總和，除以股價。',
+  'WACC': '加權平均資本成本',
+  'The cost of equity and the after-tax cost of debt, weighted by market capitalisation and debt.':
+    '股本成本和稅後債務成本，按市值和負債加權平均。',
+  'Yield on cost': '成本息率',
+  'Dividends per share over the last 12 months, divided by the price you paid per share.': '過去 12 個月的每股股息，除以你的每股買入價。',
 };

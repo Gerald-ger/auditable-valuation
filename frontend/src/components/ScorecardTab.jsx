@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { get, post, stream } from '../api';
-import { num, big, pct, scoreColor, TIER_COLORS } from '../format';
+import { num, big, pct, scoreColor, profileName, TIER_COLORS } from '../format';
+import { gap, msg, rich, t } from '../i18n';
+import { methodName, metricName, term } from '../names';
 import ScoreHistory from './ScoreHistory';
 import Debate from './Debate';
 import DividendPanel from './DividendPanel';
 import { ReadingGuide, Glossary } from './Guide';
 import { SCORECARD_GUIDE } from '../guide';
+
+const capital = (word) => `${word[0].toUpperCase()}${word.slice(1)}`;
 
 /**
  * A plain-language read of the card, composed from the pillars themselves.
@@ -22,26 +26,31 @@ function verdict(card) {
 
   const [bestName, best] = scored[0];
   const [worstName, worst] = scored[scored.length - 1];
-  const parts = [`${card.tier_label} overall at ${card.composite_score}/100.`];
+  const parts = [t('{tier} overall at {score}/100.', {
+    tier: term(card.tier_label), score: card.composite_score,
+  })];
   if (scored.length > 1 && best.score - worst.score >= 10) {
-    parts.push(
-      `${bestName[0].toUpperCase()}${bestName.slice(1)} is the strongest pillar (${best.score}), ` +
-        `${worstName} the weakest (${worst.score}).`,
-    );
+    parts.push(t('{best} is the strongest pillar ({high}), {worst} the weakest ({low}).', {
+      best: capital(term(bestName)), high: best.score, worst: term(worstName), low: worst.score,
+    }));
   } else {
-    parts.push(`The five pillars are closely balanced (${worst.score}-${best.score}).`);
+    parts.push(t('The five pillars are closely balanced ({low}-{high}).', {
+      low: worst.score, high: best.score,
+    }));
   }
   if (card.confidence !== 'HIGH') {
-    parts.push(`Confidence is ${card.confidence}: only ${card.coverage_pct}% of metrics available.`);
+    parts.push(t('Confidence is {confidence}: only {pct}% of metrics available.', {
+      confidence: term(card.confidence), pct: card.coverage_pct,
+    }));
   }
   const excluded = Object.entries(card.pillars).filter(([, p]) => p.insufficient);
   if (excluded.length) {
-    parts.push(
-      `${excluded.map(([n]) => n).join(' and ')} ` +
-        `${excluded.length === 1 ? 'was' : 'were'} excluded from the composite.`,
-    );
+    const pillars = excluded.map(([n]) => term(n)).join(t(' and '));
+    parts.push(excluded.length === 1
+      ? t('{pillars} was excluded from the composite.', { pillars })
+      : t('{pillars} were excluded from the composite.', { pillars }));
   }
-  return parts.join(' ');
+  return parts.join(gap());
 }
 
 /**
@@ -63,19 +72,21 @@ function verdict(card) {
  */
 function weightsTooltip(card) {
   const split = Object.entries(card.pillars)
-    .map(([n, d]) => `${n[0].toUpperCase()}${n.slice(1)} ${(d.weight * 100).toFixed(0)}%`)
+    .map(([n, d]) => `${capital(term(n))} ${(d.weight * 100).toFixed(0)}%`)
     .join(' · ');
-  return 'The five pillars do not count equally, and the split comes from the company\'s '
-    + `type rather than being picked per company. ${card.ticker} is scored as `
-    + `"${card.classification.replaceAll('_', ' ')}": ${split}.\n\n`
-    + 'Why it differs by type: sectors valued on intrinsic cash flow get more Valuation '
-    + 'and Quality, capital-regulated financials move to P/B and ROE, income payers to '
-    + 'yield and balance-sheet durability, pre-profit companies to growth and survival. '
-    + 'A bank has no EV/EBITDA or free-cash-flow yield to score, so its profile drops '
-    + 'them rather than grading it on the ratios that suit a software firm.\n\n'
-    + 'The profile sets which metrics each pillar contains too — click a pillar to see '
-    + 'the ones it scored. These percentages are the profile\'s: a pillar excluded for '
-    + 'thin data has its share redistributed across the rest.';
+  return [
+    t('The five pillars do not count equally, and the split comes from the company\'s '
+      + 'type rather than being picked per company. {ticker} is scored as "{profile}": {split}.',
+    { ticker: card.ticker, profile: profileName(card.classification), split }),
+    t('Why it differs by type: sectors valued on intrinsic cash flow get more Valuation '
+      + 'and Quality, capital-regulated financials move to P/B and ROE, income payers to '
+      + 'yield and balance-sheet durability, pre-profit companies to growth and survival. '
+      + 'A bank has no EV/EBITDA or free-cash-flow yield to score, so its profile drops '
+      + 'them rather than grading it on the ratios that suit a software firm.'),
+    t('The profile sets which metrics each pillar contains too — click a pillar to see '
+      + 'the ones it scored. These percentages are the profile\'s: a pillar excluded for '
+      + 'thin data has its share redistributed across the rest.'),
+  ].join('\n\n');
 }
 
 function PillarBar({ name, data }) {
@@ -90,15 +101,15 @@ function PillarBar({ name, data }) {
       <div className="pillar-row">
         <div className="pillar-head">
           <span className="pillar-name">
-            {name} <span className="pillar-weight">×{(data.weight * 100).toFixed(0)}%</span>
+            {term(name)} <span className="pillar-weight">×{(data.weight * 100).toFixed(0)}%</span>
           </span>
           {data.score !== null && <span className="pillar-score excluded">{data.score}</span>}
         </div>
         <span className="pillar-missing">
           {data.score === null
-            ? 'no metrics available, weight redistributed'
-            : `only ${(data.available_fraction * 100).toFixed(0)}% of metrics available, `
-              + 'excluded from the composite, weight redistributed'}
+            ? t('no metrics available, weight redistributed')
+            : t('only {pct}% of metrics available, excluded from the composite, weight redistributed',
+              { pct: (data.available_fraction * 100).toFixed(0) })}
         </span>
       </div>
     );
@@ -106,7 +117,7 @@ function PillarBar({ name, data }) {
     <div className="pillar-row" onClick={() => setOpen(!open)}>
       <div className="pillar-head">
         <span className="pillar-name">
-          {name} <span className="pillar-weight">×{(data.weight * 100).toFixed(0)}%</span>
+          {term(name)} <span className="pillar-weight">×{(data.weight * 100).toFixed(0)}%</span>
         </span>
         <span className="pillar-score" style={{ color: scoreColor(data.score) }}>
           {data.score}
@@ -123,13 +134,13 @@ function PillarBar({ name, data }) {
           <tbody>
             {Object.entries(data.metrics).map(([m, v]) => (
               <tr key={m}>
-                <td>{m.replaceAll('_', ' ')}</td>
+                <td>{metricName(m)}</td>
                 {/* A scored metric whose raw value does not exist: interest
                     coverage on an issuer with no interest expense. The note
                     says so rather than printing a ratio no statement supports,
                     and rather than the em-dash a null would otherwise render,
                     which would read as 'not reported' beside a score of 100. */}
-                <td>{v.note ?? num(v.raw, 3)}</td>
+                <td>{v.note ? term(v.note) : num(v.raw, 3)}</td>
                 <td style={{ color: scoreColor(v.score) }}>{v.score}</td>
               </tr>
             ))}
@@ -153,7 +164,7 @@ function PriceGapBridge({ bridge }) {
   const above = bridge.residual_direction === 'market_above';
   return (
     <div className="gap-bridge">
-      <div className="gap-bridge-title">Why our value differs from the price</div>
+      <div className="gap-bridge-title">{t('Why our value differs from the price')}</div>
       <table className="gap-bridge-table">
         <tbody>
           {bridge.steps.map((s) => (
@@ -163,15 +174,15 @@ function PriceGapBridge({ bridge }) {
             </tr>
           ))}
           <tr className="gap-subtotal">
-            <td>= adjusted value</td>
+            <td>{t('= adjusted value')}</td>
             <td>{num(bridge.adjusted)}</td>
           </tr>
           <tr>
-            <td>Market price</td>
+            <td>{t('Market price')}</td>
             <td>{num(bridge.price)}</td>
           </tr>
           <tr className="gap-residual">
-            <td>Unexplained gap</td>
+            <td>{t('Unexplained gap')}</td>
             <td>
               {bridge.residual > 0 ? '+' : ''}{num(bridge.residual)}
               {bridge.residual_pct != null
@@ -182,19 +193,16 @@ function PriceGapBridge({ bridge }) {
         </tbody>
       </table>
       <div className="chart-note">
-        This gap is not a rounding error in the model. It is a disagreement.{' '}
-        {above ? (
-          <>To pay today&rsquo;s price you have to believe at least one of: the
-            company&rsquo;s advantage runs well beyond our ten-year window, the right
-            discount rate is below our CAPM figure, or terminal cash conversion
-            exceeds today&rsquo;s.</>
-        ) : (
-          <>The market is paying <b>less</b> than our adjusted value, so the
-            disagreement runs the other way: it is pricing a shorter runway, a
-            higher required return, or a risk the accounts do not carry.</>
-        )}{' '}
-        We leave it unexplained rather than close it, because a model tuned until
-        it agreed with the price would only be telling you the price.
+        {t('This gap is not a rounding error in the model. It is a disagreement.')}{gap()}
+        {above
+          ? t('To pay today’s price you have to believe at least one of: the company’s advantage '
+            + 'runs well beyond our ten-year window, the right discount rate is below our CAPM '
+            + 'figure, or terminal cash conversion exceeds today’s.')
+          : rich('The market is paying <b>less</b> than our adjusted value, so the disagreement '
+            + 'runs the other way: it is pricing a shorter runway, a higher required return, or a '
+            + 'risk the accounts do not carry.')}{gap()}
+        {t('We leave it unexplained rather than close it, because a model tuned until it agreed '
+          + 'with the price would only be telling you the price.')}
       </div>
     </div>
   );
@@ -211,25 +219,26 @@ function PriceGapBridge({ bridge }) {
 function AnalystContext({ data }) {
   if (!data || data.target_mean == null) return null;
   const pct = data.upside == null ? null : (data.upside * 100).toFixed(1);
+  const facts = [
+    data.analysts != null && t('{n} analysts', { n: data.analysts }),
+    data.recommendation && term(data.recommendation),
+    data.upside == null && data.analysts != null && data.analysts < 4 && t('too few for a range'),
+  ].filter(Boolean).join(' · ');
   return (
     <div className="analyst-context">
       <div className="analyst-context-head">
-        <span>Analyst target</span>
+        <span>{t('Analyst target')}</span>
         <span className="analyst-context-value">
           {num(data.target_mean)}
-          {pct !== null && <> · <b>{pct > 0 ? '+' : ''}{pct}%</b> vs price</>}
+          {pct !== null && <> · {rich('<b>{pct}%</b> vs price', { pct: `${pct > 0 ? '+' : ''}${pct}` })}</>}
         </span>
       </div>
       <div className="analyst-context-note">
-        {data.analysts != null && `${data.analysts} analysts`}
-        {data.recommendation && ` · ${data.recommendation}`}
-        {data.upside == null && data.analysts != null && data.analysts < 4
-          && ' · too few for a range'}
-        {'. '}
-        <b>not included in any score.</b> A target price is a twelve-month
-        forecast of where the stock will trade, not an estimate of what the
-        business is worth, and published targets sit above price on average.
-        Shown so you can see it; excluded so it cannot quietly move your grade.
+        {facts && <>{t('{facts}.', { facts })}{gap()}</>}
+        {rich('<b>not included in any score.</b> A target price is a twelve-month forecast of '
+          + 'where the stock will trade, not an estimate of what the business is worth, and '
+          + 'published targets sit above price on average. Shown so you can see it; excluded so '
+          + 'it cannot quietly move your grade.')}
       </div>
     </div>
   );
@@ -246,10 +255,10 @@ const MIN_BAR_WIDTH = 1.5;
 // prints the raw payload key, which is worse than nothing on a chart.
 const MULTIPLE_LABELS = {
   peer_ev_ebitda: 'EV/EBITDA',
-  peer_ev_revenue: 'EV/Revenue',
-  peer_forward_pe: 'Forward P/E',
-  peer_trailing_pe: 'Trailing P/E',
-  peer_price_to_book: 'P/B',
+  peer_ev_revenue: msg('EV/Revenue'),
+  peer_forward_pe: msg('Forward P/E'),
+  peer_trailing_pe: msg('Trailing P/E'),
+  peer_price_to_book: msg('P/B'),
 };
 
 /**
@@ -261,8 +270,8 @@ const MULTIPLE_LABELS = {
  * explicit verdict per method, since "is the price inside this range?" is the
  * only question the chart exists to answer.
  */
-function FootballField({ ranges, currentPrice, triangulation }) {
-  if (!ranges.length) return <div className="chart-note">No valuation ranges available.</div>;
+function FootballField({ ranges, currentPrice, triangulation: tri }) {
+  if (!ranges.length) return <div className="chart-note">{t('No valuation ranges available.')}</div>;
   const drawn = ranges.filter((r) => !r.not_applicable);
   const skipped = ranges.filter((r) => r.not_applicable);
   // The scale belongs to the methods that carry a verdict. Analyst targets are
@@ -309,26 +318,27 @@ function FootballField({ ranges, currentPrice, triangulation }) {
   // was the thing sitting above
   const verdictFor = (r) => {
     if (!currentPrice) return null;
-    if (currentPrice < r.low) return ['price below', 'up'];
-    if (currentPrice > r.high) return ['price above', 'down'];
-    return ['in range', ''];
+    if (currentPrice < r.low) return [t('price below'), 'up'];
+    if (currentPrice > r.high) return [t('price above'), 'down'];
+    return [t('in range'), ''];
   };
 
-  const t = triangulation;
   return (
     <div className="ff-chart">
       <div className="ff-plot">
         {/* The agreement zone sits under the bars rather than beside them: the
             spec calls it "the defensible fair-value band", and a reader should
             see it as the place the methods land on, not as a fourth method. */}
-        {t?.overlap && (
+        {tri?.overlap && (
           <div
             className="ff-overlap"
             style={{
-              left: `calc(var(--ff-label) + var(--ff-gap) + (100% - var(--ff-label) - var(--ff-range) - var(--ff-gap) * 2) * ${x(t.overlap.low) / 100})`,
-              width: `calc((100% - var(--ff-label) - var(--ff-range) - var(--ff-gap) * 2) * ${(x(t.overlap.high) - x(t.overlap.low)) / 100})`,
+              left: `calc(var(--ff-label) + var(--ff-gap) + (100% - var(--ff-label) - var(--ff-range) - var(--ff-gap) * 2) * ${x(tri.overlap.low) / 100})`,
+              width: `calc((100% - var(--ff-label) - var(--ff-range) - var(--ff-gap) * 2) * ${(x(tri.overlap.high) - x(tri.overlap.low)) / 100})`,
             }}
-            title={`Methods agree between ${num(t.overlap.low)} and ${num(t.overlap.high)}`}
+            title={t('Methods agree between {low} and {high}', {
+              low: num(tri.overlap.low), high: num(tri.overlap.high),
+            })}
           />
         )}
         {currentPrice && (
@@ -352,21 +362,23 @@ function FootballField({ ranges, currentPrice, triangulation }) {
           return (
             <div key={r.method} className={`ff-row ${r.context_only ? 'ff-row-context' : ''}`}>
               <span className="ff-label" title={r.context_only
-                ? 'Context only: a target is a forecast of the price, not a valuation of the business. Excluded from the agreement zone.'
+                ? t('Context only: a target is a forecast of the price, not a valuation of the business. Excluded from the agreement zone.')
                 : undefined}
               >
-                {r.method}
-                {r.independent === false && <span className="ff-tag" title="This method's growth rate comes from analyst consensus, so it is not independent of the analyst-target row.">shared input</span>}
-                {r.context_only && <span className="ff-tag not-scored">context</span>}
+                {methodName(r.method)}
+                {r.independent === false && <span className="ff-tag" title={t("This method's growth rate comes from analyst consensus, so it is not independent of the analyst-target row.")}>{t('shared input')}</span>}
+                {r.context_only && <span className="ff-tag not-scored">{t('context')}</span>}
                 {/* The range does not vote, but its width measures how much
                     informed forecasters disagree — which nothing else here
                     captures, and which was previously discarded outright. */}
                 {r.dispersion_band && (
                   <span
                     className={`ff-tag disp-${r.dispersion_band}`}
-                    title={`${r.analysts} analysts span ${(r.dispersion * 100).toFixed(0)}% of the mean target, ${r.dispersion_band} agreement. Measured across 20 large caps this ranges from 15% to 106%.`}
+                    title={t('{n} analysts span {pct}% of the mean target, {band} agreement. Measured across 20 large caps this ranges from 15% to 106%.', {
+                      n: r.analysts, pct: (r.dispersion * 100).toFixed(0), band: term(r.dispersion_band),
+                    })}
                   >
-                    {r.dispersion_band} ±{(r.dispersion * 100).toFixed(0)}%
+                    {term(r.dispersion_band)} ±{(r.dispersion * 100).toFixed(0)}%
                   </span>
                 )}
                 {/* the peer count overstates support when a peer's multiple was
@@ -374,9 +386,11 @@ function FootballField({ ranges, currentPrice, triangulation }) {
                 {r.peers_min != null && r.peers_min < (r.peers_used ?? 0) && (
                   <span
                     className="ff-tag"
-                    title={`${r.peers_used} peers resolved, but the thinnest multiple plotted rests on only ${r.peers_min}.`}
+                    title={t('{n} peers resolved, but the thinnest multiple plotted rests on only {min}.', {
+                      n: r.peers_used, min: r.peers_min,
+                    })}
                   >
-                    {r.peers_min}/{r.peers_used} peers
+                    {t('{min}/{n} peers', { n: r.peers_used, min: r.peers_min })}
                   </span>
                 )}
               </span>
@@ -390,7 +404,9 @@ function FootballField({ ranges, currentPrice, triangulation }) {
                     <div
                       className={`ff-envelope ${e.clipLeft ? 'clip-left' : ''} ${e.clipRight ? 'clip-right' : ''}`}
                       style={{ left: `${e.left}%`, width: `${e.width}%` }}
-                      title={`Full spread ${num(r.envelope_low)}-${num(r.envelope_high)} across ${r.multiples_used} multiples`}
+                      title={t('Full spread {low}-{high} across {n} multiples', {
+                        low: num(r.envelope_low), high: num(r.envelope_high), n: r.multiples_used,
+                      })}
                     />
                   );
                 })()}
@@ -400,14 +416,14 @@ function FootballField({ ranges, currentPrice, triangulation }) {
                     <div
                       className={`ff-bar ${b.clipLeft ? 'clip-left' : ''} ${b.clipRight ? 'clip-right' : ''} ${b.exaggerated ? 'ff-bar-exaggerated' : ''}`}
                       style={{ left: `${b.left}%`, width: `${b.width}%` }}
-                      title={b.exaggerated
-                        ? `Held open to stay visible: the actual range is ${num(r.low)} to ${num(r.high)}${r.degenerate ? ', a single estimate with no width at all' : ''}`
-                        : undefined}
+                      title={!b.exaggerated ? undefined : r.degenerate
+                        ? t('Held open to stay visible: the actual range is {low} to {high}, a single estimate with no width at all', { low: num(r.low), high: num(r.high) })
+                        : t('Held open to stay visible: the actual range is {low} to {high}', { low: num(r.low), high: num(r.high) })}
                     />
                   );
                 })()}
                 {r.mid != null && x(r.mid) >= 0 && x(r.mid) <= 100 && (
-                  <div className="ff-mid" style={{ left: `${x(r.mid)}%` }} title={`Mid ${num(r.mid)}`} />
+                  <div className="ff-mid" style={{ left: `${x(r.mid)}%` }} title={t('Mid {value}', { value: num(r.mid) })} />
                 )}
               </div>
               <span className="ff-range">
@@ -442,7 +458,7 @@ function FootballField({ ranges, currentPrice, triangulation }) {
           most useful thing on the chart for a bank or a REIT. */}
       {skipped.map((r) => (
         <div key={r.method} className="chart-note ff-skipped">
-          <b>{r.method}:</b> not applicable. {r.reason}
+          {rich('<b>{method}:</b> not applicable. {why}', { method: methodName(r.method), why: r.reason })}
         </div>
       ))}
 
@@ -455,7 +471,7 @@ function FootballField({ ranges, currentPrice, triangulation }) {
           turned out to double-count. */}
       {drawn.map((r) => r.equity_basis_note && (
         <div key={`${r.method}-basis`} className="chart-note">
-          <b>{r.method}:</b> {r.equity_basis_note}
+          {rich('<b>{method}:</b> {why}', { method: methodName(r.method), why: r.equity_basis_note })}
         </div>
       ))}
 
@@ -467,14 +483,14 @@ function FootballField({ ranges, currentPrice, triangulation }) {
           could tell which multiple was missing or why. */}
       {drawn.flatMap((r) => Object.entries(r.suppressed ?? {}).map(([key, why]) => (
         <div key={`${r.method}-${key}`} className="chart-note ff-skipped">
-          <b>{MULTIPLE_LABELS[key] ?? key}:</b> not used. {why}
+          {rich('<b>{method}:</b> not used. {why}', { method: t(MULTIPLE_LABELS[key] ?? key), why })}
         </div>
       )))}
 
       {/* The arithmetic, ahead of every verdict on this panel. A reader who
           disagrees with a grade has nowhere to go; a reader who disagrees with a
           line in a bridge can point at the line. */}
-      {t?.price_gap_bridge && <PriceGapBridge bridge={t.price_gap_bridge} />}
+      {tri?.price_gap_bridge && <PriceGapBridge bridge={tri.price_gap_bridge} />}
 
       {/* The conviction grade led this note until it was measured across eleven
           tickers and came back LOW or None on all of them — a three-band grade
@@ -482,64 +498,77 @@ function FootballField({ ranges, currentPrice, triangulation }) {
           methods systematically disagree" is true and worth saying once, but the
           spread and the two back-solves below are what actually vary, so they
           lead now. */}
-      {t?.conviction && (
+      {tri?.conviction && (
         <div className="chart-note">
-          {t.overlap ? (
-            <>The methods agree between <b>{num(t.overlap.low)}</b> and{' '}
-              <b>{num(t.overlap.high)}</b>. That band, not any single bar, is the defensible
-              fair value.</>
-          ) : (
-            <><b>The methods do not overlap at all.</b> No price is considered fair by both{' '}
-              {t.anchors?.low_method} and {t.anchors?.high_method}, so this chart cannot give
-              you a fair value, only what the disagreement is about.</>
+          {tri.overlap
+            ? rich('The methods agree between <b>{low}</b> and <b>{high}</b>. That band, not any '
+              + 'single bar, is the defensible fair value.',
+            { low: num(tri.overlap.low), high: num(tri.overlap.high) })
+            : rich('<b>The methods do not overlap at all.</b> No price is considered fair by both '
+              + '{low} and {high}, so this chart cannot give you a fair value, only what the '
+              + 'disagreement is about.',
+            { low: methodName(tri.anchors?.low_method), high: methodName(tri.anchors?.high_method) })}
+          {tri.midpoint_spread != null && (
+            <>{gap()}{rich('Midpoints sit <b>{pct}%</b> apart ({low} {lowMid} vs {high} {highMid}), '
+              + '<grade>{conviction} conviction</grade>.', {
+              pct: (tri.midpoint_spread * 100).toFixed(0),
+              low: methodName(tri.anchors?.low_method), lowMid: num(tri.anchors?.low_mid),
+              high: methodName(tri.anchors?.high_method), highMid: num(tri.anchors?.high_mid),
+              conviction: term(tri.conviction),
+              grade: (words) => (
+                <span className={`ff-conviction ${tri.conviction.toLowerCase()}`}>{words}</span>
+              ),
+            })}</>
           )}
-          {t.midpoint_spread != null && (
-            <> Midpoints sit <b>{(t.midpoint_spread * 100).toFixed(0)}%</b> apart
-              ({t.anchors?.low_method} {num(t.anchors?.low_mid)} vs {t.anchors?.high_method}{' '}
-              {num(t.anchors?.high_mid)}),{' '}
-              <span className={`ff-conviction ${t.conviction.toLowerCase()}`}>
-                {t.conviction} conviction
-              </span>.</>
-          )}
-          {t.conviction === 'LOW' && (
+          {tri.conviction === 'LOW' && (
             <span className="muted-note">
-              {' '}{t.anchors?.low_method} and {t.anchors?.high_method} measure different
-              things, so LOW is the usual reading here rather than a warning about this
-              company in particular. The figures below are the ones that vary.
+              {gap()}{t('{low} and {high} measure different things, so LOW is the usual reading '
+                + 'here rather than a warning about this company in particular. The figures below '
+                + 'are the ones that vary.',
+              { low: methodName(tri.anchors?.low_method), high: methodName(tri.anchors?.high_method) })}
             </span>
           )}
           {/* Separate axis of uncertainty: conviction says whether the methods
               agree, this says whether the forecasters do. */}
-          {t.analyst_dispersion_band && (
-            <> Separately, {t.analysts} analysts span{' '}
-              <b>{(t.analyst_dispersion * 100).toFixed(0)}%</b> of their own mean,{' '}
-              <b>{t.analyst_dispersion_band}</b> agreement on the outlook
-              {t.analyst_dispersion_band === 'wide'
-                && ', so the forecast itself is contested, not just the valuation method'}.</>
-          )}
+          {tri.analyst_dispersion_band && (() => {
+            const spread = {
+              n: tri.analysts, pct: (tri.analyst_dispersion * 100).toFixed(0),
+              band: term(tri.analyst_dispersion_band),
+            };
+            return (
+              <>{gap()}{tri.analyst_dispersion_band === 'wide'
+                ? rich('Separately, {n} analysts span <b>{pct}%</b> of their own mean, <b>{band}</b> '
+                  + 'agreement on the outlook, so the forecast itself is contested, not just the '
+                  + 'valuation method.', spread)
+                : rich('Separately, {n} analysts span <b>{pct}%</b> of their own mean, <b>{band}</b> '
+                  + 'agreement on the outlook.', spread)}</>
+            );
+          })()}
         </div>
       )}
 
       {/* Why the DCF and the market differ, named. Measured across eighteen
           large caps, half the time there is no gap worth explaining — so when
           there is one, saying which assumption carries it is the useful act. */}
-      {t?.price_reconciliation?.reason && t.price_reconciliation.verdict !== 'aligned' && (
-        <div className={`chart-note ff-divergence ff-recon-${t.price_reconciliation.verdict}`}>
-          <b>Why the DCF differs from the price:</b> {t.price_reconciliation.reason}
+      {tri?.price_reconciliation?.reason && tri.price_reconciliation.verdict !== 'aligned' && (
+        <div className={`chart-note ff-divergence ff-recon-${tri.price_reconciliation.verdict}`}>
+          {rich('<b>Why the DCF differs from the price:</b> {why}', { why: tri.price_reconciliation.reason })}
         </div>
       )}
 
       {/* The whole point of the divergent case: name the assumption, because
           averaging two anchors that disagree by half is false precision. */}
-      {t?.diverged && t?.reconciling_growth != null && (
+      {tri?.diverged && tri?.reconciling_growth != null && (
         <div className="chart-note ff-divergence">
-          <b>What separates them:</b> the DCF compounds at{' '}
-          <b>{(t.growth_used * 100).toFixed(1)}%</b>
-          {t.growth_source === 'analyst_consensus_fwd' && ' taken from analyst consensus'}.
-          {' '}It agrees with the peer multiples at <b>{(t.reconciling_growth * 100).toFixed(1)}%</b>.
-          {' '}So the question is not which bar to believe. It is whether this company grows
-          faster than {(t.reconciling_growth * 100).toFixed(1)}% a year. Decide that, and the
-          chart resolves itself.
+          {tri.growth_source === 'analyst_consensus_fwd'
+            ? rich('<b>What separates them:</b> the DCF compounds at <b>{pct}%</b> taken from '
+              + 'analyst consensus.', { pct: (tri.growth_used * 100).toFixed(1) })
+            : rich('<b>What separates them:</b> the DCF compounds at <b>{pct}%</b>.',
+              { pct: (tri.growth_used * 100).toFixed(1) })}{gap()}
+          {rich('It agrees with the peer multiples at <b>{pct}%</b>. So the question is not which '
+            + 'bar to believe. It is whether this company grows faster than {pct}% a year. Decide '
+            + 'that, and the chart resolves itself.',
+          { pct: (tri.reconciling_growth * 100).toFixed(1) })}
         </div>
       )}
 
@@ -547,29 +576,33 @@ function FootballField({ ranges, currentPrice, triangulation }) {
           below comps on most companies because a 2.5% perpetuity cannot express
           a 20x+ multiple — not because those companies are expensive. Naming the
           growth today's price already assumes says which of the two it is. */}
-      {t?.market_implied_terminal_growth != null && (
-        <div className="chart-note ff-divergence">
-          <b>What today&rsquo;s price already assumes:</b> to justify it with a perpetuity, free
-          cash flow has to compound at{' '}
-          <b>{(t.market_implied_terminal_growth * 100).toFixed(2)}%</b> forever
-          {t.market_implied_growth_high ? (
-            <>, above the {(t.nominal_gdp_growth * 100).toFixed(0)}% an economy grows long-run.
-              The market is pricing growth above the economy in perpetuity; the DCF cannot express
-              that, which is most of why the two bars disagree.</>
-          ) : (
-            <>, below the {(t.nominal_gdp_growth * 100).toFixed(0)}% an economy grows long-run,
-              so the price needs nothing unusual to hold. Here the gap between the bars is about
-              the forecast, not the terminal assumption.</>
-          )}
-        </div>
-      )}
+      {tri?.market_implied_terminal_growth != null && (() => {
+        const growth = {
+          pct: (tri.market_implied_terminal_growth * 100).toFixed(2),
+          gdp: (tri.nominal_gdp_growth * 100).toFixed(0),
+        };
+        return (
+          <div className="chart-note ff-divergence">
+            {tri.market_implied_growth_high
+              ? rich('<b>What today’s price already assumes:</b> to justify it with a perpetuity, '
+                + 'free cash flow has to compound at <b>{pct}%</b> forever, above the {gdp}% an '
+                + 'economy grows long-run. The market is pricing growth above the economy in '
+                + 'perpetuity; the DCF cannot express that, which is most of why the two bars '
+                + 'disagree.', growth)
+              : rich('<b>What today’s price already assumes:</b> to justify it with a perpetuity, '
+                + 'free cash flow has to compound at <b>{pct}%</b> forever, below the {gdp}% an '
+                + 'economy grows long-run, so the price needs nothing unusual to hold. Here the gap '
+                + 'between the bars is about the forecast, not the terminal assumption.', growth)}
+          </div>
+        );
+      })()}
 
       {currentPrice && (
         <div className="chart-note">
-          Bars are the fair-value range each method produces; the tick inside a bar is its
-          midpoint, and the faint outer bar is the method&rsquo;s full spread where it has one.
-          The vertical rule is today&rsquo;s price ({num(currentPrice)}). A bar sitting
-          entirely to its right means that method sees the stock as cheap.
+          {t('Bars are the fair-value range each method produces; the tick inside a bar is its '
+            + 'midpoint, and the faint outer bar is the method’s full spread where it has one. The '
+            + 'vertical rule is today’s price ({price}). A bar sitting entirely to its right means '
+            + 'that method sees the stock as cheap.', { price: num(currentPrice) })}
         </div>
       )}
     </div>
@@ -601,25 +634,25 @@ function ForensicPanel({ data }) {
        distress: 'bad', weak: 'bad', dilution: 'bad', high: 'bad' })[band] ?? 'neutral';
 
   const rows = [
-    { key: 'altman_z', label: 'Altman Z',
-      hint: 'bankruptcy risk · safe > 2.99, distress < 1.81',
+    { key: 'altman_z', label: t('Altman Z'),
+      hint: t('bankruptcy risk · safe > 2.99, distress < 1.81'),
       render: (c) => c.value.toFixed(2) },
-    { key: 'piotroski_f', label: 'Piotroski F',
-      hint: 'fundamental improvement · strong ≥ 7, weak ≤ 2',
+    { key: 'piotroski_f', label: t('Piotroski F'),
+      hint: t('fundamental improvement · strong ≥ 7, weak ≤ 2'),
       render: (c) => `${c.value} / ${c.out_of}` },
-    { key: 'accrual_ratio', label: 'Accrual ratio',
-      hint: '(net income − operating cash flow) / avg assets · lower is better',
+    { key: 'accrual_ratio', label: t('Accrual ratio'),
+      hint: t('(net income − operating cash flow) / avg assets · lower is better'),
       render: (c) => `${(c.value * 100).toFixed(1)}%` },
-    { key: 'net_share_issuance', label: 'Net share issuance',
-      hint: 'year-on-year diluted share count · negative is a buyback',
+    { key: 'net_share_issuance', label: t('Net share issuance'),
+      hint: t('year-on-year diluted share count · negative is a buyback'),
       render: (c) => `${c.value > 0 ? '+' : ''}${(c.value * 100).toFixed(1)}%` },
   ];
 
   return (
     <div className="panel">
       <div className="panel-title">
-        Forensic checks
-        <span className="not-scored">not included in the score</span>
+        {t('Forensic checks')}
+        <span className="not-scored">{t('not included in the score')}</span>
       </div>
       <table className="comps-table forensic-table">
         <tbody>
@@ -637,15 +670,15 @@ function ForensicPanel({ data }) {
                   {c.applicable &&
                     c.substitutes?.map((s) => (
                       <span key={s} className="forensic-hint forensic-substitute">
-                        uses {s}
+                        {t('uses {what}', { what: term(s) })}
                       </span>
                     ))}
                 </td>
                 <td className="forensic-value">
-                  {c.applicable ? render(c) : <span className="forensic-na">n/a</span>}
+                  {c.applicable ? render(c) : <span className="forensic-na">{t('n/a')}</span>}
                 </td>
                 <td className={`forensic-band ${c.applicable ? bandClass(c.band) : 'neutral'}`}>
-                  {c.applicable ? c.band : c.note}
+                  {c.applicable ? term(c.band) : c.note}
                 </td>
               </tr>
             );
@@ -713,11 +746,11 @@ export default function ScorecardTab({ ticker, aiOnline }) {
     setNarrative('');
     try {
       await stream(`/score/${ticker}/narrative`, {}, (e) => {
-        if (e.error) setNarrative(`Error: ${e.message}`);
+        if (e.error) setNarrative(t('Error: {message}', { message: e.message }));
         else setNarrative((prev) => (prev ?? '') + e.delta);
       });
     } catch (e) {
-      setNarrative(`Error: ${e.message}`);
+      setNarrative(t('Error: {message}', { message: e.message }));
     } finally {
       setNarrativeBusy(false);
     }
@@ -732,8 +765,8 @@ export default function ScorecardTab({ ticker, aiOnline }) {
     }
   }
 
-  if (!ticker) return <div className="empty-state">Enter a ticker above to build a scorecard.</div>;
-  if (loading) return <div className="empty-state loading">Scoring fundamentals, valuation and momentum…</div>;
+  if (!ticker) return <div className="empty-state">{t('Enter a ticker above to build a scorecard.')}</div>;
+  if (loading) return <div className="empty-state loading">{t('Scoring fundamentals, valuation and momentum…')}</div>;
   if (error) return <div className="error-banner">{error}</div>;
   if (!card) return null;
 
@@ -752,7 +785,7 @@ export default function ScorecardTab({ ticker, aiOnline }) {
         <div>
           <div className="score-big">
             {card.composite_score ?? '—'}
-            <span className="score-outof">/100 · {card.tier_label}</span>
+            <span className="score-outof">/100 · {term(card.tier_label)}</span>
             {/* Beside the tier because a letter grade reads as a rating, and
                 this one has never been checked against what followed: README
                 "Limitations" and docs/scoring-system-design.md §5. Not the
@@ -762,29 +795,30 @@ export default function ScorecardTab({ ticker, aiOnline }) {
             {card.tier && (
               <span
                 className="untested-tag"
-                title={
-                  'The tiers are fixed bands of a score built from hand-set curves. ' +
-                  'Whether higher tiers went on to return more has not been checked: ' +
-                  'that needs about two quarters of the score history this app records ' +
-                  'each time a stock is scored.'
-                }
+                title={t('The tiers are fixed bands of a score built from hand-set curves. '
+                  + 'Whether higher tiers went on to return more has not been checked: '
+                  + 'that needs about two quarters of the score history this app records '
+                  + 'each time a stock is scored.')}
               >
-                Not yet tested against returns
+                {t('Not yet tested against returns')}
               </span>
             )}
           </div>
           <div className="score-meta">
-            {card.ticker} · profile: {card.classification.replaceAll('_', ' ')} · confidence{' '}
-            {card.confidence} (coverage {card.coverage_pct}%)
-            {card.flags.length > 0 && ` · flags: ${card.flags.join(', ')}`}
+            {t('{ticker} · profile: {profile} · confidence {confidence} (coverage {pct}%)', {
+              ticker: card.ticker, profile: profileName(card.classification),
+              confidence: term(card.confidence), pct: card.coverage_pct,
+            })}
+            {card.flags.length > 0
+              && ` · ${t('flags: {list}', { list: card.flags.map(term).join(t(', ')) })}`}
           </div>
         </div>
         <div className="banner-actions">
           <button onClick={addToWatchlist} disabled={watched}>
-            {watched ? '✓ On watchlist' : '+ Watchlist'}
+            {watched ? t('✓ On watchlist') : t('+ Watchlist')}
           </button>
           <button className="primary" onClick={explain} disabled={narrativeBusy || !aiOnline}>
-            {narrativeBusy ? 'Explaining…' : aiOnline ? 'Explain with AI' : 'AI offline'}
+            {narrativeBusy ? t('Explaining…') : aiOnline ? t('Explain with AI') : t('AI offline')}
           </button>
         </div>
       </div>
@@ -817,12 +851,12 @@ export default function ScorecardTab({ ticker, aiOnline }) {
       <div className="score-grid">
         <div className="panel">
           <div className="panel-title">
-            Pillar breakdown (click a pillar for metric detail)
+            {t('Pillar breakdown (click a pillar for metric detail)')}
             {/* A tag rather than a title on the heading itself, because a
                 tooltip nobody can see is not one. Same shape and the same
                 `cursor: help` as the football field's tags, which are how this
                 page already says "there is an explanation behind this". */}
-            <span className="pillar-why" title={weightsTooltip(card)}>why these weights?</span>
+            <span className="pillar-why" title={weightsTooltip(card)}>{t('why these weights?')}</span>
           </div>
           {Object.entries(card.pillars).map(([name, data]) => (
             <PillarBar key={name} name={name} data={data} />
@@ -831,7 +865,7 @@ export default function ScorecardTab({ ticker, aiOnline }) {
         </div>
 
         <div className="panel">
-          <div className="panel-title">Valuation range (football field)</div>
+          <div className="panel-title">{t('Valuation range (football field)')}</div>
           {comps ? (
             <FootballField
               ranges={comps.football_field}
@@ -839,7 +873,7 @@ export default function ScorecardTab({ ticker, aiOnline }) {
               triangulation={comps.triangulation}
             />
           ) : (
-            <div className="chart-note">Loading ranges…</div>
+            <div className="chart-note">{t('Loading ranges…')}</div>
           )}
         </div>
       </div>
@@ -853,14 +887,14 @@ export default function ScorecardTab({ ticker, aiOnline }) {
 
       <div className="panel">
         <div className="panel-title">
-          Peer comparison
+          {t('Peer comparison')}
           <span className="peer-edit">
             <input
               value={peerInput}
               onChange={(e) => setPeerInput(e.target.value)}
-              placeholder="Peer tickers, comma-separated"
+              placeholder={t('Peer tickers, comma-separated')}
             />
-            <button onClick={() => loadComps(peerInput)}>Apply</button>
+            <button onClick={() => loadComps(peerInput)}>{t('Apply')}</button>
           </span>
         </div>
         {comps && comps.peers.length > 0 ? (
@@ -868,8 +902,9 @@ export default function ScorecardTab({ ticker, aiOnline }) {
             <table className="comps-table">
               <thead>
                 <tr>
-                  <th>Company</th><th>Mkt cap</th><th>P/E fwd</th><th>EV/EBITDA</th>
-                  <th>EV/Rev</th><th>P/B</th><th>PEG</th><th>Op margin</th><th>Rev growth</th>
+                  <th>{t('Company')}</th><th>{t('Mkt cap')}</th><th>{t('P/E fwd')}</th>
+                  <th>EV/EBITDA</th><th>{t('EV/Rev')}</th><th>{t('P/B')}</th><th>PEG</th>
+                  <th>{t('Op margin')}</th><th>{t('Rev growth')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -887,7 +922,7 @@ export default function ScorecardTab({ ticker, aiOnline }) {
                   </tr>
                 ))}
                 <tr className="comps-median">
-                  <td>Peer median</td>
+                  <td>{t('Peer median')}</td>
                   <td>—</td>
                   <td>{num(comps.peer_medians.pe_forward, 1)}</td>
                   <td>{num(comps.peer_medians.ev_to_ebitda, 1)}</td>
@@ -900,18 +935,18 @@ export default function ScorecardTab({ ticker, aiOnline }) {
               </tbody>
             </table>
             {comps.failed_tickers.length > 0 && (
-              <div className="chart-note">No data for: {comps.failed_tickers.join(', ')}</div>
+              <div className="chart-note">{t('No data for: {list}', { list: comps.failed_tickers.join(', ') })}</div>
             )}
           </div>
         ) : (
           <div className="chart-note">
-            No peer suggestions for this ticker. Type peer tickers above and Apply.
+            {t('No peer suggestions for this ticker. Type peer tickers above and Apply.')}
           </div>
         )}
       </div>
 
       <div className="panel">
-        <div className="panel-title">Score history (composite vs price when scored)</div>
+        <div className="panel-title">{t('Score history (composite vs price when scored)')}</div>
         <ScoreHistory history={history} />
       </div>
 

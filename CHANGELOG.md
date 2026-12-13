@@ -17,6 +17,49 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-13 (j) - The Scorecard in Chinese, second of three parts
+
+The Scorecard tab, "How to read this page" on both tabs that have one, and the glossary. With (g)
+that is five tabs of six. The Financial Models tab and the sentences the backend writes are the
+third part. Nothing in the scoring changed, and the English page is word for word what it was.
+
+**Added:**
+- **315 sentences** in `zh-Hant.js`, 619 in all. The wording follows `README.zh-Hant.md`, which had
+  named the parts of the Scorecard in Chinese first.
+- **The glossary gives the English term beside each Chinese one**, because that is the word a
+  reader will meet in a filing or on another site.
+- **`frontend/src/names.js`**, the short words the backend sends inside its answers: pillars,
+  metrics, tiers, flags, the bands of the forensic checks, the valuation methods and what set each
+  range, the withholding options. No component writes them, so the check that reads the source
+  could not see them.
+
+**Tests:** 8 frontend, none backend.
+- `names.test.js` reads the Python in both directions: a word in the list that the backend no
+  longer sends fails, and so does a metric, tier, flag or band that has no Chinese name.
+- The whole Scorecard is mounted in Chinese with every branch that writes text switched on, and
+  must hold no English phrase but those the backend wrote.
+- Each was made to fail on purpose, six ways, before it was trusted.
+
+**Measured** in headless Chrome, 2026-12-13:
+- **English unchanged:** the headings, cells, notes and tooltips of the Scorecard and Financial
+  Models, before and after, for the eight companies in demo mode (3,877 pieces), and the Scorecard
+  for KO, 0939.HK and AAPL with live data (1,089). No difference.
+- **Layout in Chinese** on AAPL, 0939.HK, O and 0700.HK at six widths from 360 to 1440px. Two
+  faults, both at 360px and both fixed: the cover table passed its panel by 3px, and on a bank the
+  forensic checks by 19px, because (g) stopped Chinese tables breaking inside a word and those
+  cells hold sentences.
+- **Suites:** backend **937** (unchanged); frontend **409** (8 new). oxlint: only the existing
+  exhaustive-deps warning. Build: 599.4 kB JS, up 36 kB.
+
+**Found, not fixed here:** a fair value per share divides by Yahoo's `sharesOutstanding`, which for
+a company with more than one class of share counts one class. The equity it divides is the whole
+company's. Yahoo's own market cap over price gives 349.98bn shares for 1288.HK where
+`sharesOutstanding` gives 30.74bn, and 12.29bn for GOOGL against 5.89bn, so GOOGL's DCF reads 23%
+above the price where the full count puts it 41% below. The upside is a scored metric. No fixture
+shows it: on all eight the two counts agree to within 0.3%.
+
+**Not verified:** the wording by a second reader, as in (g).
+
 ## 2026-12-13 (i) - Typing T and pressing Enter opened Toyota
 
 Found while checking (h): a check meant for Realty Income, symbol O, had opened Oracle.

@@ -8,9 +8,10 @@
  * the Scorecard guide does not quote the tier bands, which live in
  * `scoring.TIERS` and would go stale here the day they change.
  */
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect } from 'vitest';
 import { ReadingGuide, Glossary } from './Guide';
 import { GLOSSARY, MODELS_GUIDE, SCORECARD_GUIDE } from '../guide';
+import { setLang } from '../i18n';
 import { render } from '../test-utils';
 
 describe('the reading guide', () => {
@@ -53,5 +54,20 @@ describe('the glossary', () => {
       expect(text.length, term).toBeGreaterThan(20);
       expect(text.endsWith('.'), term).toBe(true);
     }
+  });
+});
+
+describe('in Chinese', () => {
+  afterEach(() => setLang('en'));
+
+  it('keeps the English term beside each Chinese one, and once', () => {
+    setLang('zh-Hant');
+    const { container, unmount } = render(<Glossary />);
+    const terms = [...container.querySelectorAll('dt')].map((dt) => dt.textContent);
+    GLOSSARY.forEach(([english], i) => {
+      expect(terms[i].split(english).length - 1, terms[i]).toBe(1);
+      expect(terms[i]).toMatch(/[\u4e00-\u9fff]/);
+    });
+    unmount();
   });
 });

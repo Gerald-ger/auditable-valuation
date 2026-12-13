@@ -90,6 +90,9 @@ export function t(text, vars) {
   return vars ? out.replace(/\{(\w+)\}/g, (hole, k) => (k in vars ? String(vars[k]) : hole)) : out;
 }
 
+/** What goes between two sentences: a space in English, nothing in Chinese. */
+export const gap = () => (lang === 'zh-Hant' ? '' : ' ');
+
 const TOKEN = /<(\w+)>(.*?)<\/\1>|\{(\w+)\}/gs;
 const PLAIN_TAGS = new Set(['b', 'strong', 'code']);
 

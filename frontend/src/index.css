@@ -2609,6 +2609,12 @@ textarea:focus {
   font-weight: 500;
 }
 
+/* The English term after the Chinese one. */
+.glossary-en {
+  font-weight: 400;
+  color: var(--muted);
+}
+
 .glossary dd {
   margin: 2px 0 0;
   font-size: 13px;
@@ -2808,3 +2814,7 @@ footer {
 /* Chinese may break between any two characters, so a two-character column head
    was set one above the other. Tables scroll in their own box already. */
 :lang(zh-Hant) .comps-table { word-break: keep-all; }
+/* Except in the forensic checks, where a cell holds a sentence: unbroken, those
+   made a bank's table 19px wider than its panel at 360px. */
+:lang(zh-Hant) .forensic-label .forensic-hint,
+:lang(zh-Hant) .forensic-band { word-break: normal; }
