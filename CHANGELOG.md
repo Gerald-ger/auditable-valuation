@@ -17,6 +17,12 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-14 (c) - Version 0.2.1
+
+`pyproject.toml` and the text of the release page, `docs/releases/v0.2.1.md`. It carries everything
+since v0.2.0: the fair values corrected in (k) to (n) of 2026-12-13 and in the first entry of this
+date, the interface in Traditional Chinese, and Docker. No code changed here.
+
 ## 2026-12-14 (b) - The interface in Chinese, third of three parts
 
 The Financial Models tab, and the sentences the backend writes: why a model refuses, what separates
