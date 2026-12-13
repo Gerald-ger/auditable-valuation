@@ -212,7 +212,11 @@ def _local_matches(query: str, limit: int) -> list[tuple[float, dict]]:
                                {"symbol": row["symbol"], "name": row["name"],
                                 "source": _INDEX_SOURCE}))
 
-    return scored[:limit * 4]  # trimmed after merging with the remote tier
+    # Sorted before it is cut. The index is in its own order, not this one's, and
+    # a one-letter query matches thousands of names: cut first, the list lost the
+    # exact symbol itself.
+    scored.sort(key=lambda pair: -pair[0])
+    return scored[:limit * 4]  # trimmed again after merging with the remote tier
 
 
 def _yahoo_matches(query: str, limit: int) -> list[tuple[float, dict]]:

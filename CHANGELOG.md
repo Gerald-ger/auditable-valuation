@@ -17,6 +17,58 @@ Notable changes to Auditable Valuation. Newest first.
 > This binds people and AI assistants equally. An assistant told to "update the docs" or
 > "fix the stale numbers" should skip this file and say that it did.
 
+## 2026-12-13 (i) - Typing T and pressing Enter opened Toyota
+
+Found while checking (h): a check meant for Realty Income, symbol O, had opened Oracle.
+
+**Fixed:** the search scores every match, then keeps the first 32 and sorts. It cut the list
+before sorting it, in the order of the index, and a short symbol is inside thousands of company
+names, so the exact match could be gone before the sort. Its own docstring says an exact symbol
+must never sit below a name that contains it. The list is now sorted first.
+
+**Measured** on the SEC index of 2026-12-11: the exact symbol was dropped for 18 of the 21
+one-letter symbols (T, F, C and O among them), 55 of 247 with two letters and 49 of 2,002 with
+three. Yahoo's own results put some of them back, below other companies. Now every one- and
+two-letter symbol comes first when typed. "tencent" and "apple" still lead to 0700.HK and AAPL.
+
+**Tests:** 1 backend, which fails on the old code. Backend **937**, frontend **401**.
+
+## 2026-12-13 (h) - The language switch went to a row of its own in English
+
+Reported by the reader. (g) measured the Chinese page at 1440 and 390px and the English one at
+390px only, and the English tab names are the longer ones: beside the search box they left the
+switch 18px short, so on the Tracker, Financial Models and Scorecard it sat alone on a second
+row at every width from 1280 up. In Chinese the same happened at 768px.
+
+**Fixed, the report:** the tabs and the switch are one block and wrap together. The search box
+gives way first, from 340 down to 260px, and the tabs lose 2px a side, so at 1280 and above
+everything is on one row in both languages. Under 760px the switch is beside the name.
+
+**Fixed, found by looking for more of the same** in both languages on all six tabs:
+- **Financial Models:** each table's title sat against the table above it and read as that one's
+  caption. "1 explicit years" is singular. A space stood before the comma in "perpetual growth ,
+  which is above".
+- **Portfolio:** the score and the company type touched ("64Financials Bank"), and "0 = watch
+  only" was cut short in its box.
+- **Phones:** news headlines ran to seven lines in a column of about 110px, and now have their own
+  line; dates in the base-year table were broken in two; the grade sat above its score rather than
+  beside it; the quote's three figures broke inside themselves in Chinese; the tabs take two rows
+  at 360px in English rather than three.
+- **Narrow windows:** the chat panel kept 640px of empty space under the Tracker. It grows with
+  the conversation there.
+- A letter in a tier chip is centred.
+
+**Checked** in headless Chrome with a script that loads each tab once and resizes it, looking for
+a page wider than the screen, anything outside its panel, text cut off or overlapping, short
+labels on two lines, and the switch alone on a row. Before: the switch alone in 12 of 96 views.
+After, none of those faults but one in 72 views of AAPL (six tabs, two languages, six widths),
+in 18 of JPM and in 24 of O. The one is "Terminal growth" on two lines beside two lines of prose,
+in a column kept narrow on purpose. Multi-word table heads still wrap. Two faults that the fixes
+themselves brought in on phones were found this way and by eye before this was committed.
+
+**Tests:** 2 frontend: the tabs and the switch being one block, and the two sentences. jsdom lays
+nothing out, so the widths are guarded by nothing that runs in CI.
+
 ## 2026-12-13 (g) - The interface in Traditional Chinese, first of three parts
 
 For Hong Kong readers, who had a guide in Chinese to an app in English. This part is the

@@ -86,6 +86,16 @@ def test_exact_symbol_outranks_every_name_match(monkeypatch):
     assert search.search_tickers("AAPL", 5)[0]["symbol"] == "AAPL"
 
 
+def test_an_exact_symbol_survives_however_many_names_contain_it(monkeypatch):
+    """2026-12-13. "T" matches most of the index by name, and the list was cut to
+    length in index order before it was sorted. AT&T sat past the cut, so typing
+    T and pressing Enter opened Toyota; F opened Freeport and O opened Oracle."""
+    rows = [{"symbol": f"AB{i}", "name": f"CONTAINS T {i}"} for i in range(100)]
+    _stub_index(monkeypatch, [*rows, {"symbol": "TM", "name": "TOYOTA"}, {"symbol": "T", "name": "AT&T"}])
+    _stub_remote(monkeypatch, [])
+    assert [r["symbol"] for r in search.search_tickers("t", 8)][:2] == ["T", "TM"]
+
+
 def test_remote_hit_outranks_a_local_name_prefix(monkeypatch):
     """The measured failure this ordering fixes: the index is US-only, so
     "tencent" matched Tencent *Music* while the wanted 0700.HK sat below it."""

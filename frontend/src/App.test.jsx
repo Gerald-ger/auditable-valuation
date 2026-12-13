@@ -309,6 +309,17 @@ describe('the language switch', () => {
     unmount();
   });
 
+  it('sits in one block with the tabs, so neither wraps without the other', async () => {
+    // Beside the tabs but not with them, it went alone to a second row in
+    // English at every width above 1280. What wraps is CSS, which jsdom does not
+    // lay out; that they are one block is what the CSS needs.
+    serve();
+    const { container, unmount } = await mount();
+    expect([...container.querySelector('.header-end').children].map((e) => e.className || e.tagName))
+      .toEqual(['NAV', 'lang-switch']);
+    unmount();
+  });
+
   it('leaves the open tab and its state alone', async () => {
     serve();
     const { container, unmount } = await mount();

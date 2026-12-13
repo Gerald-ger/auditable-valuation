@@ -149,18 +149,22 @@ export default function App() {
             <SearchBar value={ticker} saved={saved} onSelect={setTicker} />
           </ErrorBoundary>
         )}
-        <nav>
-          {TABS.map(([key, label]) => (
-            <button
-              key={key}
-              className={tab === key ? 'active' : ''}
-              onClick={() => setTab(key)}
-            >
-              {t(label)}
-            </button>
-          ))}
-        </nav>
-        <LanguageSwitch lang={lang} />
+        {/* One unit, so that when the header runs out of width the tabs and the
+            switch move down together. Apart, the switch went alone. */}
+        <div className="header-end">
+          <nav>
+            {TABS.map(([key, label]) => (
+              <button
+                key={key}
+                className={tab === key ? 'active' : ''}
+                onClick={() => setTab(key)}
+              >
+                {t(label)}
+              </button>
+            ))}
+          </nav>
+          <LanguageSwitch lang={lang} />
+        </div>
       </header>
       <main>
         <FiredAlerts

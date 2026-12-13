@@ -263,6 +263,24 @@ describe('ModelsTab', () => {
     expect(container.querySelector('.dcf-result')).toBeNull();
   });
 
+  it('reads as sentences: one year is singular, and no space before a comma', async () => {
+    // 2026-12-13. Both were on every DCF: "1 explicit years", and a chip
+    // followed by " , which is above 4.0% long-run nominal GDP".
+    const body = (years) => analysis({ dcf: dcf({
+      assumptions: { stage1_years: years, stage2_years: 9 },
+      diagnostics: { market_implied_terminal_growth: 0.07, market_implied_growth_high: true,
+        nominal_gdp_growth: 0.04 },
+    }) });
+    const one = await mount({ analysisBody: body(1) });
+    const text = one.container.querySelector('.dcf-panel').textContent;
+    expect(text).toContain('1 explicit year + 9-year fade to terminal');
+    expect(text).toContain('perpetual growth, which is above');
+    one.unmount();
+    const two = await mount({ analysisBody: body(2) });
+    expect(two.container.querySelector('.dcf-panel').textContent).toContain('2 explicit years + 9-year');
+    two.unmount();
+  });
+
   it('leaves an unavailable upside uncoloured rather than green', async () => {
     // `upside_pct` is null whenever fx_basis is 'rate_unavailable': the model ran,
     // but its answer is in a currency the price cannot be compared against.

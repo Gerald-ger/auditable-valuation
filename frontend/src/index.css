@@ -114,9 +114,14 @@ h1 {
 }
 
 /* ── Header search ────────────────────────────── */
+/* Up to 340px, and less where the row needs it. It was never less than 340
+   until 2026-12-13, which left the English tabs and the language switch 18px
+   short of fitting beside it at every width above 1280. */
 .search-box {
   position: relative;
-  min-width: 340px;
+  flex: 1 1 260px;
+  max-width: 340px;
+  min-width: 0;
 }
 
 .search-field {
@@ -298,16 +303,24 @@ button.primary:hover:not(:disabled) {
 
 /* Wraps since 2026-12-12. Six tabs are 543px in one row, and on a 390px phone
    that row set the width of every page, so each tab scrolled sideways. */
-nav {
+.header-end {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+nav {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
+/* 14px at the sides and not 16: the search keeps its full 340px, and six
+   saved tickers stay on one line under it. */
 nav button {
   font-size: 14px;
-  padding: 8px 16px;
+  padding: 8px 14px;
 }
 
 /* A surface step and a 2px accent edge rather than a solid blue fill, since
@@ -398,9 +411,14 @@ nav button.active {
 .up { color: var(--up); }
 .down { color: var(--down); }
 
+.quote-stats > span {
+  white-space: nowrap;
+}
+
 .quote-stats {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 2px 16px;
   color: var(--muted);
   font-size: 13px;
 }
@@ -775,6 +793,8 @@ nav button.active {
 
 .news-tag {
   display: inline-block;
+  flex-shrink: 0;
+  white-space: nowrap;
   font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -853,6 +873,13 @@ nav button.active {
   height: 640px;
   position: sticky;
   top: 14px;
+}
+
+/* Under the other panels rather than beside them, it grows with the
+   conversation: 640px of it was empty before the first question. */
+@media (max-width: 980px) {
+  .chat-panel { height: auto; max-height: 640px; position: static; }
+  .chat-messages { min-height: 120px; }
 }
 
 .ai-dot {
@@ -1153,9 +1180,13 @@ nav button.active {
   border-color: var(--down);
 }
 
+/* The space above is what ties a title to the table under it. With none, since
+   the panel was built, each sat against the table or paragraph before it and
+   read as that one's caption (2026-12-13). */
 .sens-title {
   font-size: 12px;
   color: var(--muted);
+  margin-top: 24px;
   margin-bottom: 6px;
   line-height: 1.5;
   /* Wider than the prose above on purpose. These measured 63-81 characters and
@@ -1167,6 +1198,10 @@ nav button.active {
 .sens-table {
   border-collapse: collapse;
   font-size: 12.5px;
+}
+
+.chart-note + .sens-table {
+  margin-top: 12px;
 }
 
 .sens-table th,
@@ -1435,6 +1470,7 @@ nav button.active {
    sign that hovering says more; no border, because a dashed one is this tab's
    mark for "not in the score" (.not-scored) and the tier is the score. */
 .untested-tag {
+  white-space: nowrap;
   margin-left: 12px;
   font-size: 12px;
   font-weight: 400;
@@ -2167,6 +2203,10 @@ textarea:focus {
   cursor: pointer;
 }
 
+.tier-chip + .screener-profile {
+  margin-left: 6px;
+}
+
 .screener-profile {
   text-align: left !important;
   color: var(--muted);
@@ -2176,6 +2216,7 @@ textarea:focus {
 
 .tier-chip {
   display: inline-block;
+  text-align: center;
   min-width: 26px;
   padding: 1px 7px;
   border-radius: var(--r-control);
@@ -2340,9 +2381,10 @@ textarea:focus {
   color: var(--muted);
 }
 
+/* 146 and not 130 since 2026-12-13: "0 = watch only" was cut by 10px. */
 .position-form input {
   min-width: 130px;
-  width: 130px;
+  width: 146px;
 }
 
 .position-form label.grow {
@@ -2586,6 +2628,11 @@ textarea:focus {
    Models each passed the edge on their own. */
 @media (max-width: 640px) {
   .score-banner { flex-wrap: wrap; }
+  /* Beside the grade rather than under it: the actions are what wraps. */
+  .tier-badge + div { flex: 1 1 200px; min-width: 0; }
+  .score-big { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+  .score-big .score-outof { white-space: nowrap; margin-left: 0; }
+  .untested-tag { margin-left: 0; }
   .panel-title { flex-wrap: wrap; }
   .peer-edit { flex: 1 1 100%; min-width: 0; }
   .peer-edit input { min-width: 0; flex: 1; }
@@ -2593,6 +2640,29 @@ textarea:focus {
   /* A table cannot shrink its columns past their content, so it scrolls in
      its own box rather than taking the page with it. */
   .sens-table { display: block; overflow-x: auto; }
+  /* A date or a short head broken in two is harder to read than a scroll. Only
+     these: the tables whose first column is a sentence have to wrap it, or the
+     figures beside it are off the screen. */
+  .sens-table th:first-child,
+  .base-year-table td:first-child { white-space: nowrap; }
+
+  /* Six tabs in two rows rather than three at 360px. */
+  nav button { padding: 8px 12px; }
+
+  /* The headline took whatever the date, the tag and the publisher left, about
+     110px, and ran to seven lines. It has its own line under them. */
+  .news-row { flex-wrap: wrap; row-gap: 2px; }
+  .news-row-title { order: 1; flex: 1 0 100%; }
+  .news-row-pub { margin-left: auto; }
+
+  /* A row's label is above its text here, so the column width only wrapped it. */
+  .dcf-audit-row { row-gap: 2px; }
+  .dcf-audit-row > .dcf-label,
+  .dcf-audit-intrinsic .dcf-audit-row > .dcf-label { width: 100%; }
+
+  .position-form label { flex: 1 1 130px; }
+  .position-form label.grow { flex: 1 1 100%; }
+  .position-form input { width: 100%; padding-left: 10px; padding-right: 10px; }
 
   /* The football field's label and range columns are 150px and 158px. On a
      390px phone that left a few pixels for the bars, so they collapsed to a
@@ -2726,11 +2796,13 @@ footer {
   font-size: 13px;
   padding: 8px;
 }
-/* Wrapped under the tabs it took a row of its own on a phone, so there it goes
-   beside the name instead. */
-@media (max-width: 700px) {
+/* Narrower than the tabs and the switch together (693px in English), the switch
+   goes beside the name, and the search and the tabs each take a row. */
+@media (max-width: 760px) {
+  .header-end { display: contents; }
   .lang-switch { order: 1; margin-left: auto; }
-  header > :not(h1, .lang-switch) { order: 2; }
+  .search-box { order: 2; flex-basis: 100%; max-width: none; }
+  nav { order: 3; }
 }
 
 /* Chinese may break between any two characters, so a two-character column head

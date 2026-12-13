@@ -536,7 +536,6 @@ function DcfAudit({ dcf }) {
                 today&rsquo;s price implies {pct(d.market_implied_terminal_growth)} perpetual growth
               </span>
               <span className="muted-note">
-                {' '}
                 {d.market_implied_growth_high
                   ? `, which is above ${pct(d.nominal_gdp_growth)} long-run nominal GDP, so the market is
                      pricing growth above the economy forever`
@@ -1440,8 +1439,8 @@ export default function ModelsTab({ ticker }) {
           DCF valuation: two-stage FCFF
           {dcf?.assumptions && (
             <span className="title-note">
-              {dcf.assumptions.stage1_years} explicit years + {dcf.assumptions.stage2_years}-year
-              fade to terminal
+              {dcf.assumptions.stage1_years} explicit year{dcf.assumptions.stage1_years === 1 ? '' : 's'} +{' '}
+              {dcf.assumptions.stage2_years}-year fade to terminal
             </span>
           )}
         </div>
